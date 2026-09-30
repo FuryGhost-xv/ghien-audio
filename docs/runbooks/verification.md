@@ -1,0 +1,94 @@
+# Nghiệm thu Ghiền Audio
+
+Cập nhật 2026-10-01 theo lượt kiểm chứng implementation đã chạy trong phiên làm việc. Kết quả dưới đây phân biệt fixture với model/voice thực. Lượt xác nhận cuối ngày 2026-10-01 đã PASS trên nhánh `codex/mvp-vertical-slice`.
+
+## Kết quả đã có
+
+| Kiểm tra | Kết quả lượt đã chạy | Phạm vi / giới hạn |
+|---|---|---|
+| `npm run typecheck` | PASS | TypeScript root và web |
+| `npm run lint` | PASS | ESLint |
+| `npm run build` | PASS | Next Node production build; chưa chứng minh Workers runtime |
+| `npm test` với TEST_DATABASE_URL | 27 PASS | 7 core, 7 PGlite, 8 TTS contract/streaming (có FFprobe thật), 2 HTTP body limits, 2 storage/provider boundaries, 1 PostgreSQL competing sessions thật |
+| `npm run test:e2e` với DB/env/browser test | 4 PASS | 3 browser/player fixtures, 1 API/DB/worker/FFmpeg/local media pipeline với provider fixtures |
+| Dịch en/zh và narration tiếng Việt thật | BLOCKED | Chưa cấu hình runtime/model/voice; xem [local-ai-setup.md](local-ai-setup.md) |
+| S3/R2/CDN/public hosting | NOT VERIFIED | Chưa service/account smoke hoặc deployment |
+| Backup restore/retention/reconciliation | PENDING | Chưa recovery evidence đầy đủ |
+
+Bài PostgreSQL thật kiểm tra hai session claim job khác nhau, stale lease bị fence, duplicate completion chỉ commit một lần và cancellation vô hiệu heartbeat. PGlite bao phủ migrations, rights, edit/approve/QC/publish, retry/progress và regression chặn audio cũ sau text reapproval. Đây chưa là crash drill trên worker production.
+
+Production E2E dùng PostgreSQL và worker process thật, HTTP provider fixture trả text xác định và WAV tone kỹ thuật, FFmpeg tạo MP3 thật. Test xác minh auth/CSRF, import/translate fixture/edit/approve, preview/audio, staging private, QC/publish, public text exclusion, Range, route persistence và resume. Test không xác minh chất lượng dịch, phát âm, license voice hay human listening QC.
+
+Ba test player còn lại dùng catalog/API/WAV fixtures và HTMLAudioElement thật. Mobile test kiểm tra dialog, tốc độ/next, chọn timer và không tràn ngang; không chờ đủ 15 phút để nghiệm thu timer hết hạn.
+
+## Chạy lại
+
+1. Dùng PostgreSQL UTF-8 test riêng. Đặt TEST_DATABASE_URL và DATABASE_URL cùng trỏ tới DB test khi chạy production E2E, SESSION_SECRET riêng tối thiểu 32 ký tự; không dùng DB production.
+2. Đặt FFPROBE_PATH đến ffprobe (ví dụ PowerShell: `$env:FFPROBE_PATH = node -p "require('@ffprobe-installer/ffprobe').path"`). Chạy `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+3. Config Playwright chọn Microsoft Edge trên Windows; môi trường khác cần Chromium (cài bằng `npx playwright install chromium` nếu thiếu). Chạy `npm run test:e2e`.
+4. Dừng web dev cũ đang trỏ DB khác trước E2E vì config có thể reuse server. APP_URL/PUBLIC_APP_URL trong test là http://127.0.0.1:3000.
+5. Kiểm tra skipped: thiếu TEST_DATABASE_URL sẽ skip bài PostgreSQL thật và production E2E, không tương đương toàn bộ 27/4 PASS. Thiếu FFPROBE_PATH sẽ skip thêm bài WAV streaming với FFprobe thật.
+6. Production E2E tạo fixture data trong DB test và tone audio; không đưa các dữ liệu này vào catalog thật.
+
+## Thông tin run
+
+| Trường | Giá trị cần ghi |
+|---|---|
+| Commit/branch | Git revision đã kiểm tra |
+| Node/npm/PostgreSQL | Version thực, DB local hay managed |
+| Migration version | Migration mới nhất đã áp dụng |
+| LLM | Runtime, model, local/cloud routing, license và health |
+| TTS | Runtime, voice ID, model, license và health |
+| FFmpeg/ffprobe | Version và executable path |
+| Storage | Local/S3, private staging, URL delivery mode |
+| Sample rights | Nội dung tự tạo hoặc bằng chứng quyền nguồn/dịch/audio |
+| Evidence | Log đã lọc secret, test report, screenshot/audio output path |
+
+## Các lớp kiểm tra
+
+- [x] Typecheck, lint và Node production build ở lượt đã chạy.
+- [x] Core/PGlite/provider-storage tests và PostgreSQL competing sessions thật.
+- [x] Production fixture E2E: API/worker/FFmpeg/local media, auth/CSRF/staging private/public text exclusion.
+- [x] Browser fixture tests: play/seek/speed/next, route persistence/reload/resume, mobile dialog và overflow.
+- [ ] Dịch en/zh và narration tiếng Việt thật; human listening QC.
+- [ ] Volume/autonext/sleep expiry/offline behavior đầy đủ trên thiết bị thật.
+- [ ] Full keyboard/focus/contrast accessibility audit.
+- [ ] Backup/restore DB/audio checksum và worker crash recovery drill.
+- [ ] Cloud runtime/S3/CDN smoke, quota và rollback.
+
+## 24 bước chấp nhận vertical slice
+
+Bảng này là acceptance cho lần chạy bằng model/voice thật. Pipeline fixture đã kiểm tra các kết nối tương ứng nhưng T30 vẫn BLOCKED; chưa coi 24 bước này đã hoàn tất production.
+
+| # | Thao tác | Bằng chứng mong đợi |
+|---|---|---|
+| 1 | Admin đăng nhập | Session hợp lệ, logout/revoke hoạt động |
+| 2 | Tạo Novel | ID/slug và rights metadata lưu trong DB |
+| 3 | Chọn en hoặc zh | source_language đúng, không schema riêng |
+| 4 | Import raw chapter | Source hash/version và chapter number |
+| 5 | Tạo translation job | QUEUED, idempotency key |
+| 6 | Local worker nhận | Claim owner/token, heartbeat |
+| 7 | Dịch tiếng Việt | Output model thật, prompt/model provenance |
+| 8 | Editor sửa | Text revision mới, không mất raw |
+| 9 | Approve text | Approved actor/time/hash |
+| 10 | Mở TTS Studio | Text đúng revision |
+| 11 | Chọn voice | Voice thật có language/license phù hợp |
+| 12 | Generate preview | File audio thực nghe được |
+| 13 | Generate segments | Nhiều segment, thứ tự đúng, cache hits ghi nhận |
+| 14 | FFmpeg final | Codec/duration/loudness/bytes/checksum |
+| 15 | Upload | Deterministic versioned key, staging private |
+| 16 | Audio QC | Metadata pass và human nghe xác nhận |
+| 17 | Publish | Server invariants pass, publication pointer đúng |
+| 18 | Public Novel | Chỉ public metadata, không source/final text |
+| 19 | Novel detail | Chapter list và duration chính xác |
+| 20 | Play | User gesture kích hoạt player |
+| 21 | Audio phát | Media events/time tiến, không fixture tone |
+| 22 | Chuyển route | Audio element/time không reset |
+| 23 | Lưu progress | Owner/chapter/audio/time đúng |
+| 24 | Quay lại Continue | Resume đúng chương/vị trí |
+
+## Recovery drill
+
+Ngắt worker giữa một segment rồi khởi động lại; job phải reclaim sau lease và giữ segments đã xong. Gửi duplicate enqueue; không có duplicate result. Chạy hai workers, làm lease worker A hết và B claim, rồi thử A commit: bị từ chối. Sửa text trong lúc dịch/audio chạy: kết quả cũ không thành approved/published version mới. Đổi một pronunciation rule: chỉ các segment chịu ảnh hưởng stale. Takedown truyện đã publish: catalog và media delivery không tiếp tục công khai ngoài cache policy đã định.
+
+Không chạy drill phá dữ liệu trên production; dùng DB/object namespace riêng và sample có quyền sử dụng. Nếu prerequisite thiếu, ghi BLOCKED cùng prerequisite thay vì dùng mock rồi đánh PASS cho luồng thật.

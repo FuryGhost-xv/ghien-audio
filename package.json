@@ -1,14 +1,51 @@
 {
   "name": "ghien-audio",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "dev": "npm run dev --workspace @ghien-audio/web",
+    "build": "npm run build --workspace @ghien-audio/web",
+    "start": "npm run start --workspace @ghien-audio/web",
+    "worker": "tsx --env-file-if-exists=.env apps/worker/src/index.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
+    "db:local": "tsx --env-file-if-exists=.env scripts/local-postgres.ts",
+    "admin:create": "tsx --env-file-if-exists=.env scripts/create-admin.ts",
+    "voice:add": "tsx --env-file-if-exists=.env scripts/add-voice.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web/tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.900.0",
+    "@aws-sdk/s3-request-presigner": "^3.900.0",
+    "pg": "^8.16.3",
+    "zod": "^3.24.2"
   },
   "devDependencies": {
-    "vite": "^8.3.0"
+    "@electric-sql/pglite": "^0.3.0",
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "@playwright/test": "^1.55.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "embedded-postgres": "^18.0.0-beta.15",
+    "eslint": "^9.35.0",
+    "eslint-config-next": "16.3.6",
+    "prettier": "^3.9.9",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
   }
 }

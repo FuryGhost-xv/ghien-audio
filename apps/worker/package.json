@@ -1,0 +1,11 @@
+{
+  "name": "@ghien-audio/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ghien-audio/core": "*",
+    "@ghien-audio/database": "*",
+    "@ghien-audio/storage": "*"
+  }
+}
