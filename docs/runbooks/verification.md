@@ -48,6 +48,12 @@ Ba test player còn lại dùng catalog/API/WAV fixtures và HTMLAudioElement th
 
 ### Lượt model thật và Sites — 2026-10-01
 
+### Bản vá điều hướng Sites v2 — 2026-10-01
+
+Người dùng phát hiện Link không chuyển trang. Kiểm thử mở URL trực tiếp trước đó đã bỏ sót lỗi này. Tái hiện trong tab Codex: `TypeError: e is not a function`, kèm lỗi RSC prefetch. Bản build Vinext/Vite mất named exports của namespace import động trong shim Link. Vite transform chuyển các namespace import tương đối của shim này sang static imports, giữ nguyên client navigation và player; không thay bằng reload toàn trang.
+
+Sites source commit `3c744d56c6c0994cdc7f874fc8b9a41dd9f4542a`, version 2, triển khai thành công. Typecheck, lint và build đã qua. Đã bấm thực tế trên cloud: Trang chủ → Lịch sử → Tìm kiếm → gửi `ngon den` → mở truyện → Lưu vào thư viện → Thư viện hiển thị truyện. Không còn lỗi Link ở bundle mới. Local production preview xác nhận audio tiếp tục tiến khi bấm chuyển route. Cần giữ các bước click này trong regression, không thay bằng `goto()` từng URL. Workaround có guard và phải đánh giá lại khi nâng cấp Vinext.
+
 Đã chạy trên Windows, RAM 32 GB, GTX 1660 Ti: Ollama 0.34.2 / Qwen2.5 7B (alias `ghien-qwen`, context 8192) và VieNeu-TTS 3.8.3 v3 Turbo ONNX CPU, giọng Mai Anh. Nội dung mẫu tự sáng tác: **Ngọn đèn bên bến sông**; novel `a5f7433a-40df-49cf-b72b-ebcb9cccdc91`, chapter `eea0c708-8663-4403-a02d-d49ab5b31dfb`.
 
 - Dịch EN→VI thật hoàn tất khoảng 72 giây, đã soát/sửa văn bản và lưu revision trước TTS.
