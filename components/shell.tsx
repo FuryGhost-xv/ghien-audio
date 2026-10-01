@@ -82,6 +82,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </aside>
         <div className="main-column">
           <header className="topbar">
+            <Link href="/" className="mobile-brand" aria-label="Ghiền Audio — Trang chủ">ghiền audio<span>.</span></Link>
             <span className="topbar-context">
               {isAdmin ? 'Ghiền Audio / Studio' : 'Dành một chút thời gian cho trí tưởng tượng.'}
             </span>

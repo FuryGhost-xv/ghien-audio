@@ -135,6 +135,12 @@ export function GlobalPlayer() {
     if (player.expanded && !dialog.current?.open) dialog.current?.showModal();
     else if (!player.expanded && dialog.current?.open) dialog.current?.close();
   }, [player.expanded]);
+  useEffect(() => {
+    if (!player.expanded) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [player.expanded]);
   return (
     <>
       <footer
