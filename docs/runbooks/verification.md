@@ -54,7 +54,7 @@ Ba test player còn lại dùng catalog/API/WAV fixtures và HTMLAudioElement th
 - MP3 thật: 27.408 giây theo pipeline, 164685 byte. Đã duyệt bằng kiểm tra kỹ thuật và xuất bản mẫu; chưa có xác nhận nghe chủ quan của người dùng, chưa coi là human listening QC.
 - Browser Edge phát MP3 thật: thời gian tiến qua 1 giây, media error null; đăng nhập admin trên production build local thành công.
 - Bản Sites local dùng D1/R2: đồng bộ 1 chương, range `bytes=0-99` trả 206 / 100 byte; lưu và khôi phục vị trí 12 giây; khách khác không thấy lịch sử; theo dõi truyện được lưu; sync thiếu khóa trả 401.
-- Sites version 1 triển khai thành công; URL trong [runbook Sites](sites-deployment.md). Đồng bộ nội dung lên cloud và audience phải ghi nhận riêng, không suy từ kiểm thử local.
+- Sites version 1 triển khai thành công; đã chuyển public theo yêu cầu người dùng và đồng bộ truyện mẫu vào D1/R2 cloud. Edge không đăng nhập xác nhận phát audio thật, lưu/khôi phục tiến độ sau reload, lưu thư viện và theo dõi (mỗi loại 1 truyện), tìm không dấu `ngon den`, thể loại và trang mobile 390 px không tràn ngang. Không có page error hoặc HTTP lỗi trong lượt phát/lưu tiến độ. GitHub Actions ở commit `a97710d` đều thành công.
 - Chưa kiểm thử ZH→VI thật, chưa làm backup/restore drill; T30 chưa đánh hoàn tất toàn bộ.
 
 - [x] Typecheck, lint và Node production build ở lượt đã chạy.

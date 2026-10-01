@@ -5,6 +5,7 @@
 - Mã nguồn ứng dụng: `C:\Users\phuc\source\ghien-audio`.
 - Mã nguồn Sites: `C:\Users\phuc\source\ghien-audio-site` (source repository do Sites quản lý).
 - Website: https://ghien-audio.daithien-long-tanlon.chatgpt.site
+- Quyền truy cập: công khai theo yêu cầu người dùng; đã đồng bộ truyện mẫu **Ngọn đèn bên bến sông**, 1 chương audio thật.
 - Studio local: http://127.0.0.1:3000/admin/login
 - Tài khoản quản trị: `.local/admin-access.txt`, chỉ lưu trên máy, không đưa lên Git.
 - PostgreSQL ứng dụng: cổng 5434; cổng 5433 dành cho môi trường kiểm thử cũ.
