@@ -1,0 +1,94 @@
+import { cookies } from 'next/headers';
+import { z } from 'zod';
+import { catalogStore, publisherToken } from '../../../lib/catalog-store';
+import type { Novel, Chapter } from '../../../components/api';
+const id=z.string().uuid();
+const keySchema=z.string().regex(/^[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9]{64}\.mp3$/);
+const chapterSchema=z.object({id,novelId:id,number:z.number().int().positive(),title:z.string().max(300),status:z.literal('PUBLISHED'),durationSeconds:z.number().positive(),publishedAt:z.string().nullable(),audioKey:keySchema});
+const novelSchema=z.object({id,title:z.string().min(1).max(300),author:z.string().max(300),alternativeTitle:z.string().nullable().optional(),sourceLanguage:z.string().max(12),description:z.string().max(10000),coverUrl:z.string().max(2000).optional(),genres:z.array(z.string().max(100)).max(30),tags:z.array(z.string().max(100)).max(50),status:z.string().max(30),chapterCount:z.number().int().nonnegative(),totalDurationSeconds:z.number().nonnegative(),listeningCount:z.number().nonnegative(),followers:z.number().nonnegative(),attribution:z.string().max(2000).optional(),voiceName:z.string().max(300).optional()});
+class HttpError extends Error {constructor(message:string,readonly status=400){super(message);}}
+async function body(request:Request){
+ const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let length=0;
+ if(reader){try{while(true){const part=await reader.read();if(part.done)break;length+=part.value.byteLength;if(length>400000){await reader.cancel();throw new HttpError('Yêu cầu quá lớn.',413);}chunks.push(part.value);}}finally{reader.releaseLock();}}
+ const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ try{return JSON.parse(new TextDecoder().decode(bytes));}catch{throw new HttpError('JSON không hợp lệ.');}
+}
+async function authorizePublisher(request:Request){
+ const secret=publisherToken(),supplied=request.headers.get('authorization')?.replace(/^Bearer /,'')||'';
+ const hash=async(v:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))).join(',');
+ if(!secret||!supplied||await hash(secret)!==await hash(supplied))throw new HttpError('Không có quyền xuất bản.',401);
+}
+async function listener(){
+ const jar=await cookies(),old=jar.get('ghien_listener')?.value;if(old&&/^[a-f0-9]{64}$/.test(old))return old;
+ const value=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(n=>n.toString(16).padStart(2,'0')).join('');
+ jar.set('ghien_listener',value,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:31536000});return value;
+}
+const novel=(row:{data:string}):Novel=>JSON.parse(row.data);
+const chapter=(row:{data:string;audio_key:string}):Chapter=>({...JSON.parse(row.data),audioUrl:'/api/media/'+row.audio_key});
+async function handle(request:Request):Promise<Response>{try{
+ const {db,audio}=catalogStore(),url=new URL(request.url),path=url.pathname.slice(5),method=request.method;
+ if(path.startsWith('sync')){
+  await authorizePublisher(request);
+  if(method==='PUT'&&path.startsWith('sync/audio/')){
+   const key=keySchema.parse(path.slice(11)),size=Number(request.headers.get('content-length'));
+   if(!Number.isFinite(size)||size<1||size>50*1024*1024||!request.body)throw new HttpError('Audio phải nhỏ hơn 50 MB.',413);
+   await audio.put(key,request.body,{httpMetadata:{contentType:'audio/mpeg'}});return Response.json({ok:true});
+  }
+  if(path==='sync'&&method==='POST'){
+   const input=z.object({novel:novelSchema,chapters:z.array(chapterSchema).min(1).max(80)}).parse(await body(request));
+   if(input.chapters.some(c=>c.novelId!==input.novel.id||!c.audioKey.startsWith(input.novel.id+'/'+c.id+'/')))throw new HttpError('Chapter mismatch');
+   for(const item of input.chapters)if(!(await audio.head(item.audioKey)))throw new HttpError('Audio chưa được tải lên.');
+   const keep=input.chapters.map(c=>c.id);
+   await db.batch([
+    db.prepare('INSERT INTO novels(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').bind(input.novel.id,JSON.stringify(input.novel)),
+    db.prepare('DELETE FROM chapters WHERE novel_id=? AND id NOT IN ('+keep.map(()=>'?').join(',')+')').bind(input.novel.id,...keep),
+    ...input.chapters.map(c=>db.prepare('INSERT INTO chapters(id,novel_id,data,audio_key) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,audio_key=excluded.audio_key').bind(c.id,c.novelId,JSON.stringify(c),c.audioKey)),
+   ]);return Response.json({ok:true,chapters:input.chapters.length});
+  }
+  if(method==='DELETE'&&path.startsWith('sync/novels/')){await db.prepare('DELETE FROM novels WHERE id=?').bind(id.parse(path.slice(12))).run();return Response.json({ok:true});}
+  throw new HttpError('Không tìm thấy endpoint.',404);
+ }
+ if(!['GET','HEAD','POST'].includes(method))throw new HttpError('Method not allowed',405);
+ if(method==='POST'&&request.headers.get('origin')!==url.origin)throw new HttpError('Nguồn yêu cầu không hợp lệ.',403);
+ if(path.startsWith('media/')&&['GET','HEAD'].includes(method)){
+  const key=path.slice(6);if(!(await db.prepare('SELECT id FROM chapters WHERE audio_key=? LIMIT 1').bind(key).first()))throw new HttpError('Audio chưa được xuất bản.',404);
+  const object=method==='HEAD'?await audio.head(key):await audio.get(key,{range:request.headers});if(!object)throw new HttpError('Không tìm thấy audio.',404);
+  const headers=new Headers({'Content-Type':'audio/mpeg','Accept-Ranges':'bytes','Cache-Control':'private, max-age=60',ETag:object.httpEtag});let status=200,size=object.size;
+  const range='range' in object?object.range:undefined;
+  if(range&&'offset' in range&&range.offset!==undefined){size=range.length??(object.size-range.offset);headers.set('Content-Range','bytes '+range.offset+'-'+(range.offset+size-1)+'/'+object.size);status=206;}
+  headers.set('Content-Length',String(size));return new Response('body' in object?(object as R2ObjectBody).body:null,{status,headers});
+ }
+ if(path==='auth/session')return Response.json({user:null});
+ if(path==='health')return Response.json({status:'ok'});
+ if(path==='catalog'&&method==='GET'){
+  const rows=await db.prepare('SELECT data FROM novels ORDER BY rowid DESC LIMIT 200').all<{data:string}>();
+  const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d'),query=normalize(url.searchParams.get('q')||'');
+  return Response.json({novels:rows.results.map(novel).filter(n=>normalize([n.title,n.alternativeTitle,n.author,...n.genres,...n.tags].join(' ')).includes(query))});
+ }
+ if(path.startsWith('novels/')&&method==='GET'){
+  const novelId=id.parse(path.slice(7)),row=await db.prepare('SELECT data FROM novels WHERE id=?').bind(novelId).first<{data:string}>();if(!row)throw new HttpError('Không tìm thấy truyện.',404);
+  const rows=await db.prepare('SELECT data,audio_key FROM chapters WHERE novel_id=?').bind(novelId).all<{data:string;audio_key:string}>();return Response.json({novel:novel(row),chapters:rows.results.map(chapter).sort((a,b)=>a.number-b.number)});
+ }
+ if(path==='progress'){
+  const actor=await listener();
+  if(method==='POST'){
+   const input=z.object({chapterId:id,novelId:id,positionSeconds:z.number().finite().nonnegative()}).parse(await body(request));
+   const row=await db.prepare('SELECT data FROM chapters WHERE id=? AND novel_id=?').bind(input.chapterId,input.novelId).first<{data:string}>();if(!row)throw new HttpError('Chương không còn được xuất bản.',404);
+   const position=Math.min(input.positionSeconds,JSON.parse(row.data).durationSeconds);
+   await db.prepare('INSERT INTO progress(listener,chapter_id,position,updated_at) VALUES(?,?,?,?) ON CONFLICT(listener,chapter_id) DO UPDATE SET position=excluded.position,updated_at=excluded.updated_at').bind(actor,input.chapterId,position,new Date().toISOString()).run();return Response.json({ok:true});
+  }
+  const rows=await db.prepare('SELECT n.data AS novel,c.data,c.audio_key,p.position,p.updated_at FROM progress p JOIN chapters c ON c.id=p.chapter_id JOIN novels n ON n.id=c.novel_id WHERE p.listener=? ORDER BY p.updated_at DESC LIMIT 100').bind(actor).all<{novel:string;data:string;audio_key:string;position:number;updated_at:string}>();
+  return Response.json({items:rows.results.map(r=>({novel:JSON.parse(r.novel),chapter:chapter(r),positionSeconds:r.position,durationSeconds:JSON.parse(r.data).durationSeconds,updatedAt:r.updated_at}))});
+ }
+ if(path==='library'){
+  const actor=await listener();
+  if(method==='POST'){
+   const input=z.object({novelId:id,kind:z.enum(['favorite','follow']).default('follow'),active:z.boolean()}).parse(await body(request));
+   if(!(await db.prepare('SELECT id FROM novels WHERE id=?').bind(input.novelId).first()))throw new HttpError('Không tìm thấy truyện.',404);
+   await(input.active?db.prepare('INSERT OR IGNORE INTO library(listener,novel_id,kind) VALUES(?,?,?)'):db.prepare('DELETE FROM library WHERE listener=? AND novel_id=? AND kind=?')).bind(actor,input.novelId,input.kind).run();return Response.json({ok:true});
+  }
+  const rows=await db.prepare('SELECT n.data,l.kind FROM library l JOIN novels n ON n.id=l.novel_id WHERE l.listener=?').bind(actor).all<{data:string;kind:string}>();return Response.json({following:rows.results.filter(r=>r.kind==='follow').map(novel),favorites:rows.results.filter(r=>r.kind==='favorite').map(novel)});
+ }
+ throw new HttpError('Không tìm thấy API.',404);
+}catch(error){const status=error instanceof HttpError?error.status:error instanceof z.ZodError?400:503;if(status===503)console.error('catalog.request_failed',error instanceof Error?error.message:'Unknown');return Response.json({error:{message:status===503?'Thư viện tạm thời chưa sẵn sàng. Vui lòng thử lại.':error instanceof Error?error.message:'Yêu cầu không hợp lệ.'}},{status,headers:{'Cache-Control':'no-store'}});}}
+export const GET=handle;export const POST=handle;export const PUT=handle;export const DELETE=handle;export const HEAD=handle;
