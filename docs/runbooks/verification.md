@@ -50,6 +50,12 @@ Ba test player còn lại dùng catalog/API/WAV fixtures và HTMLAudioElement th
 
 ### Bản vá điều hướng Sites v2 — 2026-10-01
 
+### UI Sites v3 — 2026-10-01
+
+Source commit `3023bf1c31bff923ca84ded668984c701f0464ac`, version 3 đã triển khai. Sửa font/line clamp cho bìa nhỏ và dấu tiếng Việt, kích thước nút/nhãn mobile, bố trí nút trang truyện, safe-area thanh điều hướng/player, logo mobile thành liên kết, thời lượng dưới 60 giây và khóa cuộn nền khi mở dialog. Header đóng player giữ vị trí khi cuộn; tôn trọng reduced motion; hiện nút phát trên thiết bị không hover.
+
+Lint, typecheck và build PASS. Kiểm tra UI ở 320×640, 390×844 và desktop 1280×800; không tràn ngang ở trang truyện/dialog đã đo, đóng player phục hồi cuộn body, chọn tốc độ hoạt động. Kiểm tra bản public hiển thị đúng 27 giây và các nút nghe/theo dõi/đã lưu. Chưa coi đây là accessibility audit đầy đủ hoặc kiểm thử mọi thiết bị.
+
 Người dùng phát hiện Link không chuyển trang. Kiểm thử mở URL trực tiếp trước đó đã bỏ sót lỗi này. Tái hiện trong tab Codex: `TypeError: e is not a function`, kèm lỗi RSC prefetch. Bản build Vinext/Vite mất named exports của namespace import động trong shim Link. Vite transform chuyển các namespace import tương đối của shim này sang static imports, giữ nguyên client navigation và player; không thay bằng reload toàn trang.
 
 Sites source commit `3c744d56c6c0994cdc7f874fc8b9a41dd9f4542a`, version 2, triển khai thành công. Typecheck, lint và build đã qua. Đã bấm thực tế trên cloud: Trang chủ → Lịch sử → Tìm kiếm → gửi `ngon den` → mở truyện → Lưu vào thư viện → Thư viện hiển thị truyện. Không còn lỗi Link ở bundle mới. Local production preview xác nhận audio tiếp tục tiến khi bấm chuyển route. Cần giữ các bước click này trong regression, không thay bằng `goto()` từng URL. Workaround có guard và phải đánh giá lại khi nâng cấp Vinext.
