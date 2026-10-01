@@ -61,6 +61,25 @@ export default defineConfig(async ({ command }) => {
         : {}),
     },
     plugins: [
+      {
+        name: 'ghien-navigation-namespace',
+        enforce: 'pre',
+        // Vite/RSC production bundling loses named exports on this lazy
+        // namespace. A static namespace keeps Link navigation and prefetch
+        // bound to the same runtime used by useRouter, without page reloads.
+        transform(code: string, id: string) {
+          if (!id.replaceAll('\\', '/').endsWith('/vinext/dist/shims/link.js')) return;
+          const target = 'import("./navigation.js")';
+          if (!code.includes(target)) throw new Error('Review Vinext navigation workaround after upgrading.');
+          const imports: string[] = [];
+          const patched = code.replace(/import\("(\.[^"\n]+)"\)/g, (_match: string, modulePath: string) => {
+            const name = `ghienNamespace${imports.length}`;
+            imports.push(`import * as ${name} from ${JSON.stringify(modulePath)};`);
+            return `Promise.resolve(${name})`;
+          });
+          return { code: patched.replace('"use client";', '"use client";\n' + imports.join('\n')), map: null };
+        },
+      },
       vinext(),
       sites({ mockAuth: !managedLinux }),
       connectorPreview(),
