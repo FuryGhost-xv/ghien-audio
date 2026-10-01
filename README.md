@@ -6,7 +6,9 @@ Monorepo npm workspaces dùng Next.js App Router, TypeScript strict, PostgreSQL 
 
 ## Trạng thái hiện tại
 
-Cập nhật 2026-10-01: đã triển khai luồng local từ đăng nhập/import tới phát audio và lưu tiến độ. Kiểm thử pipeline dùng **LLM/TTS HTTP fixtures**, chưa nghiệm thu bản dịch và giọng đọc thật. Task 30 vẫn **BLOCKED** do chưa cấu hình local models.
+**Lộ trình hiện hành: [5 giai đoạn trong 11 tuần](docs/architecture/project-roadmap.md). Giai đoạn 0 đã được chủ dự án xác nhận hoàn tất; hiện thực hiện giai đoạn 1 — UI/UX (2 tuần).** Các số liệu bên dưới mô tả mốc triển khai khung; kết quả chạy model thật và Sites mới nhất nằm trong [biên bản kiểm chứng](docs/runbooks/verification.md).
+
+Cập nhật 2026-10-01: đã có luồng local từ đăng nhập/import tới phát audio và lưu tiến độ; Qwen/VieNeu đã chạy mẫu thật EN→VI→MP3. Sites công khai v3 dùng D1/R2, có một chương mẫu. Kiểm thử tự động pipeline vẫn dùng **LLM/TTS HTTP fixtures**; chưa nghiệm thu đầy đủ chất lượng dịch/giọng đọc hoặc task 30.
 
 | Phạm vi | Kết quả |
 |---|---|
@@ -15,8 +17,8 @@ Cập nhật 2026-10-01: đã triển khai luồng local từ đăng nhập/impo
 | Vitest | 27 PASS, gồm PostgreSQL thật kiểm tra competing worker sessions |
 | Playwright | 4 PASS: 3 player/mobile/empty-state fixtures, 1 API/DB/worker/FFmpeg với provider fixtures |
 | Typecheck/lint/Node production build | PASS ở lượt xác nhận cuối ngày 2026-10-01 |
-| Dịch en/zh, narration tiếng Việt thực | BLOCKED: cần local LLM và TTS runtime/voice phù hợp |
-| S3/R2/CDN/public hosting | Adapter đã có; chưa nghiệm thu dịch vụ cloud hoặc public deployment |
+| Dịch en/zh, narration tiếng Việt thực | Mẫu EN→VI và giọng Mai Anh chạy được; chưa nghiệm thu ZH/chương dài/chất lượng toàn diện |
+| S3/R2/CDN/public hosting | Sites công khai dùng D1/R2 đã chạy; chưa nghiệm thu các nhà cung cấp khác |
 | GitHub | Repo private [FuryGhost-xv/ghien-audio](https://github.com/FuryGhost-xv/ghien-audio), nhánh [codex/mvp-vertical-slice](https://github.com/FuryGhost-xv/ghien-audio/tree/codex/mvp-vertical-slice) |
 
 Vite starter cũ được giữ nguyên tại `legacy/vite-starter`; lịch sử main được bảo toàn. Kiểm tra trạng thái CI của nhánh/PR trên GitHub trước khi merge.
