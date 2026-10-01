@@ -46,6 +46,17 @@ Ba test player còn lại dùng catalog/API/WAV fixtures và HTMLAudioElement th
 
 ## Các lớp kiểm tra
 
+### Lượt model thật và Sites — 2026-10-01
+
+Đã chạy trên Windows, RAM 32 GB, GTX 1660 Ti: Ollama 0.34.2 / Qwen2.5 7B (alias `ghien-qwen`, context 8192) và VieNeu-TTS 3.8.3 v3 Turbo ONNX CPU, giọng Mai Anh. Nội dung mẫu tự sáng tác: **Ngọn đèn bên bến sông**; novel `a5f7433a-40df-49cf-b72b-ebcb9cccdc91`, chapter `eea0c708-8663-4403-a02d-d49ab5b31dfb`.
+
+- Dịch EN→VI thật hoàn tất khoảng 72 giây, đã soát/sửa văn bản và lưu revision trước TTS.
+- MP3 thật: 27.408 giây theo pipeline, 164685 byte. Đã duyệt bằng kiểm tra kỹ thuật và xuất bản mẫu; chưa có xác nhận nghe chủ quan của người dùng, chưa coi là human listening QC.
+- Browser Edge phát MP3 thật: thời gian tiến qua 1 giây, media error null; đăng nhập admin trên production build local thành công.
+- Bản Sites local dùng D1/R2: đồng bộ 1 chương, range `bytes=0-99` trả 206 / 100 byte; lưu và khôi phục vị trí 12 giây; khách khác không thấy lịch sử; theo dõi truyện được lưu; sync thiếu khóa trả 401.
+- Sites version 1 triển khai thành công; URL trong [runbook Sites](sites-deployment.md). Đồng bộ nội dung lên cloud và audience phải ghi nhận riêng, không suy từ kiểm thử local.
+- Chưa kiểm thử ZH→VI thật, chưa làm backup/restore drill; T30 chưa đánh hoàn tất toàn bộ.
+
 - [x] Typecheck, lint và Node production build ở lượt đã chạy.
 - [x] Core/PGlite/provider-storage tests và PostgreSQL competing sessions thật.
 - [x] Production fixture E2E: API/worker/FFmpeg/local media, auth/CSRF/staging private/public text exclusion.

@@ -23,7 +23,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "site:publish": "tsx --env-file-if-exists=.env scripts/publish-site.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.900.0",
