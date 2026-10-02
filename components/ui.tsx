@@ -37,7 +37,7 @@ export function Cover({
   );
 }
 
-export function NovelCard({ novel, index = 0 }: { novel: Novel; index?: number }) {
+export function NovelCard({ novel, index = 0, featured = false }: { novel: Novel; index?: number; featured?: boolean }) {
   const player = usePlayer();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -56,7 +56,7 @@ export function NovelCard({ novel, index = 0 }: { novel: Novel; index?: number }
     }
   }
   return (
-    <article className={`novel-card tone-${index % 4}`}>
+    <article className={`novel-card tone-${index % 4} ${featured ? 'novel-card-featured' : ''}`}>
       <div className="novel-card-art">
         <Link href={`/novels/${novel.id}`} tabIndex={-1} aria-hidden="true">
           <Cover novel={novel} />
@@ -71,6 +71,7 @@ export function NovelCard({ novel, index = 0 }: { novel: Novel; index?: number }
         </button>
         {novel.status === 'COMPLETED' && <span className="cover-badge">Trọn bộ</span>}
       </div>
+      <div className="novel-card-copy">
       <span className="eyebrow card-genre">{novel.genres[0] || 'Truyện audio'}</span>
       <Link className="novel-card-title" href={`/novels/${novel.id}`}>
         {novel.title}
@@ -80,11 +81,19 @@ export function NovelCard({ novel, index = 0 }: { novel: Novel; index?: number }
         <Icon name="headphones" size={13} />
         {novel.chapterCount} chương <span>·</span> {durationLabel(novel.totalDurationSeconds)}
       </span>
+      {featured && <p className="discovery-description">{novel.description}</p>}
+      {featured && <div className="discovery-actions">
+        <button className="button button-primary" disabled={busy} onClick={() => void play()}>
+          <Icon name="play" size={18} />{busy ? 'Đang mở audio…' : 'Nghe ngay'}
+        </button>
+        <Link className="text-link" href={`/novels/${novel.id}`}>Xem truyện <Icon name="arrow" size={17} /></Link>
+      </div>}
       {error && (
         <p className="inline-error" role="alert">
           {error}
         </p>
       )}
+      </div>
     </article>
   );
 }

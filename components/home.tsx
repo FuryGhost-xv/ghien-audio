@@ -15,17 +15,14 @@ export function HomeView() {
   const [filter, setFilter] = useState('all');
   const novels = data?.novels || [];
   const visible =
-    filter === 'completed' ? novels.filter((novel) => novel.status === 'COMPLETED') : novels;
+    filter === 'completed' ? novels.filter((novel) => novel.status === 'COMPLETED')
+      : filter === 'ongoing' ? novels.filter((novel) => novel.status === 'ONGOING') : novels;
   const continuing = listening.items
     .filter(
       (item, index, items) =>
         items.findIndex((entry) => entry.novel.id === item.novel.id) === index,
     )
     .slice(0, 3);
-  const popular = [...novels]
-    .filter((novel) => novel.listeningCount > 0)
-    .sort((a, b) => b.listeningCount - a.listeningCount)
-    .slice(0, 5);
   const genres = [...new Set(novels.flatMap((novel) => novel.genres))];
   return (
     <div className="home-page">
@@ -84,12 +81,12 @@ export function HomeView() {
           </div>
         </section>
       )}
-      <section className="content-section">
+      <section className="content-section home-discovery">
         <SectionHeading eyebrow="THÊM MỘT CHUYẾN ĐI MỚI" title="Khám phá hôm nay" href="/search" />
         <div className="filter-row" role="group" aria-label="Lọc truyện">
           {[
             { id: 'all', label: 'Tất cả' },
-            { id: 'updated', label: 'Mới cập nhật' },
+            { id: 'ongoing', label: 'Đang ra' },
             { id: 'completed', label: 'Trọn bộ' },
           ].map((tab) => (
             <button
@@ -101,7 +98,7 @@ export function HomeView() {
               {tab.label}
             </button>
           ))}
-          <span className="filter-description">Audio tiếng Việt · Nghe theo cách của bạn</span>
+          <span className="filter-description" role="status">{loading ? 'Đang tải thư viện…' : `${visible.length} truyện trong thư viện`}</span>
         </div>
         {loading && !data ? (
           <Loading label="Đang tìm những câu chuyện…" />
@@ -113,66 +110,33 @@ export function HomeView() {
             </button>
           </Notice>
         ) : visible.length ? (
-          <div className="novel-grid">
+          <div className={`novel-grid discovery-grid ${visible.length <= 3 ? 'discovery-compact' : ''}`}>
             {visible.slice(0, 10).map((novel, index) => (
-              <NovelCard key={novel.id} novel={novel} index={index} />
+              <NovelCard key={novel.id} novel={novel} index={index} featured={visible.length <= 3} />
             ))}
           </div>
         ) : (
           <EmptyState
-            title={
-              filter === 'completed'
-                ? 'Những bộ truyện trọn vẹn sẽ xuất hiện ở đây'
-                : 'Những câu chuyện đầu tiên đang chờ được cất lời'
-            }
-            action={
-              <Link href="/admin" className="button button-secondary">
-                Đến không gian sáng tạo
-                <Icon name="arrow" size={17} />
-              </Link>
-            }
+            title={filter !== 'all' ? 'Chưa có truyện phù hợp' : 'Thư viện đang chờ câu chuyện đầu tiên'}
+            action={filter !== 'all' ? (
+              <button className="button button-secondary" onClick={() => setFilter('all')}>Xem tất cả truyện</button>
+            ) : undefined}
           >
-            {filter === 'completed'
-              ? 'Chưa có truyện hoàn thành được phát hành. Khám phá các truyện khác trong thư viện.'
-              : 'Thư viện sẽ mở ra khi chương audio đầu tiên được biên tập và phát hành. Chưa có audio công khai lúc này.'}
+            {filter !== 'all' ? 'Thử chọn trạng thái khác để tiếp tục khám phá.' : 'Các truyện có audio được phát hành sẽ xuất hiện tại đây.'}
           </EmptyState>
         )}
       </section>
-      {novels.length > 0 && (
-        <section className="content-section">
-          <SectionHeading
-            eyebrow="MỖI NGÀY MỘT CHƯƠNG MỚI"
-            title="Audio mới phát hành"
-            href="/search"
-          />
-          <div className="novel-grid">
-            {novels.slice(0, 5).map((novel, index) => (
-              <NovelCard key={novel.id} novel={novel} index={index + 1} />
-            ))}
-          </div>
-        </section>
-      )}
-      {popular.length > 0 && (
-        <section className="content-section">
-          <SectionHeading eyebrow="ĐƯỢC NGHE NHIỀU" title="Đang thịnh hành" href="/search" />
-          <div className="novel-grid">
-            {popular.map((novel, index) => (
-              <NovelCard key={novel.id} novel={novel} index={index + 2} />
-            ))}
-          </div>
-        </section>
-      )}
       {genres.length > 0 && (
         <section className="content-section">
           <SectionHeading eyebrow="BẠN MUỐN ĐI ĐÂU?" title="Khám phá theo thể loại" />
-          <div className="genre-grid">
+          <div className="genre-grid home-genres">
             {genres.map((genre, index) => (
               <Link
                 key={genre}
                 href={`/search?q=${encodeURIComponent(genre)}`}
                 className={`genre-card tone-${index % 4}`}
               >
-                <span>{String(index + 1).padStart(2, '0')}</span>
+                <span>{novels.filter((novel) => novel.genres.includes(genre)).length} truyện</span>
                 <h3>{genre}</h3>
                 <Icon name="arrow" />
               </Link>
