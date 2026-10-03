@@ -19,14 +19,15 @@ export function Cover({
   novel: Pick<Novel, "title" | "coverUrl" | "sourceLanguage">;
   className?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const hasImage = Boolean(novel.coverUrl && novel.coverUrl !== failedUrl);
   return (
-    <div className={`cover ${className}`}>
-      {novel.coverUrl && !failed ? (
+    <div className={`cover ${className} ${hasImage ? "cover-image" : ""}`}>
+      {hasImage ? (
         <img
-          src={novel.coverUrl}
+          src={novel.coverUrl || undefined}
           alt={`Bìa ${novel.title}`}
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(novel.coverUrl || null)}
           loading="lazy"
         />
       ) : (
