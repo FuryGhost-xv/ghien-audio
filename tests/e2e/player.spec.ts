@@ -197,7 +197,7 @@ test('unpublished catalog is an honest empty state', async ({ page }) => {
   await page.goto('/');
   await expect(
     page.getByRole('heading', {
-      name: 'Những câu chuyện đầu tiên đang chờ được cất lời',
+      name: 'Chưa có truyện phù hợp',
       exact: true,
     }),
   ).toBeVisible();
