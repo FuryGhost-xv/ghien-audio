@@ -3,9 +3,10 @@ import { z } from 'zod';
 import { catalogStore, publisherToken } from '../../../lib/catalog-store';
 import type { Novel, Chapter } from '../../../components/api';
 const id=z.string().uuid();
+const coverKey=z.string().regex(/^covers\/[a-f0-9-]+\/[a-f0-9]{64}\.webp$/);
 const keySchema=z.string().regex(/^[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9]{64}\.mp3$/);
 const chapterSchema=z.object({id,novelId:id,number:z.number().int().positive(),title:z.string().max(300),status:z.literal('PUBLISHED'),durationSeconds:z.number().positive(),publishedAt:z.string().nullable(),audioKey:keySchema});
-const novelSchema=z.object({id,title:z.string().min(1).max(300),author:z.string().max(300),alternativeTitle:z.string().nullable().optional(),sourceLanguage:z.string().max(12),description:z.string().max(10000),coverUrl:z.string().max(2000).optional(),genres:z.array(z.string().max(100)).max(30),tags:z.array(z.string().max(100)).max(50),status:z.string().max(30),chapterCount:z.number().int().nonnegative(),totalDurationSeconds:z.number().nonnegative(),listeningCount:z.number().nonnegative(),followers:z.number().nonnegative(),attribution:z.string().max(2000).optional(),voiceName:z.string().max(300).optional()});
+const novelSchema=z.object({id,updatedAt:z.string().optional(),title:z.string().min(1).max(300),author:z.string().max(300),alternativeTitle:z.string().nullable().optional(),sourceLanguage:z.string().max(12),description:z.string().max(10000),coverUrl:z.string().max(2000).optional(),genres:z.array(z.string().max(100)).max(30),tags:z.array(z.string().max(100)).max(50),status:z.string().max(30),chapterCount:z.number().int().nonnegative(),totalDurationSeconds:z.number().nonnegative(),listeningCount:z.number().nonnegative(),followers:z.number().nonnegative(),attribution:z.string().max(2000).optional(),voiceName:z.string().max(300).optional()});
 class HttpError extends Error {constructor(message:string,readonly status=400){super(message);}}
 async function body(request:Request){
  const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let length=0;
@@ -29,6 +30,18 @@ async function handle(request:Request):Promise<Response>{try{
  const {db,audio}=catalogStore(),url=new URL(request.url),path=url.pathname.slice(5),method=request.method;
  if(path.startsWith('sync')){
   await authorizePublisher(request);
+  if(method==='PUT'&&path.startsWith('sync/covers/')){
+   const key=coverKey.parse(path.slice(12)),size=Number(request.headers.get('content-length'));
+   if(!Number.isFinite(size)||size<1||size>8*1024*1024||!request.body)throw new HttpError('Ảnh phải nhỏ hơn 8 MB.',413);
+   await audio.put(key,request.body,{httpMetadata:{contentType:'image/webp'}});return Response.json({ok:true});
+  }
+  if(path==='sync/cover'&&method==='POST'){
+   const input=z.object({novelId:id,key:coverKey}).parse(await body(request));
+   if(!input.key.startsWith('covers/'+input.novelId+'/') || !(await audio.head(input.key)))throw new HttpError('Ảnh không hợp lệ.');
+   const result=await db.prepare("UPDATE novels SET data=json_set(data,'$.coverUrl',?) WHERE id=?").bind('/api/media/'+input.key,input.novelId).run();
+   if(!result.meta.changes)throw new HttpError('Truyện chưa được đồng bộ.',404);
+   return Response.json({ok:true});
+  }
   if(method==='PUT'&&path.startsWith('sync/audio/')){
    const key=keySchema.parse(path.slice(11)),size=Number(request.headers.get('content-length'));
    if(!Number.isFinite(size)||size<1||size>50*1024*1024||!request.body)throw new HttpError('Audio phải nhỏ hơn 50 MB.',413);
@@ -51,7 +64,13 @@ async function handle(request:Request):Promise<Response>{try{
  if(!['GET','HEAD','POST'].includes(method))throw new HttpError('Method not allowed',405);
  if(method==='POST'&&request.headers.get('origin')!==url.origin)throw new HttpError('Nguồn yêu cầu không hợp lệ.',403);
  if(path.startsWith('media/')&&['GET','HEAD'].includes(method)){
-  const key=path.slice(6);if(!(await db.prepare('SELECT id FROM chapters WHERE audio_key=? LIMIT 1').bind(key).first()))throw new HttpError('Audio chưa được xuất bản.',404);
+  const key=path.slice(6);
+  if(coverKey.safeParse(key).success){
+   if(!(await db.prepare("SELECT id FROM novels WHERE json_extract(data,'$.coverUrl')=? LIMIT 1").bind('/api/media/'+key).first()))throw new HttpError('Ảnh chưa được xuất bản.',404);
+   const object=method==='HEAD'?await audio.head(key):await audio.get(key);if(!object)throw new HttpError('Không tìm thấy ảnh.',404);
+   return new Response('body' in object?(object as R2ObjectBody).body:null,{headers:{'Content-Type':'image/webp','Content-Length':String(object.size),'Cache-Control':'public,max-age=60','X-Content-Type-Options':'nosniff'}});
+  }
+  if(!(await db.prepare('SELECT id FROM chapters WHERE audio_key=? LIMIT 1').bind(key).first()))throw new HttpError('Audio chưa được xuất bản.',404);
   const object=method==='HEAD'?await audio.head(key):await audio.get(key,{range:request.headers});if(!object)throw new HttpError('Không tìm thấy audio.',404);
   const headers=new Headers({'Content-Type':'audio/mpeg','Accept-Ranges':'bytes','Cache-Control':'private, max-age=60',ETag:object.httpEtag});let status=200,size=object.size;
   const range='range' in object?object.range:undefined;

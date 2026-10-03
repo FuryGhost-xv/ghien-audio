@@ -37,7 +37,7 @@ export function Cover({
   );
 }
 
-export function NovelCard({ novel, index = 0, featured = false }: { novel: Novel; index?: number; featured?: boolean }) {
+export function NovelCard({ novel, index = 0, featured = false, catalog = false }: { novel: Novel; index?: number; featured?: boolean; catalog?: boolean }) {
   const player = usePlayer();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -56,7 +56,7 @@ export function NovelCard({ novel, index = 0, featured = false }: { novel: Novel
     }
   }
   return (
-    <article className={`novel-card tone-${index % 4} ${featured ? 'novel-card-featured' : ''}`}>
+    <article className={`novel-card tone-${index % 4} ${featured ? 'novel-card-featured' : ''} ${catalog ? 'catalog-card' : ''}`}>
       <div className="novel-card-art">
         <Link href={`/novels/${novel.id}`} tabIndex={-1} aria-hidden="true">
           <Cover novel={novel} />
@@ -70,6 +70,7 @@ export function NovelCard({ novel, index = 0, featured = false }: { novel: Novel
           <Icon name="play" size={21} />
         </button>
         {novel.status === 'COMPLETED' && <span className="cover-badge">Trọn bộ</span>}
+        {catalog && <span className="catalog-chapters">{novel.chapterCount} chương</span>}
       </div>
       <div className="novel-card-copy">
       <span className="eyebrow card-genre">{novel.genres[0] || 'Truyện audio'}</span>
@@ -81,6 +82,7 @@ export function NovelCard({ novel, index = 0, featured = false }: { novel: Novel
         <Icon name="headphones" size={13} />
         {novel.chapterCount} chương <span>·</span> {durationLabel(novel.totalDurationSeconds)}
       </span>
+      {catalog && <span className="catalog-listens">{novel.listeningCount.toLocaleString('vi-VN')} lượt nghe</span>}
       {featured && <p className="discovery-description">{novel.description}</p>}
       {featured && <div className="discovery-actions">
         <button className="button button-primary" disabled={busy} onClick={() => void play()}>

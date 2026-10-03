@@ -12,11 +12,21 @@ export function HomeView() {
     '/api/catalog',
   );
   const listening = useListening();
+  const [query, setQuery] = useState('');
+  const [genre, setGenre] = useState('');
   const [filter, setFilter] = useState('all');
+  const [sort, setSort] = useState('updated');
+  const [limit, setLimit] = useState(12);
   const novels = data?.novels || [];
-  const visible =
-    filter === 'completed' ? novels.filter((novel) => novel.status === 'COMPLETED')
-      : filter === 'ongoing' ? novels.filter((novel) => novel.status === 'ONGOING') : novels;
+  const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const visible = novels.filter(novel =>
+    (filter === 'all' || novel.status === filter) &&
+    (!genre || novel.genres.includes(genre)) &&
+    normalize(novel.title + ' ' + novel.author).includes(normalize(query.trim()))
+  ).sort((a, b) => sort === 'listens' ? b.listeningCount - a.listeningCount : sort === 'title' ? a.title.localeCompare(b.title, 'vi') : (Date.parse(b.updatedAt || '') || 0) - (Date.parse(a.updatedAt || '') || 0));
+  const popular = [...novels].filter(n => n.listeningCount > 0).sort((a,b) => b.listeningCount - a.listeningCount).slice(0, 4);
+  const filtered = Boolean(query || genre || filter !== 'all');
+  function resetFilters() { setQuery(''); setGenre(''); setFilter('all'); setSort('updated'); setLimit(12); }
   const continuing = listening.items
     .filter(
       (item, index, items) =>
@@ -81,54 +91,24 @@ export function HomeView() {
           </div>
         </section>
       )}
-      <section className="content-section home-discovery">
-        <SectionHeading eyebrow="THÊM MỘT CHUYẾN ĐI MỚI" title="Khám phá hôm nay" href="/search" />
-        <div className="filter-row" role="group" aria-label="Lọc truyện">
-          {[
-            { id: 'all', label: 'Tất cả' },
-            { id: 'ongoing', label: 'Đang ra' },
-            { id: 'completed', label: 'Trọn bộ' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              className={`chip ${filter === tab.id ? 'selected' : ''}`}
-              aria-pressed={filter === tab.id}
-              onClick={() => setFilter(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-          <span className="filter-description" role="status">{loading ? 'Đang tải thư viện…' : `${visible.length} truyện trong thư viện`}</span>
-        </div>
-        {loading && !data ? (
-          <Loading label="Đang tìm những câu chuyện…" />
-        ) : error ? (
-          <Notice>
-            {error}{' '}
-            <button className="text-button" onClick={reload}>
-              Thử lại
-            </button>
-          </Notice>
-        ) : visible.length ? (
-          <div className={`novel-grid discovery-grid ${visible.length <= 3 ? 'discovery-compact' : ''}`}>
-            {visible.slice(0, 10).map((novel, index) => (
-              <NovelCard key={novel.id} novel={novel} index={index} featured={visible.length <= 3} />
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            title={filter !== 'all' ? 'Chưa có truyện phù hợp' : 'Thư viện đang chờ câu chuyện đầu tiên'}
-            action={filter !== 'all' ? (
-              <button className="button button-secondary" onClick={() => setFilter('all')}>Xem tất cả truyện</button>
-            ) : undefined}
-          >
-            {filter !== 'all' ? 'Thử chọn trạng thái khác để tiếp tục khám phá.' : 'Các truyện có audio được phát hành sẽ xuất hiện tại đây.'}
-          </EmptyState>
-        )}
+      <section className="content-section home-catalog" aria-label="Khám phá kho truyện">
+        <form className="catalog-filters" onSubmit={event => { event.preventDefault(); setLimit(12); }}>
+          <label>Tìm truyện<input type="search" placeholder="Tên truyện, tác giả…" value={query} onChange={e => {setQuery(e.target.value); setLimit(12);}} /></label>
+          <label>Thể loại<select value={genre} onChange={e => {setGenre(e.target.value); setLimit(12);}}><option value="">Tất cả thể loại</option>{genres.map(g => <option key={g}>{g}</option>)}</select></label>
+          <label>Trạng thái<select value={filter} onChange={e => {setFilter(e.target.value); setLimit(12);}}><option value="all">Mọi trạng thái</option><option value="ONGOING">Đang ra</option><option value="COMPLETED">Trọn bộ</option><option value="PAUSED">Tạm dừng</option></select></label>
+          <label>Sắp xếp<select value={sort} onChange={e => setSort(e.target.value)}><option value="updated">Mới cập nhật</option><option value="listens">Nhiều lượt nghe</option><option value="title">Tên truyện A–Z</option></select></label>
+          <button className="button button-primary" type="submit"><Icon name="search" size={18} />Lọc truyện</button>
+        </form>
+        <div className="catalog-results"><span role="status">{loading ? 'Đang tải thư viện…' : visible.length + ' truyện'}</span>{filtered && <button className="text-button" onClick={resetFilters}>Xóa bộ lọc</button>}</div>
+        <SectionHeading title={filtered ? 'Kết quả tìm truyện' : sort === 'listens' ? 'Truyện được nghe nhiều' : sort === 'title' ? 'Kho truyện A–Z' : 'Truyện mới cập nhật'} href="/search" />
+        {loading && !data ? <Loading /> : error ? <Notice>{error} <button className="text-button" onClick={reload}>Thử lại</button></Notice> : visible.length ? <>
+          <div className="catalog-grid">{visible.slice(0,limit).map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div>
+          {visible.length > limit && <div className="catalog-more"><button className="button button-secondary" onClick={() => setLimit(limit + 12)}>Xem thêm truyện</button></div>}
+        </> : <EmptyState title="Chưa có truyện phù hợp" action={filtered ? <button className="button button-secondary" onClick={resetFilters}>Xem tất cả truyện</button> : undefined}>Thử tên truyện, thể loại hoặc trạng thái khác.</EmptyState>}
       </section>
       {genres.length > 0 && (
         <section className="content-section">
-          <SectionHeading eyebrow="BẠN MUỐN ĐI ĐÂU?" title="Khám phá theo thể loại" />
+          <SectionHeading eyebrow="BẠN MUỐN ĐI ĐÂU?" title="Thể loại phổ biến" />
           <div className="genre-grid home-genres">
             {genres.map((genre, index) => (
               <Link
@@ -144,6 +124,7 @@ export function HomeView() {
           </div>
         </section>
       )}
+      {popular.length > 0 && <section className="content-section home-catalog"><SectionHeading eyebrow="CÙNG LẮNG NGHE" title="Truyện được nghe nhiều" href="/search" /><div className="catalog-grid">{popular.map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div></section>}
       <section className="listening-banner">
         <Icon name="headphones" size={27} />
         <div>
