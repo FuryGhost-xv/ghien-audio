@@ -1,0 +1,141 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { BrandMark, Icon, type IconName } from './icons';
+import { GlobalPlayer } from './player';
+import { PlayerProvider } from './player-context';
+
+const nav: { href: string; label: string; icon: IconName }[] = [
+  { href: '/', label: 'Trang chủ', icon: 'home' },
+  { href: '/search', label: 'Tìm kiếm', icon: 'search' },
+  { href: '/library', label: 'Thư viện', icon: 'library' },
+  { href: '/following', label: 'Theo dõi', icon: 'heart' },
+  { href: '/history', label: 'Lịch sử nghe', icon: 'history' },
+];
+export function Shell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [query, setQuery] = useState('');
+  const isAdmin = pathname.startsWith('/admin');
+  function search(event: FormEvent) {
+    event.preventDefault();
+    router.push(`/search?q=${encodeURIComponent(query)}`);
+  }
+  return (
+    <PlayerProvider>
+      <a className="skip-link" href="#main-content">
+        Bỏ qua điều hướng
+      </a>
+      <div className={`app-shell ${isAdmin ? 'admin-mode' : ''}`}>
+        <aside className="sidebar">
+          <Link href="/" className="brand" aria-label="Ghiền Audio — Trang chủ">
+            <BrandMark />
+            <span>
+              ghiền<span className="brand-secondary">audio</span>
+              <span className="brand-dot">.</span>
+            </span>
+          </Link>
+          <span className="nav-caption">KHÔNG GIAN NGHE CỦA BẠN</span>
+          <nav aria-label="Điều hướng chính">
+            {nav.slice(0, 2).map((item) => (
+              <Link
+                key={item.href}
+                className={`nav-link ${pathname === item.href ? 'active' : ''}`}
+                href={item.href}
+              >
+                <Icon name={item.icon} />
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="sidebar-divider" />
+          <span className="nav-caption">BỘ SƯU TẬP CÁ NHÂN</span>
+          <nav aria-label="Bộ sưu tập">
+            {nav.slice(2).map((item) => (
+              <Link
+                key={item.href}
+                className={`nav-link ${pathname === item.href ? 'active' : ''}`}
+                href={item.href}
+              >
+                <Icon name={item.icon} />
+                {item.label}
+              </Link>
+            ))}
+            <Link href="/search?browse=genres" className="nav-link">
+              <Icon name="grid" />
+              Thể loại
+            </Link>
+          </nav>
+          <div className="sidebar-bottom">
+            <div className="listening-note">
+              <Icon name="headphones" size={22} />
+              <strong>
+                Đeo tai nghe.
+                <br />
+                Mở một thế giới.
+              </strong>
+              <p>Mỗi câu chuyện, một chuyến đi.</p>
+            </div>
+            <Link href="/admin" className={`nav-link studio-link ${isAdmin ? 'active' : ''}`}>
+              <Icon name="settings" size={17} />
+              Không gian sáng tạo
+              <Icon name="arrow" size={15} />
+            </Link>
+          </div>
+        </aside>
+        <div className="main-column">
+          <header className="topbar">
+            <span className="topbar-context">
+              {isAdmin ? 'Ghiền Audio / Studio' : 'Dành một chút thời gian cho trí tưởng tượng.'}
+            </span>
+            <form onSubmit={search} className="topbar-search" role="search">
+              <Icon name="search" size={17} />
+              <input
+                aria-label="Tìm truyện, tác giả"
+                placeholder="Tìm truyện, tác giả…"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </form>
+            <Link className="mobile-search-link" href="/search" aria-label="Mở tìm kiếm">
+              <Icon name="search" size={21} />
+            </Link>
+            <Link className="account-button" href="/account" aria-label="Tài khoản">
+              <Icon name="user" size={19} />
+            </Link>
+          </header>
+          <main
+            id="main-content"
+            className={isAdmin ? 'main-content admin-content' : 'main-content'}
+          >
+            {children}
+          </main>
+          <footer className="site-footer">
+            <span>ghiền audio.</span>
+            <p>Một câu chuyện hay. Một trải nghiệm nghe trọn vẹn.</p>
+            <Link href="/admin">
+              Production Studio <Icon name="arrow" size={13} />
+            </Link>
+          </footer>
+        </div>
+      </div>
+      <GlobalPlayer />
+      <nav className="mobile-nav" aria-label="Điều hướng di động">
+        {[...nav.slice(0, 4), { href: '/account', label: 'Tài khoản', icon: 'user' as const }].map(
+          (item) => (
+            <Link
+              key={item.href}
+              className={pathname === item.href ? 'active' : ''}
+              href={item.href}
+            >
+              <Icon name={item.icon} size={19} />
+              <span>{item.label}</span>
+            </Link>
+          ),
+        )}
+      </nav>
+    </PlayerProvider>
+  );
+}

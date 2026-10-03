@@ -1,0 +1,101 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useResource, type Novel } from './api';
+import { Icon } from './icons';
+import { EmptyState, Loading, NovelCard, Notice } from './ui';
+
+export function SearchView({
+  query = '',
+  browseGenres = false,
+}: {
+  query?: string;
+  browseGenres?: boolean;
+}) {
+  const router = useRouter();
+  const [input, setInput] = useState(query);
+  const [sort, setSort] = useState('recent');
+  const { data, loading, error } = useResource<{ novels: Novel[] }>(
+    `/api/catalog?q=${encodeURIComponent(query)}`,
+  );
+  useEffect(() => setInput(query), [query]);
+  const novels = [...(data?.novels || [])];
+  if (sort === 'title') novels.sort((a, b) => a.title.localeCompare(b.title, 'vi'));
+  if (sort === 'popular') novels.sort((a, b) => b.listeningCount - a.listeningCount);
+  const genres = [...new Set(novels.flatMap((novel) => novel.genres))];
+  function search(event: FormEvent) {
+    event.preventDefault();
+    router.push(`/search?q=${encodeURIComponent(input.trim())}`);
+  }
+  return (
+    <div className="page-stack">
+      <header className="page-heading">
+        <span className="eyebrow">THEO TIẾNG GỌI CỦA TRÍ TƯỞNG TƯỢNG</span>
+        <h1>{browseGenres ? 'Thể loại' : 'Tìm câu chuyện của bạn'}</h1>
+        <p>Tên truyện, tác giả, thể loại hay một từ khóa bạn đang nghĩ đến.</p>
+      </header>
+      <form className="large-search" onSubmit={search} role="search">
+        <Icon name="search" size={24} />
+        <input
+          aria-label="Từ khóa tìm kiếm"
+          placeholder="Hôm nay, bạn muốn nghe gì?"
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+        />
+        <button className="button button-primary" type="submit">
+          Tìm kiếm
+        </button>
+      </form>
+      {genres.length > 0 && (
+        <div className="filter-row">
+          {genres.map((genre) => (
+            <button
+              key={genre}
+              className={`chip ${query === genre ? 'selected' : ''}`}
+              onClick={() => router.push(`/search?q=${encodeURIComponent(genre)}`)}
+            >
+              {genre}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="results-heading">
+        <h2>
+          {query ? `Kết quả cho “${query}”` : 'Tất cả truyện audio'}
+          <span>{loading ? '' : `${novels.length} truyện`}</span>
+        </h2>
+        <label className="sort-label">
+          Sắp xếp
+          <select value={sort} onChange={(event) => setSort(event.target.value)}>
+            <option value="recent">Mới cập nhật</option>
+            <option value="popular">Nghe nhiều</option>
+            <option value="title">Tên A–Z</option>
+          </select>
+        </label>
+      </div>
+      {loading ? (
+        <Loading />
+      ) : error ? (
+        <Notice>{error}</Notice>
+      ) : novels.length ? (
+        <div className="novel-grid">
+          {novels.map((novel, index) => (
+            <NovelCard key={novel.id} novel={novel} index={index} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon="search"
+          title={
+            query ? 'Chưa tìm thấy câu chuyện phù hợp' : 'Thư viện đang chờ chương audio đầu tiên'
+          }
+        >
+          {query
+            ? 'Thử một tên truyện, tác giả hoặc từ khóa khác.'
+            : 'Các truyện có audio đã phát hành sẽ xuất hiện tại đây.'}
+        </EmptyState>
+      )}
+    </div>
+  );
+}
