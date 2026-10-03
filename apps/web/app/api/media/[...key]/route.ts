@@ -16,7 +16,9 @@ async function serve(request: Request, context: { params: Promise<{ key: string[
       `SELECT 1 FROM audio_files a JOIN chapters c ON c.active_audio_id=a.id JOIN novels n ON n.id=c.novel_id WHERE a.path=$1 AND a.qc_status='APPROVED' AND c.status='PUBLISHED' AND n.rights_status IN('OWNED','LICENSED','PUBLIC_DOMAIN') AND n.takedown_status='NONE'`,
       [key],
     );
-    if (!visible.rowCount) await requireStaff();
+    const isCover = /^covers\/[a-f0-9-]+\/[a-f0-9]{64}\.webp$/.test(key);
+    const coverVisible = isCover && (await db().query("SELECT 1 FROM novels n WHERE n.cover_url=$1 AND n.rights_status IN('OWNED','LICENSED','PUBLIC_DOMAIN') AND n.takedown_status='NONE' AND EXISTS(SELECT 1 FROM chapters c WHERE c.novel_id=n.id AND c.status='PUBLISHED')", ['/api/media/'+key])).rowCount;
+    if (!visible.rowCount && !coverVisible) await requireStaff();
     const storage = createStorage();
     if (!(storage instanceof LocalStorage))
       return Response.redirect(await storage.getSignedUrl(key, 3600), 307);
@@ -28,7 +30,7 @@ async function serve(request: Request, context: { params: Promise<{ key: string[
       throw new DomainError('NOT_FOUND', 'Không tìm thấy tệp audio.', 404);
     }
     const headers = new Headers({
-      'Content-Type': key.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg',
+      'Content-Type': isCover ? 'image/webp' : key.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg',
       'Accept-Ranges': 'bytes',
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',

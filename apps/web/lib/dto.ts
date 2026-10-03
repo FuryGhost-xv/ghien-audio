@@ -7,6 +7,7 @@ export const chapterDto = (chapter: Chapter) => {
 export const publicNovel = (novel: Novel) => ({
   id: novel.id,
   slug: novel.slug,
+  updatedAt: novel.updatedAt,
   title: novel.title,
   alternativeTitle: novel.alternativeTitle,
   author: novel.author,

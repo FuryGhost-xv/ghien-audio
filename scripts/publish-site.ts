@@ -33,7 +33,13 @@ try {
       await send(`/api/sync/audio/${key}`, 'PUT', bytes, 'audio/mpeg');
       chapters.push({ id: chapter.id, novelId: chapter.novelId, number: chapter.number, title: chapter.title, status: 'PUBLISHED', durationSeconds: chapter.durationSeconds, publishedAt: chapter.publishedAt, audioKey: key });
     }
-    await send('/api/sync', 'POST', JSON.stringify({ novel: publicNovel(detail.novel), chapters }));
+    const novel = publicNovel(detail.novel);
+    if(novel.coverUrl.startsWith('/api/media/covers/')) {
+      const key=novel.coverUrl.slice('/api/media/'.length);
+      const bytes=await readFile(safeStoragePath(storage.root,key));
+      await send('/api/sync/covers/'+key,'PUT',bytes,'image/webp');
+    }
+    await send('/api/sync', 'POST', JSON.stringify({ novel, chapters }));
     console.log(`Synchronized ${chapters.length} chapter(s). ${new URL(`/novels/${novelId}`, site)}`);
   }
 } finally { await database.close(); }

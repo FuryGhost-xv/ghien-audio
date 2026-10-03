@@ -18,6 +18,7 @@ export const chapterStatuses = [
 export type ChapterStatus = (typeof chapterStatuses)[number];
 export type RightsStatus = 'UNKNOWN' | 'OWNED' | 'LICENSED' | 'PUBLIC_DOMAIN';
 export interface Novel {
+  updatedAt?: string;
   id: string;
   slug: string;
   title: string;

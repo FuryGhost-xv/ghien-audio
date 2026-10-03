@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readCoverUpload, saveCover, syncCover } from './covers';
 import { randomBytes } from 'node:crypto';
 import {
   DomainError,
@@ -133,6 +134,18 @@ export function route(request: Request) {
     if (!path.startsWith('admin/')) throw new DomainError('NOT_FOUND', 'Không tìm thấy API.', 404);
     const actor = await requireStaff();
     if (method === 'POST') await rateLimit(`admin:${actor.id}`, 120, 60);
+    const coverMatch = path.match(/^admin\/novels\/([^/]+)\/cover$/);
+    if (coverMatch && method === 'POST') {
+      await requireStaff(true);
+      const id=uuidSchema.parse(coverMatch[1]);
+      await db().getNovel(id);
+      if(request.headers.get('content-type')?.startsWith('application/json')) {
+        const novel=await db().getNovel(id);
+        if(!novel.coverUrl.startsWith('/api/media/covers/')) throw new DomainError('IMAGE_REQUIRED','Chưa có ảnh được tải lên.');
+        return {coverUrl:novel.coverUrl,...await syncCover(id,novel.coverUrl.slice('/api/media/'.length))};
+      }
+      return saveCover(id,await readCoverUpload(request),actor.id);
+    }
     if (path === 'admin/novels') {
       if (method === 'GET')
         return {

@@ -1,16 +1,22 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
-import { api, durationLabel, errorMessage, type Novel, type NovelDetail } from './api';
-import { Icon, type IconName } from './icons';
-import { usePlayer } from './player-context';
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import {
+  api,
+  durationLabel,
+  errorMessage,
+  type Novel,
+  type NovelDetail,
+} from "./api";
+import { Icon, type IconName } from "./icons";
+import { usePlayer } from "./player-context";
 
 export function Cover({
   novel,
-  className = '',
+  className = "",
 }: {
-  novel: Pick<Novel, 'title' | 'coverUrl' | 'sourceLanguage'>;
+  novel: Pick<Novel, "title" | "coverUrl" | "sourceLanguage">;
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -25,7 +31,9 @@ export function Cover({
         />
       ) : (
         <>
-          <span className="cover-label">GHIỀN AUDIO / {novel.sourceLanguage.toUpperCase()}</span>
+          <span className="cover-label">
+            GHIỀN AUDIO / {novel.sourceLanguage.toUpperCase()}
+          </span>
           <span className="cover-title">{novel.title}</span>
           <span className="cover-line" />
           <span className="cover-footer">
@@ -37,17 +45,28 @@ export function Cover({
   );
 }
 
-export function NovelCard({ novel, index = 0, featured = false }: { novel: Novel; index?: number; featured?: boolean }) {
+export function NovelCard({
+  novel,
+  index = 0,
+  featured = false,
+  catalog = false,
+}: {
+  novel: Novel;
+  index?: number;
+  featured?: boolean;
+  catalog?: boolean;
+}) {
   const player = usePlayer();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   async function play() {
     setBusy(true);
-    setError('');
+    setError("");
     try {
       const detail = await api<NovelDetail>(`/api/novels/${novel.id}`);
       const chapter = detail.chapters.find((item) => Boolean(item.audioUrl));
-      if (!chapter) throw new Error('Truyện chưa có chương audio được phát hành.');
+      if (!chapter)
+        throw new Error("Truyện chưa có chương audio được phát hành.");
       player.play(detail.novel, chapter, detail.chapters);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -56,7 +75,9 @@ export function NovelCard({ novel, index = 0, featured = false }: { novel: Novel
     }
   }
   return (
-    <article className={`novel-card tone-${index % 4} ${featured ? 'novel-card-featured' : ''}`}>
+    <article
+      className={`novel-card tone-${index % 4} ${featured ? "novel-card-featured" : ""} ${catalog ? "catalog-card" : ""}`}
+    >
       <div className="novel-card-art">
         <Link href={`/novels/${novel.id}`} tabIndex={-1} aria-hidden="true">
           <Cover novel={novel} />
@@ -69,37 +90,61 @@ export function NovelCard({ novel, index = 0, featured = false }: { novel: Novel
         >
           <Icon name="play" size={21} />
         </button>
-        {novel.status === 'COMPLETED' && <span className="cover-badge">Trọn bộ</span>}
+        {novel.status === "COMPLETED" && (
+          <span className="cover-badge">Trọn bộ</span>
+        )}
+        {catalog && (
+          <span className="catalog-chapters">{novel.chapterCount} chương</span>
+        )}
       </div>
       <div className="novel-card-copy">
-      <span className="eyebrow card-genre">{novel.genres[0] || 'Truyện audio'}</span>
-      <Link className="novel-card-title" href={`/novels/${novel.id}`}>
-        {novel.title}
-      </Link>
-      <p>{novel.author || 'Chưa cập nhật tác giả'}</p>
-      <span className="card-meta">
-        <Icon name="headphones" size={13} />
-        {novel.chapterCount} chương <span>·</span> {durationLabel(novel.totalDurationSeconds)}
-      </span>
-      {featured && <p className="discovery-description">{novel.description}</p>}
-      {featured && <div className="discovery-actions">
-        <button className="button button-primary" disabled={busy} onClick={() => void play()}>
-          <Icon name="play" size={18} />{busy ? 'Đang mở audio…' : 'Nghe ngay'}
-        </button>
-        <Link className="text-link" href={`/novels/${novel.id}`}>Xem truyện <Icon name="arrow" size={17} /></Link>
-      </div>}
-      {error && (
-        <p className="inline-error" role="alert">
-          {error}
-        </p>
-      )}
+        <span className="eyebrow card-genre">
+          {novel.genres[0] || "Truyện audio"}
+        </span>
+        <Link className="novel-card-title" href={`/novels/${novel.id}`}>
+          {novel.title}
+        </Link>
+        <p>{novel.author || "Chưa cập nhật tác giả"}</p>
+        <span className="card-meta">
+          <Icon name="headphones" size={13} />
+          {novel.chapterCount} chương <span>·</span>{" "}
+          {durationLabel(novel.totalDurationSeconds)}
+        </span>
+        {catalog && (
+          <span className="catalog-listens">
+            {novel.listeningCount.toLocaleString("vi-VN")} lượt nghe
+          </span>
+        )}
+        {featured && (
+          <p className="discovery-description">{novel.description}</p>
+        )}
+        {featured && (
+          <div className="discovery-actions">
+            <button
+              className="button button-primary"
+              disabled={busy}
+              onClick={() => void play()}
+            >
+              <Icon name="play" size={18} />
+              {busy ? "Đang mở audio…" : "Nghe ngay"}
+            </button>
+            <Link className="text-link" href={`/novels/${novel.id}`}>
+              Xem truyện <Icon name="arrow" size={17} />
+            </Link>
+          </div>
+        )}
+        {error && (
+          <p className="inline-error" role="alert">
+            {error}
+          </p>
+        )}
       </div>
     </article>
   );
 }
 
 export function EmptyState({
-  icon = 'headphones',
+  icon = "headphones",
   title,
   children,
   action,
@@ -122,18 +167,21 @@ export function EmptyState({
 }
 export function Notice({
   children,
-  kind = 'error',
+  kind = "error",
 }: {
   children: ReactNode;
-  kind?: 'error' | 'success' | 'info';
+  kind?: "error" | "success" | "info";
 }) {
   return (
-    <div className={`notice notice-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
+    <div
+      className={`notice notice-${kind}`}
+      role={kind === "error" ? "alert" : "status"}
+    >
       {children}
     </div>
   );
 }
-export function Loading({ label = 'Đang tải…' }: { label?: string }) {
+export function Loading({ label = "Đang tải…" }: { label?: string }) {
   return (
     <div className="loading" role="status">
       <span className="spinner" />
@@ -145,7 +193,7 @@ export function SectionHeading({
   eyebrow,
   title,
   href,
-  action = 'Xem tất cả',
+  action = "Xem tất cả",
 }: {
   eyebrow?: string;
   title: string;
@@ -169,30 +217,30 @@ export function SectionHeading({
 }
 export function StatusBadge({ status }: { status: string }) {
   const labels: Record<string, string> = {
-    IMPORTED: 'Đã nhập nguồn',
-    TRANSLATION_QUEUED: 'Chờ dịch',
-    TRANSLATING: 'Đang dịch',
-    TRANSLATED: 'Đã dịch',
-    EDITING: 'Đang biên tập',
-    TEXT_APPROVED: 'Văn bản đã duyệt',
-    TTS_QUEUED: 'Chờ tạo audio',
-    GENERATING_AUDIO: 'Đang tạo audio',
-    AUDIO_READY: 'Audio sẵn sàng',
-    AUDIO_REVIEW: 'Chờ QC',
-    READY_TO_PUBLISH: 'Sẵn sàng phát hành',
-    PUBLISHED: 'Đã phát hành',
-    QUEUED: 'Trong hàng đợi',
-    CLAIMED: 'Đã nhận',
-    PROCESSING: 'Đang xử lý',
-    UPLOADING: 'Đang tải lên',
-    COMPLETED: 'Hoàn tất',
-    FAILED: 'Thất bại',
-    RETRY_WAIT: 'Chờ thử lại',
-    CANCELLED: 'Đã hủy',
-    READY: 'Sẵn sàng',
-    STALE: 'Cần tạo lại',
-    APPROVED: 'Đã duyệt',
-    PENDING: 'Chưa duyệt',
+    IMPORTED: "Đã nhập nguồn",
+    TRANSLATION_QUEUED: "Chờ dịch",
+    TRANSLATING: "Đang dịch",
+    TRANSLATED: "Đã dịch",
+    EDITING: "Đang biên tập",
+    TEXT_APPROVED: "Văn bản đã duyệt",
+    TTS_QUEUED: "Chờ tạo audio",
+    GENERATING_AUDIO: "Đang tạo audio",
+    AUDIO_READY: "Audio sẵn sàng",
+    AUDIO_REVIEW: "Chờ QC",
+    READY_TO_PUBLISH: "Sẵn sàng phát hành",
+    PUBLISHED: "Đã phát hành",
+    QUEUED: "Trong hàng đợi",
+    CLAIMED: "Đã nhận",
+    PROCESSING: "Đang xử lý",
+    UPLOADING: "Đang tải lên",
+    COMPLETED: "Hoàn tất",
+    FAILED: "Thất bại",
+    RETRY_WAIT: "Chờ thử lại",
+    CANCELLED: "Đã hủy",
+    READY: "Sẵn sàng",
+    STALE: "Cần tạo lại",
+    APPROVED: "Đã duyệt",
+    PENDING: "Chưa duyệt",
   };
   return (
     <span className={`status-badge status-${status.toLowerCase()}`}>

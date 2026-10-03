@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { AdminCover } from './admin-cover';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { api, errorMessage, useResource, type Chapter, type Novel, type Voice } from './api';
@@ -27,7 +28,7 @@ export function AdminDashboard() {
           Thêm truyện
         </Link>
       </header>
-      {loading ? (
+      {loading && !data ? (
         <Loading />
       ) : error ? (
         <Notice>
@@ -69,6 +70,7 @@ export function AdminDashboard() {
                     </span>
                   </summary>
                   <div className="admin-novel-body">
+                    <AdminCover novel={novel} onSaved={reload} />
                     <div className="admin-chapter-list">
                       {novel.chapters?.length ? (
                         novel.chapters.map((chapter) => (
