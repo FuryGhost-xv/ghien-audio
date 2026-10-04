@@ -3547,3 +3547,9 @@ body { font-size: var(--type-body); line-height: 1.5; }
 @media (max-width: 760px) {
   .sidebar-hover-zone { display: none; }
 }
+/* Keep the full brand visible when desktop navigation is tucked away. */
+.topbar .topbar-brand { display: none; margin: 0; flex-shrink: 0; font-size: 22px; }
+@media (min-width: 761px) {
+  .sidebar-collapsed .topbar-brand { display: flex; }
+  .sidebar-collapsed .topbar-context { display: none; }
+}
