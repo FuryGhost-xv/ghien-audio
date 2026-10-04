@@ -1,3 +1,4 @@
+import { readCollections, writeCollection, CollectionError } from '../../../lib/collections';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { catalogStore, publisherToken } from '../../../lib/catalog-store';
@@ -99,6 +100,11 @@ async function handle(request:Request):Promise<Response>{try{
   const rows=await db.prepare('SELECT n.data AS novel,c.data,c.audio_key,p.position,p.updated_at FROM progress p JOIN chapters c ON c.id=p.chapter_id JOIN novels n ON n.id=c.novel_id WHERE p.listener=? ORDER BY p.updated_at DESC LIMIT 100').bind(actor).all<{novel:string;data:string;audio_key:string;position:number;updated_at:string}>();
   return Response.json({items:rows.results.map(r=>({novel:JSON.parse(r.novel),chapter:chapter(r),positionSeconds:r.position,durationSeconds:JSON.parse(r.data).durationSeconds,updatedAt:r.updated_at}))});
  }
+ if(path==='collections'){
+  const actor=await listener();
+  const data=method==='POST'?await writeCollection(db,actor,await body(request)):await readCollections(db,actor);
+  return Response.json(data,{headers:{'Cache-Control':'private, no-store'}});
+ }
  if(path==='library'){
   const actor=await listener();
   if(method==='POST'){
@@ -109,5 +115,5 @@ async function handle(request:Request):Promise<Response>{try{
   const rows=await db.prepare('SELECT n.data,l.kind FROM library l JOIN novels n ON n.id=l.novel_id WHERE l.listener=?').bind(actor).all<{data:string;kind:string}>();return Response.json({following:rows.results.filter(r=>r.kind==='follow').map(novel),favorites:rows.results.filter(r=>r.kind==='favorite').map(novel)});
  }
  throw new HttpError('Không tìm thấy API.',404);
-}catch(error){const status=error instanceof HttpError?error.status:error instanceof z.ZodError?400:503;if(status===503)console.error('catalog.request_failed',error instanceof Error?error.message:'Unknown');return Response.json({error:{message:status===503?'Thư viện tạm thời chưa sẵn sàng. Vui lòng thử lại.':error instanceof Error?error.message:'Yêu cầu không hợp lệ.'}},{status,headers:{'Cache-Control':'no-store'}});}}
+}catch(error){const status=error instanceof HttpError || error instanceof CollectionError?error.status:error instanceof z.ZodError?400:503;if(status===503)console.error('catalog.request_failed',error instanceof Error?error.message:'Unknown');return Response.json({error:{message:status===503?'Thư viện tạm thời chưa sẵn sàng. Vui lòng thử lại.':error instanceof Error?error.message:'Yêu cầu không hợp lệ.'}},{status,headers:{'Cache-Control':'no-store'}});}}
 export const GET=handle;export const POST=handle;export const PUT=handle;export const DELETE=handle;export const HEAD=handle;

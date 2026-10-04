@@ -8,6 +8,13 @@
       "when": 1790789973190,
       "tag": "0000_sticky_garia",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1791095744952,
+      "tag": "0001_majestic_wraith",
+      "breakpoints": true
     }
   ]
 }

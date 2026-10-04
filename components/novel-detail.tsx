@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ListPicker } from './reading-lists';
 import { useState } from 'react';
 import {
   api,
@@ -137,6 +138,7 @@ export function NovelDetailView({ novelId }: { novelId: string }) {
               {saved ? 'Đã lưu' : 'Lưu vào thư viện'}
             </button>
           </div>
+          <div className="novel-list-action"><ListPicker novel={novel} /></div>
           {actionError && <Notice>{actionError}</Notice>}
         </div>
       </section>

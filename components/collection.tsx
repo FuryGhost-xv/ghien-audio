@@ -1,12 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { LibraryView } from './reading-lists';
 import { useResource, type Novel } from './api';
 import { Icon } from './icons';
 import { ProgressRow, useListening } from './listening';
 import { EmptyState, Loading, NovelCard, Notice } from './ui';
 
 export function CollectionView({ kind }: { kind: 'library' | 'following' }) {
+  return kind === 'library' ? <LibraryView /> : <LegacyCollectionView kind={kind} />;
+}
+function LegacyCollectionView({ kind }: { kind: 'library' | 'following' }) {
   const { data, loading, error } = useResource<{ favorites: Novel[]; following: Novel[] }>(
     '/api/library',
   );
