@@ -3549,3 +3549,17 @@ body { font-size: var(--type-body); line-height: 1.5; }
 @media (max-width: 760px) {
   .sidebar-toggle { display: none; }
 }
+/* Hovering the narrow edge previews navigation without shrinking the page. */
+.sidebar-edge-trigger { display: none; }
+@media (min-width: 761px) {
+  .sidebar-hover-zone { position: fixed; inset: 0 auto var(--player-height) 0; width: var(--sidebar-width); z-index: 30; }
+  .sidebar-collapsed .sidebar-hover-zone { width: 14px; }
+  .sidebar-collapsed .sidebar-edge-trigger { display: flex; position: absolute; inset: 0; width: 14px; padding: 0; align-items: center; justify-content: center; border: 0; border-right: 1px solid var(--border); background: var(--background-secondary); color: var(--text-muted); cursor: pointer; }
+  .sidebar-edge-trigger span { width: 3px; height: 48px; border-radius: 3px; background: currentColor; }
+  .sidebar-edge-trigger:hover { color: var(--text-secondary); }
+  .sidebar-collapsed.sidebar-peeking .sidebar { display: flex; box-shadow: 12px 0 32px #0006; }
+  .sidebar-peeking .sidebar-edge-trigger { visibility: hidden; }
+}
+@media (max-width: 760px) {
+  .sidebar-hover-zone { display: none; }
+}

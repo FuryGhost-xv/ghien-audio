@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { BrandMark, Icon, type IconName } from './icons';
 import { GlobalPlayer } from './player';
@@ -20,12 +20,15 @@ export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarPeek, setSidebarPeek] = useState(false);
+  const sidebarToggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     try { setSidebarCollapsed(localStorage.getItem('ghien-sidebar-collapsed') === 'true'); } catch { /* Storage may be disabled. */ }
   }, []);
   function toggleSidebar() {
     const next = !sidebarCollapsed;
     setSidebarCollapsed(next);
+    setSidebarPeek(false);
     try { localStorage.setItem('ghien-sidebar-collapsed', String(next)); } catch { /* Keep the current layout usable. */ }
   }
   const isAdmin = pathname.startsWith('/admin');
@@ -38,7 +41,29 @@ export function Shell({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#main-content">
         Bỏ qua điều hướng
       </a>
-      <div className={`app-shell ${isAdmin ? 'admin-mode' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      <div className={`app-shell ${isAdmin ? 'admin-mode' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''} ${sidebarCollapsed && sidebarPeek ? 'sidebar-peeking' : ''}`}>
+        <div
+          className="sidebar-hover-zone"
+          onPointerEnter={(event) => { if (sidebarCollapsed && event.pointerType !== 'touch') setSidebarPeek(true); }}
+          onPointerLeave={(event) => { if (!event.currentTarget.contains(document.activeElement)) setSidebarPeek(false); }}
+          onFocusCapture={() => { if (sidebarCollapsed) setSidebarPeek(true); }}
+          onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSidebarPeek(false); }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && sidebarCollapsed) {
+              setSidebarPeek(false);
+              sidebarToggle.current?.focus();
+            }
+          }}
+        >
+          {sidebarCollapsed && <button
+            type="button"
+            className="sidebar-edge-trigger"
+            aria-label="Mở nhanh thanh bên"
+            aria-expanded={sidebarPeek}
+            aria-controls="desktop-sidebar"
+            title="Rê chuột để mở menu"
+            onClick={() => setSidebarPeek(true)}
+          ><span aria-hidden="true" /></button>}
         <aside id="desktop-sidebar" className="sidebar">
           <Link href="/" className="brand" aria-label="Ghiền Audio — Trang chủ">
             <BrandMark />
@@ -90,11 +115,13 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </aside>
+        </div>
         <div className="main-column">
           <header className="topbar">
             <button
               type="button"
               className="sidebar-toggle"
+              ref={sidebarToggle}
               onClick={toggleSidebar}
               aria-label={sidebarCollapsed ? 'Hiện thanh bên' : 'Ẩn thanh bên'}
               title={sidebarCollapsed ? 'Hiện thanh bên' : 'Ẩn thanh bên'}
