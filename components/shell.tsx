@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { BrandMark, Icon, type IconName } from './icons';
 import { GlobalPlayer } from './player';
 import { PlayerProvider } from './player-context';
@@ -69,9 +69,9 @@ export function Shell({ children }: { children: ReactNode }) {
             aria-expanded={!sidebarCollapsed || sidebarPeek}
             aria-controls="desktop-sidebar"
           >
-            {sidebarCollapsed && !sidebarPeek ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
+            <ChevronLeft size={18} aria-hidden="true" />
           </button>
-        <aside id="desktop-sidebar" className="sidebar">
+        <aside id="desktop-sidebar" className="sidebar" inert={sidebarCollapsed && !sidebarPeek}>
           <Link href="/" className="brand" aria-label="Ghiền Audio — Trang chủ">
             <BrandMark />
             <span>
@@ -126,6 +126,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="main-column">
           <header className="topbar">
 <Link href="/" className="mobile-brand" aria-label="Ghiền Audio — Trang chủ">ghiền audio<span>.</span></Link>
+            <div className="topbar-identity">
             <Link href="/" className="brand topbar-brand" aria-label="Ghiền Audio — Trang chủ">
               <BrandMark />
               <span>ghiền<span className="brand-secondary">audio</span><span className="brand-dot">.</span></span>
@@ -133,6 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="topbar-context">
               {isAdmin ? 'Ghiền Audio / Studio' : 'Dành một chút thời gian cho trí tưởng tượng.'}
             </span>
+            </div>
             <form onSubmit={search} className="topbar-search" role="search">
               <Icon name="search" size={17} />
               <input
