@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { BrandMark, Icon, type IconName } from './icons';
 import { GlobalPlayer } from './player';
 import { PlayerProvider } from './player-context';
@@ -26,7 +26,7 @@ export function Shell({ children }: { children: ReactNode }) {
     try { setSidebarCollapsed(localStorage.getItem('ghien-sidebar-collapsed') === 'true'); } catch { /* Storage may be disabled. */ }
   }, []);
   function toggleSidebar() {
-    const next = !sidebarCollapsed;
+    const next = !sidebarCollapsed || sidebarPeek;
     setSidebarCollapsed(next);
     setSidebarPeek(false);
     try { localStorage.setItem('ghien-sidebar-collapsed', String(next)); } catch { /* Keep the current layout usable. */ }
@@ -44,9 +44,8 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className={`app-shell ${isAdmin ? 'admin-mode' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''} ${sidebarCollapsed && sidebarPeek ? 'sidebar-peeking' : ''}`}>
         <div
           className="sidebar-hover-zone"
-          onPointerEnter={(event) => { if (sidebarCollapsed && event.pointerType !== 'touch') setSidebarPeek(true); }}
-          onPointerLeave={(event) => { if (!event.currentTarget.contains(document.activeElement)) setSidebarPeek(false); }}
-          onFocusCapture={() => { if (sidebarCollapsed) setSidebarPeek(true); }}
+          onPointerLeave={() => setSidebarPeek(false)}
+          onFocusCapture={(event) => { if (sidebarCollapsed && event.target !== sidebarToggle.current) setSidebarPeek(true); }}
           onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSidebarPeek(false); }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && sidebarCollapsed) {
@@ -55,15 +54,23 @@ export function Shell({ children }: { children: ReactNode }) {
             }
           }}
         >
-          {sidebarCollapsed && <button
-            type="button"
+          {sidebarCollapsed && <div
             className="sidebar-edge-trigger"
-            aria-label="Mở nhanh thanh bên"
-            aria-expanded={sidebarPeek}
+            aria-hidden="true"
+            onPointerEnter={(event) => { if (event.pointerType !== 'touch') setSidebarPeek(true); }}
+          />}
+          <button
+            type="button"
+            className="sidebar-edge-toggle"
+            ref={sidebarToggle}
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed && !sidebarPeek ? 'Hiện thanh bên' : 'Ẩn thanh bên'}
+            title={sidebarCollapsed && !sidebarPeek ? 'Hiện thanh bên' : 'Ẩn thanh bên'}
+            aria-expanded={!sidebarCollapsed || sidebarPeek}
             aria-controls="desktop-sidebar"
-            title="Rê chuột để mở menu"
-            onClick={() => setSidebarPeek(true)}
-          ><span aria-hidden="true" /></button>}
+          >
+            {sidebarCollapsed && !sidebarPeek ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
+          </button>
         <aside id="desktop-sidebar" className="sidebar">
           <Link href="/" className="brand" aria-label="Ghiền Audio — Trang chủ">
             <BrandMark />
@@ -118,19 +125,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
         <div className="main-column">
           <header className="topbar">
-            <button
-              type="button"
-              className="sidebar-toggle"
-              ref={sidebarToggle}
-              onClick={toggleSidebar}
-              aria-label={sidebarCollapsed ? 'Hiện thanh bên' : 'Ẩn thanh bên'}
-              title={sidebarCollapsed ? 'Hiện thanh bên' : 'Ẩn thanh bên'}
-              aria-expanded={!sidebarCollapsed}
-              aria-controls="desktop-sidebar"
-            >
-              {sidebarCollapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
-            </button>
-            <Link href="/" className="mobile-brand" aria-label="Ghiền Audio — Trang chủ">ghiền audio<span>.</span></Link>
+<Link href="/" className="mobile-brand" aria-label="Ghiền Audio — Trang chủ">ghiền audio<span>.</span></Link>
             <span className="topbar-context">
               {isAdmin ? 'Ghiền Audio / Studio' : 'Dành một chút thời gian cho trí tưởng tượng.'}
             </span>
