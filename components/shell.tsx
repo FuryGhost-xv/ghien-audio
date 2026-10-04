@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { BrandMark, Icon, type IconName } from './icons';
 import { GlobalPlayer } from './player';
 import { PlayerProvider } from './player-context';
@@ -18,6 +19,15 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [query, setQuery] = useState('');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  useEffect(() => {
+    try { setSidebarCollapsed(localStorage.getItem('ghien-sidebar-collapsed') === 'true'); } catch { /* Storage may be disabled. */ }
+  }, []);
+  function toggleSidebar() {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    try { localStorage.setItem('ghien-sidebar-collapsed', String(next)); } catch { /* Keep the current layout usable. */ }
+  }
   const isAdmin = pathname.startsWith('/admin');
   function search(event: FormEvent) {
     event.preventDefault();
@@ -28,8 +38,8 @@ export function Shell({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#main-content">
         Bỏ qua điều hướng
       </a>
-      <div className={`app-shell ${isAdmin ? 'admin-mode' : ''}`}>
-        <aside className="sidebar">
+      <div className={`app-shell ${isAdmin ? 'admin-mode' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+        <aside id="desktop-sidebar" className="sidebar">
           <Link href="/" className="brand" aria-label="Ghiền Audio — Trang chủ">
             <BrandMark />
             <span>
@@ -82,6 +92,17 @@ export function Shell({ children }: { children: ReactNode }) {
         </aside>
         <div className="main-column">
           <header className="topbar">
+            <button
+              type="button"
+              className="sidebar-toggle"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? 'Hiện thanh bên' : 'Ẩn thanh bên'}
+              title={sidebarCollapsed ? 'Hiện thanh bên' : 'Ẩn thanh bên'}
+              aria-expanded={!sidebarCollapsed}
+              aria-controls="desktop-sidebar"
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
+            </button>
             <Link href="/" className="mobile-brand" aria-label="Ghiền Audio — Trang chủ">ghiền audio<span>.</span></Link>
             <span className="topbar-context">
               {isAdmin ? 'Ghiền Audio / Studio' : 'Dành một chút thời gian cho trí tưởng tượng.'}
