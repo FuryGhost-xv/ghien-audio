@@ -330,6 +330,15 @@ audio {
   border-radius: 0;
   font-size: 14px;
 }
+/* Use the rounded search field itself as the focus indicator. */
+.topbar-search input:focus,
+.topbar-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.topbar-search:focus-within {
+  border-color: var(--text-muted);
+}
 .account-button {
   width: 36px;
   height: 36px;
