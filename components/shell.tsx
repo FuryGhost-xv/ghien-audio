@@ -45,7 +45,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div
           className="sidebar-hover-zone"
           onPointerLeave={() => setSidebarPeek(false)}
-          onFocusCapture={(event) => { if (sidebarCollapsed && event.target !== sidebarToggle.current) setSidebarPeek(true); }}
+          onFocusCapture={(event) => { if (sidebarCollapsed && event.target !== sidebarToggle.current && !(event.target as HTMLElement).closest('.sidebar-icon-rail')) setSidebarPeek(true); }}
           onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSidebarPeek(false); }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && sidebarCollapsed) {
@@ -59,6 +59,14 @@ export function Shell({ children }: { children: ReactNode }) {
             aria-hidden="true"
             onPointerEnter={(event) => { if (event.pointerType !== 'touch') setSidebarPeek(true); }}
           />}
+          <nav className="sidebar-icon-rail" aria-label="Điều hướng thu gọn" inert={!sidebarCollapsed || sidebarPeek}>
+            {[...nav, { href: '/search?browse=genres', label: 'Thể loại', icon: 'grid' as const }].map(item => (
+              <Link key={item.href} href={item.href} title={item.label} aria-label={item.label}
+                className={`rail-link ${pathname === item.href ? 'active' : ''}`}>
+                <Icon name={item.icon} size={21} />
+              </Link>
+            ))}
+          </nav>
           <button
             type="button"
             className="sidebar-edge-toggle"
@@ -69,7 +77,11 @@ export function Shell({ children }: { children: ReactNode }) {
             aria-expanded={!sidebarCollapsed || sidebarPeek}
             aria-controls="desktop-sidebar"
           >
-            <ChevronLeft size={18} aria-hidden="true" />
+                        <svg className="sidebar-edge-shape" viewBox="0 0 20 44" aria-hidden="true">
+              <path d="M0 0 Q0 5 4 9 L17 19 Q20 22 17 25 L4 35 Q0 39 0 44 Z" fill="var(--background-secondary)" />
+              <path d="M0 0 Q0 5 4 9 L17 19 Q20 22 17 25 L4 35 Q0 39 0 44" fill="none" stroke="var(--text-muted)" strokeWidth="1" />
+            </svg>
+            <ChevronLeft className="sidebar-edge-chevron" size={14} aria-hidden="true" />
           </button>
         <aside id="desktop-sidebar" className="sidebar" inert={sidebarCollapsed && !sidebarPeek}>
           <Link href="/" className="brand" aria-label="Ghiền Audio — Trang chủ">
