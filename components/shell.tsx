@@ -79,7 +79,7 @@ export function Shell({ children }: { children: ReactNode }) {
           >
                         <svg className="sidebar-edge-shape" viewBox="0 0 20 44" aria-hidden="true">
               <path d="M0 0 Q0 5 4 9 L17 19 Q20 22 17 25 L4 35 Q0 39 0 44 Z" fill="var(--background-secondary)" />
-              <path d="M0 0 Q0 5 4 9 L17 19 Q20 22 17 25 L4 35 Q0 39 0 44" fill="none" stroke="var(--text-muted)" strokeWidth="1" />
+              <path d="M0 0 Q0 5 4 9 L17 19 Q20 22 17 25 L4 35 Q0 39 0 44" fill="none" stroke="var(--border)" strokeWidth="1" />
             </svg>
             <ChevronLeft className="sidebar-edge-chevron" size={14} aria-hidden="true" />
           </button>
