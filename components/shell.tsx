@@ -77,9 +77,9 @@ export function Shell({ children }: { children: ReactNode }) {
             aria-expanded={!sidebarCollapsed || sidebarPeek}
             aria-controls="desktop-sidebar"
           >
-            <svg className="sidebar-edge-shape" viewBox="0 0 22 60" aria-hidden="true">
-              <path d="M1.5 0 C1.5 10 5 14 10 20 L18 26 Q22 30 18 34 L10 40 C5 46 1.5 50 1.5 60 L0 60 L0 0 Z" fill="var(--background-secondary)" />
-              <path d="M1.5 0 C1.5 10 5 14 10 20 L18 26 Q22 30 18 34 L10 40 C5 46 1.5 50 1.5 60" fill="none" stroke="var(--border)" strokeWidth="1" />
+            <svg className="sidebar-edge-shape" viewBox="0 0 22 80" aria-hidden="true">
+              <path d="M1.5 0 C1.5 14 5 20 10 28 L18 36 Q22 40 18 44 L10 52 C5 60 1.5 66 1.5 80 L0 80 L0 0 Z" fill="var(--background-secondary)" />
+              <path d="M1.5 0 C1.5 14 5 20 10 28 L18 36 Q22 40 18 44 L10 52 C5 60 1.5 66 1.5 80" fill="none" stroke="var(--border)" strokeWidth="1" />
             </svg>
             <ChevronLeft className="sidebar-edge-chevron" size={14} aria-hidden="true" />
           </button>

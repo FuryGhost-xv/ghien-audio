@@ -3530,7 +3530,7 @@ body { font-size: var(--type-body); line-height: 1.5; }
 .sidebar-edge-toggle,.sidebar-edge-trigger { display: none; }
 @media (min-width: 761px) {
   .sidebar-hover-zone { position: fixed; inset: 0 auto var(--player-height) 0; width: var(--sidebar-width); z-index: 30; }
-  .sidebar-edge-toggle { display: grid; place-items: center; position: absolute; left: calc(100% - 2px); top: 50%; transform: translateY(-50%); z-index: 31; width: 22px; height: 60px; padding: 0 5px 0 0; border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; isolation: isolate; }
+  .sidebar-edge-toggle { display: grid; place-items: center; position: absolute; left: calc(100% - 2px); top: 50%; transform: translateY(-50%); z-index: 31; width: 22px; height: 80px; padding: 0 5px 0 0; border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; isolation: isolate; }
   .sidebar-edge-shape { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; overflow: visible; }
   .sidebar-edge-toggle:hover { color: var(--text); }
   .sidebar-edge-toggle:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
