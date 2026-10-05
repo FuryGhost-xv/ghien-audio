@@ -1,7 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
+import { Volume2, VolumeX, Timer, ListMusic, RotateCcw, RotateCw, Gauge } from 'lucide-react';
+import { Popover, PopoverTrigger, PopoverContent } from './ui/popover';
+import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group';
+import { Switch } from './ui/switch';
 import { clock } from './api';
 import { Icon } from './icons';
 import { usePlayer } from './player-context';
@@ -20,13 +24,13 @@ function Transport({ large = false }: { large?: boolean }) {
       >
         <Icon name="previous" />
       </button>
-      {large && (
+      {(
         <button
           className="icon-button skip-seconds"
-          aria-label="Lùi 15 giây"
+          aria-label="Lùi 15 giây" title="Lùi 15 giây" disabled={!player.track}
           onClick={() => player.seek(player.position - 15)}
         >
-          −15
+          <RotateCcw size={21} /><span>15</span>
         </button>
       )}
       <button
@@ -37,13 +41,13 @@ function Transport({ large = false }: { large?: boolean }) {
       >
         <Icon name={player.playing ? 'pause' : 'play'} size={large ? 27 : 22} />
       </button>
-      {large && (
+      {(
         <button
           className="icon-button skip-seconds"
-          aria-label="Tiến 15 giây"
+          aria-label="Tiến 15 giây" title="Tiến 15 giây" disabled={!player.track}
           onClick={() => player.seek(player.position + 15)}
         >
-          +15
+          <RotateCw size={21} /><span>15</span>
         </button>
       )}
       <button
@@ -69,6 +73,9 @@ function Seek({ name }: { name: string }) {
         step={0.1}
         value={Math.min(player.position, player.duration || 1)}
         aria-label={name}
+        className="audio-range"
+        style={{ "--range-fill": `${player.duration ? Math.min(100, player.position / player.duration * 100) : 0}%` } as CSSProperties}
+        aria-valuetext={`${clock(player.position)} trên ${clock(player.duration)}`}
         disabled={!player.track}
         onChange={(event) => player.seek(Number(event.target.value))}
       />
@@ -78,59 +85,33 @@ function Seek({ name }: { name: string }) {
 }
 function Settings() {
   const player = usePlayer();
-  return (
-    <div className="playback-settings">
-      <label>
-        Tốc độ
-        <select
-          aria-label="Tốc độ phát"
-          value={player.speed}
-          onChange={(event) => player.setSpeed(Number(event.target.value))}
-        >
-          {[0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => (
-            <option key={value} value={value}>
-              {value}×
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Hẹn giờ ngủ
-        <select
-          aria-label="Hẹn giờ ngủ"
-          value={
-            player.sleepMinutes
-              ? [15, 30, 45, 60].find((value) => value >= player.sleepMinutes) || 60
-              : 0
-          }
-          onChange={(event) => player.setSleep(Number(event.target.value))}
-        >
-          <option value={0}>Tắt</option>
-          {[15, 30, 45, 60].map((value) => (
-            <option key={value} value={value}>
-              {value} phút
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="check-label">
-        <input
-          type="checkbox"
-          checked={player.autoNext}
-          onChange={(event) => player.setAutoNext(event.target.checked)}
-        />
-        Tự chuyển chương
-      </label>
-      {player.sleepMinutes > 0 && (
-        <p className="muted">Dừng sau khoảng {player.sleepMinutes} phút.</p>
-      )}
+  const sleepValue = player.sleepMinutes ? [15, 30, 45, 60].find(value => value >= player.sleepMinutes) || 60 : 0;
+  return <div className="playback-settings refined-settings">
+    <section>
+      <h3><Gauge size={17} />Tốc độ phát <span>{player.speed}×</span></h3>
+      <ToggleGroup type="single" className="audio-choice-grid" value={String(player.speed)}
+        onValueChange={value => { if (value) player.setSpeed(Number(value)); }} aria-label="Tốc độ phát">
+        {[0.75, 1, 1.25, 1.5, 1.75, 2].map(value => <ToggleGroupItem key={value} value={String(value)} aria-label={`Tốc độ ${value}×`}>{value}×</ToggleGroupItem>)}
+      </ToggleGroup>
+    </section>
+    <section>
+      <h3><Timer size={17} />Hẹn giờ ngủ</h3>
+      <ToggleGroup type="single" className="audio-choice-grid sleep-choices" value={String(sleepValue)}
+        onValueChange={value => { if (value) player.setSleep(Number(value)); }} aria-label="Hẹn giờ ngủ">
+        {[0, 15, 30, 45, 60].map(value => <ToggleGroupItem key={value} value={String(value)} aria-label={value ? `Dừng sau ${value} phút` : 'Tắt hẹn giờ'}>{value ? `${value} phút` : 'Tắt'}</ToggleGroupItem>)}
+      </ToggleGroup>
+      <p className="audio-setting-note">{player.sleepMinutes > 0 ? `Tự dừng sau khoảng ${player.sleepMinutes} phút.` : 'Tự dừng audio khi đến giờ bạn chọn.'}</p>
+    </section>
+    <div className="audio-auto-next"><span><strong>Tự chuyển chương</strong><small>Nghe tiếp chương kế khi kết thúc</small></span>
+      <Switch className="audio-switch" aria-label="Tự chuyển chương" checked={player.autoNext} onCheckedChange={player.setAutoNext} />
     </div>
-  );
+  </div>;
 }
 
 export function GlobalPlayer() {
   const player = usePlayer();
   const dialog = useRef<HTMLDialogElement>(null);
+  const previousVolume = useRef(0.8);
   useEffect(() => {
     if (player.expanded && !dialog.current?.open) dialog.current?.showModal();
     else if (!player.expanded && dialog.current?.open) dialog.current?.close();
@@ -177,33 +158,38 @@ export function GlobalPlayer() {
         </div>
         <div className="player-options">
           <span className="volume-control">
-            <Icon name="volume" size={18} />
-            <input
-              aria-label="Âm lượng"
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={player.volume}
-              onChange={(event) => player.setVolume(Number(event.target.value))}
-            />
+            <button className="icon-button" title={player.volume ? 'Tắt tiếng' : 'Bật tiếng'} aria-label={player.volume ? 'Tắt tiếng' : 'Bật tiếng'}
+              onClick={() => { if (player.volume) { previousVolume.current = player.volume; player.setVolume(0); } else player.setVolume(previousVolume.current); }}>
+              {player.volume ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </button>
+            <input aria-label="Âm lượng" type="range" className="audio-range" min={0} max={1} step={0.05}
+              value={player.volume} style={{ "--range-fill": `${player.volume * 100}%` } as CSSProperties}
+              aria-valuetext={`${Math.round(player.volume * 100)} phần trăm`}
+              onChange={event => player.setVolume(Number(event.target.value))} />
           </span>
-          <details className="player-settings">
-            <summary aria-label="Tùy chọn phát">
-              <Icon name="settings" size={19} />
-            </summary>
-            <Settings />
-          </details>
-          <button
-            className="icon-button"
-            disabled={!player.track}
-            aria-label="Mở danh sách chương"
-            onClick={() => player.setExpanded(true)}
-          >
-            <Icon name="list" />
-          </button>
-        </div>
-        <button
+          <Popover>
+            <PopoverTrigger asChild><button className="audio-option-button" aria-label="Tùy chọn phát" title="Tốc độ và hẹn giờ">
+              <Gauge size={17} /><span>{player.speed}×</span>{player.sleepMinutes > 0 && <span className="sleep-badge"><Timer size={12} />{player.sleepMinutes}p</span>}
+            </button></PopoverTrigger>
+            <PopoverContent className="audio-options-panel" side="top" align="end" sideOffset={18} collisionPadding={12} aria-label="Tùy chọn phát">
+              <div className="audio-panel-title">Tùy chỉnh trải nghiệm nghe</div><Settings />
+            </PopoverContent>
+          </Popover>
+          <Popover>
+            <PopoverTrigger asChild><button className="audio-option-button queue-trigger" disabled={!player.track} aria-label="Mở danh sách chương" title="Danh sách chương"><ListMusic size={20} /></button></PopoverTrigger>
+            <PopoverContent className="audio-options-panel audio-queue-panel" side="top" align="end" sideOffset={18} collisionPadding={12} aria-label="Danh sách chương">
+              <div className="audio-panel-title">Danh sách chương <span>{player.track?.queue.length || 0} chương</span></div>
+              <p className="audio-queue-novel">{player.track?.novel.title}</p>
+              <div className="audio-queue-list">
+                {player.track?.queue.map(chapter => <button key={chapter.id} className={chapter.id === player.track?.chapter.id ? 'is-current' : ''}
+                  aria-current={chapter.id === player.track?.chapter.id ? 'true' : undefined}
+                  onClick={() => player.play(player.track!.novel, chapter, player.track!.queue)}>
+                  <span className="queue-number">{chapter.number}</span><span className="queue-title"><strong>{chapter.title}</strong><small>{chapter.id === player.track?.chapter.id ? 'Đang chọn' : 'Chương ' + chapter.number}</small></span><span>{clock(chapter.durationSeconds)}</span>
+                </button>)}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>        <button
           className="mini-play icon-button"
           aria-label={player.playing ? 'Tạm dừng' : 'Phát audio'}
           disabled={!player.track}
