@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useResource, type Novel } from './api';
+import { SearchSuggestions } from './search-suggestions';
 import { Icon } from './icons';
 import { EmptyState, Loading, NovelCard, Notice } from './ui';
 
@@ -37,12 +38,7 @@ export function SearchView({
       </header>
       <form className="large-search" onSubmit={search} role="search">
         <Icon name="search" size={24} />
-        <input
-          aria-label="Từ khóa tìm kiếm"
-          placeholder="Hôm nay, bạn muốn nghe gì?"
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-        />
+        <SearchSuggestions label="Từ khóa tìm kiếm" placeholder="Hôm nay, bạn muốn nghe gì?" value={input} onChange={setInput} />
         <button className="button button-primary" type="submit">
           Tìm kiếm
         </button>

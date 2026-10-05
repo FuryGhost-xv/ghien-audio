@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { BrandMark, Icon, type IconName } from './icons';
+import { SearchSuggestions } from './search-suggestions';
 import { GlobalPlayer } from './player';
 import { PlayerProvider } from './player-context';
 
@@ -149,12 +150,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
             <form onSubmit={search} className="topbar-search" role="search">
               <Icon name="search" size={17} />
-              <input
-                aria-label="Tìm truyện, tác giả"
-                placeholder="Tìm truyện, tác giả…"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
+              <SearchSuggestions label="Tìm truyện, tác giả" placeholder="Tìm truyện, tác giả…" value={query} onChange={setQuery} />
             </form>
             <Link className="mobile-search-link" href="/search" aria-label="Mở tìm kiếm">
               <Icon name="search" size={21} />

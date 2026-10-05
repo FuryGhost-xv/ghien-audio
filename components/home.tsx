@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useResource, type Novel } from './api';
+import { SearchSuggestions } from './search-suggestions';
 import { Icon } from './icons';
 import { ProgressRow, useListening } from './listening';
 import { EmptyState, Loading, NovelCard, Notice, SectionHeading } from './ui';
@@ -93,7 +94,7 @@ export function HomeView() {
       )}
       <section className="content-section home-catalog" aria-label="Khám phá kho truyện">
         <form className="catalog-filters" onSubmit={event => { event.preventDefault(); setLimit(12); }}>
-          <label>Tìm truyện<input type="search" placeholder="Tên truyện, tác giả…" value={query} onChange={e => {setQuery(e.target.value); setLimit(12);}} /></label>
+          <div className="catalog-search-field"><span>Tìm truyện</span><SearchSuggestions label="Tìm truyện" placeholder="Tên truyện, tác giả…" value={query} onChange={text => {setQuery(text); setLimit(12);}} /></div>
           <label>Thể loại<select value={genre} onChange={e => {setGenre(e.target.value); setLimit(12);}}><option value="">Tất cả thể loại</option>{genres.map(g => <option key={g}>{g}</option>)}</select></label>
           <label>Trạng thái<select value={filter} onChange={e => {setFilter(e.target.value); setLimit(12);}}><option value="all">Mọi trạng thái</option><option value="ONGOING">Đang ra</option><option value="COMPLETED">Trọn bộ</option><option value="PAUSED">Tạm dừng</option></select></label>
           <label>Sắp xếp<select value={sort} onChange={e => setSort(e.target.value)}><option value="updated">Mới cập nhật</option><option value="listens">Nhiều lượt nghe</option><option value="title">Tên truyện A–Z</option></select></label>
