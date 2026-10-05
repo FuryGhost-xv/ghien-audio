@@ -6,9 +6,13 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { useResource, type Novel } from './api';
 const groups = [
   { title: 'Kỳ ảo & võ hiệp', items: ['Tiên hiệp', 'Tu tiên', 'Kiếm hiệp', 'Huyền huyễn', 'Fantasy', 'Dị giới', 'Dị năng'] },
-  { title: 'Tình cảm & đời sống', items: ['Ngôn tình', 'Đam mỹ', 'Bách hợp', 'Thanh xuân', 'Đô thị', 'Hiện đại', 'Hài hước'] },
-  { title: 'Bối cảnh & hành trình', items: ['Cổ đại', 'Lịch sử', 'Xuyên không', 'Trọng sinh', 'Hệ thống', 'Mạt thế', 'Khoa huyễn'] },
-  { title: 'Khám phá & bí ẩn', items: ['Phiêu lưu', 'Hành động', 'Trinh thám', 'Bí ẩn', 'Kinh dị', 'Linh dị', 'Truyện ngắn'] },
+  { title: 'Tình cảm & nhân vật', items: ['Ngôn tình', 'Đam mỹ', 'Bách hợp', 'Sủng', 'Ngược', 'Nữ cường', 'Nữ phụ'] },
+  { title: 'Thời đại & bối cảnh', items: ['Cổ đại', 'Lịch sử', 'Cận đại', 'Hiện đại', 'Đô thị', 'Đông phương', 'Phương Tây'] },
+  { title: 'Xuyên chuyển & hệ thống', items: ['Xuyên không', 'Xuyên sách', 'Xuyên nhanh', 'Trọng sinh', 'Hệ thống', 'Mạt thế', 'Tương lai'] },
+  { title: 'Khám phá & bí ẩn', items: ['Phiêu lưu', 'Hành động', 'Trinh thám', 'Bí ẩn', 'Kinh dị', 'Linh dị', 'Thám hiểm'] },
+  { title: 'Đời sống & đấu trí', items: ['Thanh xuân', 'Hài hước', 'Điền văn', 'Cung đấu', 'Gia đấu', 'Quan trường', 'Giải trí'] },
+  { title: 'Chiến đấu & năng lực', items: ['Khoa huyễn', 'Võng du', 'Quân sự', 'Sinh tồn', 'Ngự thú sư', 'Pháp sư', 'Thiên phú'] },
+  { title: 'Hình thức & sáng tác', items: ['Truyện ngắn', 'Đoản văn', 'Light Novel', 'Fanfic', 'Truyện teen', 'Việt Nam', 'Truyện sáng tác'] },
 ];
 const normalize = (s: string) => s.normalize('NFC').trim().toLocaleLowerCase('vi');
 export function HeaderGenres() {
@@ -45,7 +49,7 @@ export function HeaderGenres() {
           onOpenAutoFocus={event => { if (hover.current) event.preventDefault(); }}
           onCloseAutoFocus={event => { if (hover.current) event.preventDefault(); }}
           onPointerEnter={cancelClose} onPointerLeave={closeLater}>
-          <div className="header-genres-heading"><strong>Khám phá thể loại</strong><Link href="/search" onClick={() => setOpen(false)}>Tất cả truyện →</Link></div>
+          <div className="header-genres-heading"><strong>Thể loại &amp; chủ đề</strong><Link href="/search" onClick={() => setOpen(false)}>Tất cả truyện →</Link></div>
           <div className="header-genres-grid">
             {sections.map(group => <section key={group.title}>
               <h2>{group.title}</h2>
@@ -58,7 +62,7 @@ export function HeaderGenres() {
               })}
             </section>)}
           </div>
-          <p className="header-genres-note">Số bên cạnh là số truyện hiện có trong từng thể loại.</p>
+          <p className="header-genres-note">56 mục theo thể loại, chủ đề và hình thức. Số bên cạnh là số truyện hiện có.</p>
         </PopoverContent>
       </Popover>
     </div>
