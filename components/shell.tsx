@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { BrandMark, Icon, type IconName } from './icons';
+import { HeaderGenres } from './header-genres';
 import { SearchSuggestions } from './search-suggestions';
 import { GlobalPlayer } from './player';
 import { PlayerProvider } from './player-context';
@@ -148,6 +149,7 @@ export function Shell({ children }: { children: ReactNode }) {
               {isAdmin ? 'Ghiền Audio / Studio' : 'Dành một chút thời gian cho trí tưởng tượng.'}
             </span>
             </div>
+            <HeaderGenres />
             <form onSubmit={search} className="topbar-search" role="search">
               <Icon name="search" size={17} />
               <SearchSuggestions label="Tìm truyện, tác giả" placeholder="Tìm truyện, tác giả…" value={query} onChange={setQuery} />

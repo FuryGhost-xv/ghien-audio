@@ -9,9 +9,11 @@ import { EmptyState, Loading, NovelCard, Notice } from './ui';
 
 export function SearchView({
   query = '',
+  genre = '',
   browseGenres = false,
 }: {
   query?: string;
+  genre?: string;
   browseGenres?: boolean;
 }) {
   const router = useRouter();
@@ -21,19 +23,19 @@ export function SearchView({
     `/api/catalog?q=${encodeURIComponent(query)}`,
   );
   useEffect(() => setInput(query), [query]);
-  const novels = [...(data?.novels || [])];
+  const novels = (data?.novels || []).filter(n => !genre || n.genres.some(g => g.normalize('NFC').toLocaleLowerCase('vi') === genre.normalize('NFC').toLocaleLowerCase('vi')));
   if (sort === 'title') novels.sort((a, b) => a.title.localeCompare(b.title, 'vi'));
   if (sort === 'popular') novels.sort((a, b) => b.listeningCount - a.listeningCount);
   const genres = [...new Set(novels.flatMap((novel) => novel.genres))];
   function search(event: FormEvent) {
     event.preventDefault();
-    router.push(`/search?q=${encodeURIComponent(input.trim())}`);
+    router.push(`/search?q=${encodeURIComponent(input.trim())}${genre ? '&genre=' + encodeURIComponent(genre) : ''}`);
   }
   return (
     <div className="page-stack">
       <header className="page-heading">
         <span className="eyebrow">THEO TIẾNG GỌI CỦA TRÍ TƯỞNG TƯỢNG</span>
-        <h1>{browseGenres ? 'Thể loại' : 'Tìm câu chuyện của bạn'}</h1>
+        <h1>{genre ? genre : browseGenres ? 'Thể loại' : 'Tìm câu chuyện của bạn'}</h1>
         <p>Tên truyện, tác giả, thể loại hay một từ khóa bạn đang nghĩ đến.</p>
       </header>
       <form className="large-search" onSubmit={search} role="search">
@@ -43,7 +45,7 @@ export function SearchView({
           Tìm kiếm
         </button>
       </form>
-      {genres.length > 0 && (
+      {!genre && genres.length > 0 && (
         <div className="filter-row">
           {genres.map((genre) => (
             <button
@@ -58,7 +60,7 @@ export function SearchView({
       )}
       <div className="results-heading">
         <h2>
-          {query ? `Kết quả cho “${query}”` : 'Tất cả truyện audio'}
+          {query ? `Kết quả cho “${query}”` : genre ? 'Thể loại: ' + genre : 'Tất cả truyện audio'}
           <span>{loading ? '' : `${novels.length} truyện`}</span>
         </h2>
         <label className="sort-label">
@@ -84,12 +86,12 @@ export function SearchView({
         <EmptyState
           icon="search"
           title={
-            query ? 'Chưa tìm thấy câu chuyện phù hợp' : 'Thư viện đang chờ chương audio đầu tiên'
+            genre ? 'Chưa có truyện phù hợp trong thể loại này' : query ? 'Chưa tìm thấy câu chuyện phù hợp' : 'Thư viện đang chờ chương audio đầu tiên'
           }
         >
           {query
             ? 'Thử một tên truyện, tác giả hoặc từ khóa khác.'
-            : 'Các truyện có audio đã phát hành sẽ xuất hiện tại đây.'}
+            : (genre ? 'Thể loại này chưa có truyện đã phát hành. Bạn có thể chọn thể loại khác ở header.' : 'Các truyện có audio đã phát hành sẽ xuất hiện tại đây.')}
         </EmptyState>
       )}
     </div>
