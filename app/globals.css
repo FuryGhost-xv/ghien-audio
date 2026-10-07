@@ -3737,15 +3737,15 @@ body { font-size: var(--type-body); line-height: 1.5; }
 @media (prefers-reduced-motion:reduce) { .global-player { animation: none; } .global-player .main-play { transition: none; } }
 /* Compact player; keep transport symbols legible at their native size. */
 @media (min-width:761px) {
-  :root:has(.global-player) { --player-height: 90px; }
+  :root:has(.global-player) { --player-height: 80px; }
   .global-player { padding: 8px 24px; }
   .global-player .player-cover { width: 46px; height: 52px; flex-basis: 46px; padding: 7px 6px; }
   .global-player .player-track { gap: 12px; }
   .global-player .player-track-text strong { font-size: 14px; }
   .global-player .player-track-text > span { font-size: 12px; }
   .global-player .player-center { gap: 3px; }
-  .global-player .main-play { width: 36px; height: 36px; }
-  .global-player .main-play svg { width: 20px; height: 20px; }
+  .global-player .main-play { width: 32px; height: 32px; background: #fff; color: #111; }
+  .global-player .main-play svg { width: 18px; height: 18px; }
   .global-player .transport { gap: 12px; }
   .global-player .audio-option-button { min-height: 34px; padding-inline: 8px; }
   .global-player .player-options { gap: 8px; }

@@ -22,7 +22,7 @@ function Transport({ large = false }: { large?: boolean }) {
         disabled={!player.track || index <= 0}
         onClick={() => player.skip(-1)}
       >
-        <Icon name="previous" />
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h2v12H2zM14 2v12L5 8z" /></svg>
       </button>
       <button
         className="main-play"
@@ -38,7 +38,7 @@ function Transport({ large = false }: { large?: boolean }) {
         disabled={!player.track || index >= player.track.queue.length - 1}
         onClick={() => player.skip(1)}
       >
-        <Icon name="next" />
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M12 2h2v12h-2zM2 2l9 6-9 6z" /></svg>
       </button>
     </div>
   );
