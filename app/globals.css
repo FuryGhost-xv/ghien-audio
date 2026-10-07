@@ -3767,3 +3767,25 @@ html { scroll-padding-top: 96px; }
 @media (max-width: 760px) {
   html { scroll-padding-top: 79px; }
 }
+/* Compact sticky header with room for Vietnamese accents in the wordmark. */
+.topbar { height: 68px; gap: 16px; }
+.topbar-identity { padding-block: 5px; }
+.topbar .topbar-brand { font-size: 20px; line-height: 1.4; letter-spacing: -.6px; gap: 9px; }
+.topbar .brand-dot { font-size: 24px; }
+.topbar .brand-mark { width: 24px; height: 28px; gap: 3px; }
+.topbar .brand-mark i { width: 2px; height: 9px; }
+.topbar .brand-mark i:nth-child(2), .topbar .brand-mark i:nth-child(4) { height: 18px; }
+.topbar .brand-mark i:nth-child(3) { height: 25px; }
+.topbar-context { font-size: 13px; }
+.topbar .header-genres-button { min-height: 36px; font-size: 13px; }
+.topbar-search input:not([type='range']):not([type='checkbox']) { font-size: 13px; padding-block: 7px; }
+.topbar-search > svg, .topbar .header-genres-button > svg { width: 16px; height: 16px; }
+.topbar .account-button { width: 32px; height: 32px; flex-shrink: 0; }
+.topbar .account-button svg { width: 17px; height: 17px; }
+html { scroll-padding-top: 84px; }
+@media (max-width:760px) {
+  .topbar { height: 58px; gap: 8px; }
+  .topbar .mobile-brand { font-size: 18px; line-height: 1.5; }
+  .topbar .mobile-search-link svg { width: 19px; height: 19px; }
+  html { scroll-padding-top: 74px; }
+}
