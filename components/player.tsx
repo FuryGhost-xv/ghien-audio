@@ -122,6 +122,7 @@ export function GlobalPlayer() {
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previous; };
   }, [player.expanded]);
+  if (!player.hasStartedListening || !player.track) return null;
   return (
     <>
       <footer

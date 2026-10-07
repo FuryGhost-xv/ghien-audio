@@ -16,6 +16,7 @@ type SavedPlayer = Track & { position: number; speed: number; volume: number; au
 type PlayerContextType = {
   track: Track | null;
   playing: boolean;
+  hasStartedListening: boolean;
   position: number;
   duration: number;
   speed: number;
@@ -61,6 +62,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [hasStartedListening, setHasStartedListening] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeedState] = useState(1);
@@ -190,6 +192,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setError('Chương này chưa có audio được phát hành.');
       return;
     }
+    setHasStartedListening(true);
     if (track?.chapter.id === chapter.id) {
       if (start !== undefined && audio.current) audio.current.currentTime = start;
       void audio.current?.play().catch((cause: unknown) => setError(errorMessage(cause)));
@@ -214,6 +217,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   };
   const toggle = () => {
     if (!audio.current || !track) return;
+    setHasStartedListening(true);
     setError('');
     if (audio.current.paused)
       void audio.current.play().catch((cause: unknown) => setError(errorMessage(cause)));
@@ -243,6 +247,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       value={{
         track,
         playing,
+        hasStartedListening,
         position,
         duration,
         speed,
@@ -281,7 +286,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           pendingSeek.current = 0;
         }}
         onTimeUpdate={() => setPosition(audio.current?.currentTime || 0)}
-        onPlay={() => setPlaying(true)}
+        onPlay={() => { setHasStartedListening(true); setPlaying(true); }}
         onPause={() => setPlaying(false)}
         onEnded={() => {
           save();
