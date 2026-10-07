@@ -11,15 +11,6 @@ import { Icon } from './icons';
 import { usePlayer } from './player-context';
 import { Cover } from './ui';
 
-function SkipSecondsIcon({ forward = false }: { forward?: boolean }) {
-  return <svg className="skip-seconds-icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-    <g transform={forward ? 'translate(28 0) scale(-1 1)' : undefined} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7 6.5A10 10 0 1 1 4 14" />
-      <path d="M7 2.5v4.5h4.5" />
-    </g>
-    <text x="14" y="15" fill="currentColor" textAnchor="middle" dominantBaseline="central" fontFamily="Arial, sans-serif" fontSize="10" fontWeight="700">15</text>
-  </svg>;
-}
 function Transport({ large = false }: { large?: boolean }) {
   const player = usePlayer();
   const index = player.track?.queue.findIndex((item) => item.id === player.track?.chapter.id) ?? -1;
@@ -33,15 +24,6 @@ function Transport({ large = false }: { large?: boolean }) {
       >
         <Icon name="previous" />
       </button>
-      {(
-        <button
-          className="icon-button skip-seconds"
-          aria-label="Lùi 15 giây" title="Lùi 15 giây" disabled={!player.track}
-          onClick={() => player.seek(player.position - 15)}
-        >
-          <SkipSecondsIcon />
-        </button>
-      )}
       <button
         className="main-play"
         aria-label={player.playing ? 'Tạm dừng' : 'Phát audio'}
@@ -50,15 +32,6 @@ function Transport({ large = false }: { large?: boolean }) {
       >
         <Icon name={player.playing ? 'pause' : 'play'} size={large ? 27 : 22} />
       </button>
-      {(
-        <button
-          className="icon-button skip-seconds"
-          aria-label="Tiến 15 giây" title="Tiến 15 giây" disabled={!player.track}
-          onClick={() => player.seek(player.position + 15)}
-        >
-          <SkipSecondsIcon forward />
-        </button>
-      )}
       <button
         className="icon-button"
         aria-label="Chương tiếp theo"

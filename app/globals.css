@@ -3632,8 +3632,6 @@ body { font-size: var(--type-body); line-height: 1.5; }
 .global-player { background: linear-gradient(110deg,#171c19,#171717 42%); box-shadow: 0 -8px 32px #0004; }
 .global-player .main-play { width: 40px; height: 40px; box-shadow: 0 3px 12px #0005; }
 .global-player .transport { gap: 12px; }
-.transport .skip-seconds { position: relative; width: 32px; height: 32px; display: grid; place-items: center; }
-.transport .skip-seconds-icon { width: 28px; height: 28px; display: block; flex-shrink: 0; }
 .global-player .player-track-text strong { font-size: 15px; font-weight: 650; }
 .global-player .player-track-text > span { font-size: 13px; color: var(--text-secondary); }
 .player-cover { box-shadow: 0 4px 14px #0004; border-radius: 8px; }
@@ -3739,7 +3737,7 @@ body { font-size: var(--type-body); line-height: 1.5; }
 @media (prefers-reduced-motion:reduce) { .global-player { animation: none; } .global-player .main-play { transition: none; } }
 /* Compact player; keep transport symbols legible at their native size. */
 @media (min-width:761px) {
-  :root:has(.global-player) { --player-height: 80px; }
+  :root:has(.global-player) { --player-height: 90px; }
   .global-player { padding: 8px 24px; }
   .global-player .player-cover { width: 46px; height: 52px; flex-basis: 46px; padding: 7px 6px; }
   .global-player .player-track { gap: 12px; }
