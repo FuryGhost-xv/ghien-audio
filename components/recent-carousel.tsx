@@ -8,8 +8,6 @@ import { Icon } from './icons';
 export function RecentCarousel({ novels }: { novels: Novel[] }) {
   const rail = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [inView, setInView] = useState(false);
   const [canMove, setCanMove] = useState(false);
@@ -37,15 +35,13 @@ export function RecentCarousel({ novels }: { novels: Novel[] }) {
     return () => { resize.disconnect(); visible.disconnect(); preference.removeEventListener('change', sync); };
   }, [novels.length]);
   useEffect(() => {
-    if (hovered || focused || paused || reduced || !inView || !canMove) return;
+    if (hovered || reduced || !inView || !canMove) return;
     const timer = window.setInterval(() => { if (!document.hidden) move(1); }, 5000);
     return () => window.clearInterval(timer);
-  }, [hovered, focused, paused, reduced, inView, canMove]);
+  }, [hovered, reduced, inView, canMove]);
   return <div className="recent-carousel" role="region" aria-label="Truyện mới cập nhật" aria-roledescription="băng chuyền"
-    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-    onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setFocused(false); }}>
+    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
     {canMove && <div className="recent-carousel-controls">
-      {!reduced && <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Bật tự chuyển truyện' : 'Tạm dừng tự chuyển truyện'}><Icon name={paused ? 'play' : 'pause'} size={15} /><span>{paused ? 'Tự chuyển' : 'Tạm dừng'}</span></button>}
       <button type="button" aria-label="Xem truyện trước" onClick={() => move(-1)}><Icon name="chevron" size={18} style={{ transform: 'rotate(180deg)' }} /></button>
       <button type="button" aria-label="Xem truyện tiếp theo" onClick={() => move(1)}><Icon name="chevron" size={18} /></button>
     </div>}
