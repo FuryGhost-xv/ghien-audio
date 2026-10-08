@@ -3798,3 +3798,11 @@ html { scroll-padding-top: 84px; }
 @media (max-width:1020px) { .recent-carousel-item { flex-basis: calc((100% - 20px) / 2); } }
 @media (max-width:600px) { .recent-carousel-item { flex-basis: 82%; } }
 @media (prefers-reduced-motion:reduce) { .recent-carousel-rail { scroll-behavior: auto; } }
+.all-novels-heading { font-size: 25px; border-left: 4px solid var(--brand); padding-left: 12px; margin-bottom: 14px; }
+.all-novels-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.catalog-pagination { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.catalog-page-entry { display: flex; align-items: center; gap: 8px; }
+.catalog-pagination button { min-width: 40px; height: 40px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text-secondary); }
+.catalog-pagination button:hover:not(:disabled) { background: var(--hover); color: white; }
+.catalog-pagination button[aria-current='page'] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 700; }
+@media (max-width:760px) { .all-novels-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .all-novels-heading { font-size: 21px; } .catalog-pagination { gap: 5px; } .catalog-page-entry { gap: 5px; } .catalog-pagination button { min-width: 36px; padding: 0 9px; } }

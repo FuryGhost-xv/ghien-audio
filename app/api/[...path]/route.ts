@@ -1,3 +1,4 @@
+import { catalogPage } from '../../../lib/catalog-pagination';
 import { readCollections, writeCollection, CollectionError } from '../../../lib/collections';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
@@ -93,6 +94,12 @@ async function handle(request:Request):Promise<Response>{try{
  }
  if(path==='auth/session')return Response.json({user:null});
  if(path==='health')return Response.json({status:'ok'});
+ if(path==='catalog/all' && method==='GET'){
+  const count=await db.prepare('SELECT COUNT(*) AS total FROM novels').first<{total:number}>();
+  const paging=catalogPage(count?.total||0,Number(url.searchParams.get('page')||1));
+  const rows=await db.prepare("SELECT data FROM novels ORDER BY json_extract(data,'$.updatedAt') DESC, id ASC LIMIT ? OFFSET ?").bind(paging.pageSize,paging.offset).all<{data:string}>();
+  return Response.json({...paging,novels:rows.results.map(novel)},{headers:{'Cache-Control':'no-store'}});
+ }
  if(path==='catalog'&&method==='GET'){
   const rows=await db.prepare('SELECT data FROM novels ORDER BY rowid DESC LIMIT 200').all<{data:string}>();
   const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d'),query=normalize(url.searchParams.get('q')||'');
