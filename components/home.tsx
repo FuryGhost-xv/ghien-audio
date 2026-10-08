@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { RecentCarousel } from './recent-carousel';
+import { selectRecent } from '../lib/home-recent';
 import { useState } from 'react';
 import { useResource, type Novel } from './api';
 import { SearchSuggestions } from './search-suggestions';
@@ -26,7 +27,7 @@ export function HomeView() {
     (!genre || novel.genres.includes(genre)) &&
     normalize(novel.title + ' ' + novel.author).includes(normalize(query.trim()))
   ).sort((a, b) => sort === 'listens' ? b.listeningCount - a.listeningCount : sort === 'title' ? a.title.localeCompare(b.title, 'vi') : (Date.parse(b.updatedAt || '') || 0) - (Date.parse(a.updatedAt || '') || 0));
-  const recent = (data?.homeRecent?.mode === 'manual' ? data.homeRecent.ids.map(id => novels.find(n => n.id === id)).filter((n): n is Novel => Boolean(n)) : visible).slice(0, 8);
+  const recent = selectRecent(novels, data?.homeRecent);
   const popular = [...novels].filter(n => n.listeningCount > 0).sort((a,b) => b.listeningCount - a.listeningCount).slice(0, 4);
   const filtered = Boolean(query || genre || filter !== 'all');
   function resetFilters() { setQuery(''); setGenre(''); setFilter('all'); setSort('updated'); setLimit(12); }

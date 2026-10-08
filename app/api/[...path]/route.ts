@@ -38,8 +38,8 @@ async function handle(request:Request):Promise<Response>{try{
    return Response.json({config,novels:rows.results.map(novel)},{headers:{'Cache-Control':'no-store'}});
   }
   if(path==='sync/home' && method==='POST'){
-   const config=z.object({mode:z.enum(['auto','manual']),ids:z.array(id).max(8)}).parse(await body(request));
-   if(new Set(config.ids).size!==config.ids.length || (config.mode==='manual'&&!config.ids.length))throw new HttpError('Chọn từ 1 đến 8 truyện, không trùng nhau.');
+   const config=z.object({mode:z.enum(['auto','manual','priority']),ids:z.array(id).max(200)}).parse(await body(request));
+   if(new Set(config.ids).size!==config.ids.length)throw new HttpError('Không được chọn trùng truyện.');
    for(const novelId of config.ids)if(!(await db.prepare('SELECT id FROM novels WHERE id=?').bind(novelId).first()))throw new HttpError('Truyện chưa được xuất bản.');
    await audio.put('settings/home-recent.json',JSON.stringify(config),{httpMetadata:{contentType:'application/json'}});
    return Response.json({config,message:'Đã cập nhật mục Truyện mới cập nhật trên website.'});
