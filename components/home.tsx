@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { AllNovels } from './all-novels';
+import { StoryRanking } from './story-ranking';
 import { RecentCarousel } from './recent-carousel';
 import { selectRecent } from '../lib/home-recent';
 import { useState } from 'react';
@@ -130,7 +131,7 @@ export function HomeView() {
         </section>
       )}
       {popular.length > 0 && <section className="content-section home-catalog"><SectionHeading eyebrow="CÙNG LẮNG NGHE" title="Truyện được nghe nhiều" href="/search" /><div className="catalog-grid">{popular.map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div></section>}
-      <AllNovels />
+      <div className="home-library-layout"><AllNovels /><StoryRanking /></div>
       <section className="listening-banner">
         <Icon name="headphones" size={27} />
         <div>

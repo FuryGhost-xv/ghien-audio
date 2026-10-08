@@ -3824,21 +3824,45 @@ html { scroll-padding-top: 84px; }
 /* Scale portrait cards to leave room for two rows on desktop screens. */
 @media (min-width:761px) {
   .home-page { --compact-card-width: clamp(130px, calc(37.5dvh - 180px), 180px); }
-  .home-page .catalog-grid, .home-page .recent-carousel {
+  .home-page .all-novels-grid {
     width: 100%;
     max-width: calc(var(--compact-card-width) + var(--compact-card-width) + var(--compact-card-width) + var(--compact-card-width) + 60px);
-    margin-inline: auto;
+    margin-inline: 0;
   }
-  .home-page .catalog-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px 20px; }
-  .home-page .recent-carousel-item { flex-basis: calc((100% - 60px) / 4); }
-  .home-page .catalog-card { border-radius: 9px; }
-  .home-page .catalog-card .novel-card-copy { padding: 7px 8px; }
-  .home-page .catalog-card .novel-card-title { font-size: 14px; margin: 3px 0 4px; line-height: 1.35; }
-  .home-page .catalog-card .novel-card-copy > p { font-size: 12px; margin-bottom: 4px; }
-  .home-page .catalog-card .card-meta { font-size: 11px; gap: 3px; padding-top: 4px; }
-  .home-page .catalog-card .catalog-listens { margin-top: 3px; }
-  .home-page .catalog-card .card-play { width: 32px; height: 32px; right: 7px; bottom: 7px; }
-  .home-page .catalog-card .card-play svg { width: 17px; height: 17px; }
-  .home-page .catalog-card .catalog-chapters { left: 7px; bottom: 7px; padding: 2px 5px; }
-  .home-page .catalog-card .cover-badge { left: 7px; top: 7px; padding: 2px 5px; }
+  .home-page .all-novels-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px 20px; }
+  .home-page .all-novels .catalog-card { border-radius: 9px; }
+  .home-page .all-novels .catalog-card .novel-card-copy { padding: 7px 8px; }
+  .home-page .all-novels .catalog-card .novel-card-title { font-size: 14px; margin: 3px 0 4px; line-height: 1.35; }
+  .home-page .all-novels .catalog-card .novel-card-copy > p { font-size: 12px; margin-bottom: 4px; }
+  .home-page .all-novels .catalog-card .card-meta { font-size: 11px; gap: 3px; padding-top: 4px; }
+  .home-page .all-novels .catalog-card .catalog-listens { margin-top: 3px; }
+  .home-page .all-novels .catalog-card .card-play { width: 32px; height: 32px; right: 7px; bottom: 7px; }
+  .home-page .all-novels .catalog-card .card-play svg { width: 17px; height: 17px; }
+  .home-page .all-novels .catalog-card .catalog-chapters { left: 7px; bottom: 7px; padding: 2px 5px; }
+  .home-page .all-novels .catalog-card .cover-badge { left: 7px; top: 7px; padding: 2px 5px; }
 }
+.home-library-layout { display: grid; grid-template-columns: minmax(0,1fr) 292px; gap: 28px; align-items: start; }
+.home-library-layout > .all-novels { min-width: 0; }
+.home-library-layout .catalog-pagination { justify-content: flex-start; }
+.story-ranking { border: 1px solid var(--border); border-radius: 10px; background: var(--background-secondary); overflow: hidden; }
+.story-ranking h2 { font-size: 18px; margin: 0; padding: 16px 14px 12px; }
+.ranking-tabs { display: flex; background: var(--surface); }
+.ranking-tabs button { flex: 1; padding: 11px 3px; border: 0; border-top: 2px solid transparent; background: transparent; color: var(--text-secondary); font-size: 13px; }
+.ranking-tabs button[aria-pressed='true'] { border-top-color: var(--brand); background: var(--background-secondary); color: var(--text); }
+.ranking-list { list-style: none; margin: 0; padding: 0 12px; }
+.ranking-list li + li { border-top: 1px solid var(--border); }
+.ranking-link { display: grid; grid-template-columns: 24px 48px minmax(0,1fr); gap: 10px; align-items: center; padding: 13px 0; }
+.ranking-link:hover .ranking-title { color: var(--brand); }
+.ranking-number { font-size: 18px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ranking-list li:nth-child(1) .ranking-number { color: #38bdf8; }
+.ranking-list li:nth-child(2) .ranking-number { color: #22c55e; }
+.ranking-list li:nth-child(3) .ranking-number { color: #fb923c; }
+.ranking-cover { width: 48px; height: 64px; padding: 4px; border-radius: 4px; }
+.ranking-cover .cover-label, .ranking-cover .cover-footer, .ranking-cover .cover-line { display: none; }
+.ranking-cover .cover-title { font-size: 9px; }
+.ranking-copy { min-width: 0; }
+.ranking-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 1.45; font-weight: 500; }
+.ranking-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin-top: 7px; color: var(--text-muted); font-size: 11px; }
+.ranking-note { margin: 0; padding: 12px; color: var(--text-muted); font-size: 11px; line-height: 1.5; border-top: 1px solid var(--border); }
+@media(max-width:1100px) { .home-library-layout { grid-template-columns: minmax(0,1fr) 250px; gap: 18px; } }
+@media(max-width:1000px) { .home-library-layout { grid-template-columns: minmax(0,1fr); } .story-ranking { width: 100%; max-width: 600px; margin-bottom: 32px; } }
