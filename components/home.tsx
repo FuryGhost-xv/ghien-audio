@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecentCarousel } from './recent-carousel';
 import { useState } from 'react';
 import { useResource, type Novel } from './api';
 import { SearchSuggestions } from './search-suggestions';
@@ -103,7 +104,7 @@ export function HomeView() {
         <div className="catalog-results"><span role="status">{loading ? 'Đang tải thư viện…' : visible.length + ' truyện'}</span>{filtered && <button className="text-button" onClick={resetFilters}>Xóa bộ lọc</button>}</div>
         <SectionHeading title={filtered ? 'Kết quả tìm truyện' : sort === 'listens' ? 'Truyện được nghe nhiều' : sort === 'title' ? 'Kho truyện A–Z' : 'Truyện mới cập nhật'} href="/search" />
         {loading && !data ? <Loading /> : error ? <Notice>{error} <button className="text-button" onClick={reload}>Thử lại</button></Notice> : visible.length ? <>
-          <div className="catalog-grid">{visible.slice(0,limit).map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div>
+          {!filtered && sort === 'updated' ? <RecentCarousel novels={visible.slice(0,limit)} /> : <div className="catalog-grid">{visible.slice(0,limit).map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div>}
           {visible.length > limit && <div className="catalog-more"><button className="button button-secondary" onClick={() => setLimit(limit + 12)}>Xem thêm truyện</button></div>}
         </> : <EmptyState title="Chưa có truyện phù hợp" action={filtered ? <button className="button button-secondary" onClick={resetFilters}>Xem tất cả truyện</button> : undefined}>Thử tên truyện, thể loại hoặc trạng thái khác.</EmptyState>}
       </section>
