@@ -3806,3 +3806,7 @@ html { scroll-padding-top: 84px; }
 .catalog-pagination button:hover:not(:disabled) { background: var(--hover); color: white; }
 .catalog-pagination button[aria-current='page'] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 700; }
 @media (max-width:760px) { .all-novels-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .all-novels-heading { font-size: 21px; } .catalog-pagination { gap: 5px; } .catalog-page-entry { gap: 5px; } .catalog-pagination button { min-width: 36px; padding: 0 9px; } }
+/* Slightly smaller type within story cards. */
+.catalog-card .novel-card-title { font-size: 15px; }
+.catalog-card .novel-card-copy > p, .catalog-card .card-meta { font-size: 13px; }
+.catalog-card .card-genre, .catalog-card .catalog-listens, .catalog-card .catalog-chapters, .catalog-card .cover-badge { font-size: 11px; }
