@@ -3792,7 +3792,7 @@ html { scroll-padding-top: 84px; }
 .recent-carousel-controls { display: flex; justify-content: flex-end; gap: 8px; margin: -8px 0 16px; }
 .recent-carousel-controls button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 34px; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text-secondary); font-size: 13px; }
 .recent-carousel-controls button:hover { color: var(--text); background: var(--hover); }
-.recent-carousel-rail { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; padding: 4px 0 12px; }
+.recent-carousel-rail { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 4px 0 12px; }
 .recent-carousel-item { flex: 0 0 calc((100% - 60px) / 4); min-width: 0; scroll-snap-align: start; }
 .recent-carousel-item .catalog-card { height: 100%; }
 @media (max-width:1020px) { .recent-carousel-item { flex-basis: calc((100% - 20px) / 2); } }
@@ -3810,3 +3810,4 @@ html { scroll-padding-top: 84px; }
 .catalog-card .novel-card-title { font-size: 15px; }
 .catalog-card .novel-card-copy > p, .catalog-card .card-meta { font-size: 13px; }
 .catalog-card .card-genre, .catalog-card .catalog-listens, .catalog-card .catalog-chapters, .catalog-card .cover-badge { font-size: 11px; }
+.recent-carousel-rail::-webkit-scrollbar { display: none; }
