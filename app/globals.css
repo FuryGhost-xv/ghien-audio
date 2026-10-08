@@ -3811,3 +3811,13 @@ html { scroll-padding-top: 84px; }
 .catalog-card .novel-card-copy > p, .catalog-card .card-meta { font-size: 13px; }
 .catalog-card .card-genre, .catalog-card .catalog-listens, .catalog-card .catalog-chapters, .catalog-card .cover-badge { font-size: 11px; }
 .recent-carousel-rail::-webkit-scrollbar { display: none; }
+
+/* Portrait covers with a compact information block. */
+.catalog-card .cover { aspect-ratio: 3 / 4; }
+.catalog-card .cover img { width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.catalog-card .novel-card-copy { padding: 10px 12px; }
+.catalog-card .novel-card-title { min-height: 0; margin: 5px 0 6px; line-height: 1.4; }
+.catalog-card .novel-card-copy > p { margin: 0 0 7px; line-height: 1.4; }
+.catalog-card .card-meta { padding-top: 7px; line-height: 1.4; }
+.catalog-card .catalog-listens { margin-top: 4px; line-height: 1.4; }
+@media (max-width:760px) { .catalog-card .novel-card-copy { padding: 9px 10px; } }
