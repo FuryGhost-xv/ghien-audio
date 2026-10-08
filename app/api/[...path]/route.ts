@@ -31,6 +31,19 @@ async function handle(request:Request):Promise<Response>{try{
  const {db,audio}=catalogStore(),url=new URL(request.url),path=url.pathname.slice(5),method=request.method;
  if(path.startsWith('sync')){
   await authorizePublisher(request);
+  if(path==='sync/home' && method==='GET'){
+   const saved=await audio.get('settings/home-recent.json');
+   const config=saved?await saved.json():{mode:'auto',ids:[]};
+   const rows=await db.prepare('SELECT data FROM novels ORDER BY rowid DESC LIMIT 200').all<{data:string}>();
+   return Response.json({config,novels:rows.results.map(novel)},{headers:{'Cache-Control':'no-store'}});
+  }
+  if(path==='sync/home' && method==='POST'){
+   const config=z.object({mode:z.enum(['auto','manual']),ids:z.array(id).max(8)}).parse(await body(request));
+   if(new Set(config.ids).size!==config.ids.length || (config.mode==='manual'&&!config.ids.length))throw new HttpError('Chọn từ 1 đến 8 truyện, không trùng nhau.');
+   for(const novelId of config.ids)if(!(await db.prepare('SELECT id FROM novels WHERE id=?').bind(novelId).first()))throw new HttpError('Truyện chưa được xuất bản.');
+   await audio.put('settings/home-recent.json',JSON.stringify(config),{httpMetadata:{contentType:'application/json'}});
+   return Response.json({config,message:'Đã cập nhật mục Truyện mới cập nhật trên website.'});
+  }
   if(method==='PUT'&&path.startsWith('sync/covers/')){
    const key=coverKey.parse(path.slice(12)),size=Number(request.headers.get('content-length'));
    if(!Number.isFinite(size)||size<1||size>8*1024*1024||!request.body)throw new HttpError('Ảnh phải nhỏ hơn 8 MB.',413);
@@ -83,7 +96,8 @@ async function handle(request:Request):Promise<Response>{try{
  if(path==='catalog'&&method==='GET'){
   const rows=await db.prepare('SELECT data FROM novels ORDER BY rowid DESC LIMIT 200').all<{data:string}>();
   const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d'),query=normalize(url.searchParams.get('q')||'');
-  return Response.json({novels:rows.results.map(novel).filter(n=>normalize([n.title,n.alternativeTitle,n.author,...n.genres,...n.tags].join(' ')).includes(query))});
+  const saved=await audio.get('settings/home-recent.json');
+  return Response.json({homeRecent:saved?await saved.json():{mode:'auto',ids:[]},novels:rows.results.map(novel).filter(n=>normalize([n.title,n.alternativeTitle,n.author,...n.genres,...n.tags].join(' ')).includes(query))},{headers:{'Cache-Control':'no-store'}});
  }
  if(path.startsWith('novels/')&&method==='GET'){
   const novelId=id.parse(path.slice(7)),row=await db.prepare('SELECT data FROM novels WHERE id=?').bind(novelId).first<{data:string}>();if(!row)throw new HttpError('Không tìm thấy truyện.',404);

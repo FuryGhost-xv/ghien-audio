@@ -10,7 +10,7 @@ import { ProgressRow, useListening } from './listening';
 import { EmptyState, Loading, NovelCard, Notice, SectionHeading } from './ui';
 
 export function HomeView() {
-  const { data, loading, error, reload } = useResource<{ novels: Novel[]; configured: boolean }>(
+  const { data, loading, error, reload } = useResource<{ novels: Novel[]; configured: boolean; homeRecent?: { mode: string; ids: string[] } }>(
     '/api/catalog',
   );
   const listening = useListening();
@@ -26,6 +26,7 @@ export function HomeView() {
     (!genre || novel.genres.includes(genre)) &&
     normalize(novel.title + ' ' + novel.author).includes(normalize(query.trim()))
   ).sort((a, b) => sort === 'listens' ? b.listeningCount - a.listeningCount : sort === 'title' ? a.title.localeCompare(b.title, 'vi') : (Date.parse(b.updatedAt || '') || 0) - (Date.parse(a.updatedAt || '') || 0));
+  const recent = (data?.homeRecent?.mode === 'manual' ? data.homeRecent.ids.map(id => novels.find(n => n.id === id)).filter((n): n is Novel => Boolean(n)) : visible).slice(0, 8);
   const popular = [...novels].filter(n => n.listeningCount > 0).sort((a,b) => b.listeningCount - a.listeningCount).slice(0, 4);
   const filtered = Boolean(query || genre || filter !== 'all');
   function resetFilters() { setQuery(''); setGenre(''); setFilter('all'); setSort('updated'); setLimit(12); }
@@ -104,8 +105,8 @@ export function HomeView() {
         <div className="catalog-results"><span role="status">{loading ? 'Đang tải thư viện…' : visible.length + ' truyện'}</span>{filtered && <button className="text-button" onClick={resetFilters}>Xóa bộ lọc</button>}</div>
         <SectionHeading title={filtered ? 'Kết quả tìm truyện' : sort === 'listens' ? 'Truyện được nghe nhiều' : sort === 'title' ? 'Kho truyện A–Z' : 'Truyện mới cập nhật'} href="/search" />
         {loading && !data ? <Loading /> : error ? <Notice>{error} <button className="text-button" onClick={reload}>Thử lại</button></Notice> : visible.length ? <>
-          {!filtered && sort === 'updated' ? <RecentCarousel novels={visible.slice(0,limit)} /> : <div className="catalog-grid">{visible.slice(0,limit).map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div>}
-          {visible.length > limit && <div className="catalog-more"><button className="button button-secondary" onClick={() => setLimit(limit + 12)}>Xem thêm truyện</button></div>}
+          {!filtered && sort === 'updated' ? <RecentCarousel novels={recent} /> : <div className="catalog-grid">{visible.slice(0,limit).map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div>}
+          {(filtered || sort !== 'updated') && visible.length > limit && <div className="catalog-more"><button className="button button-secondary" onClick={() => setLimit(limit + 12)}>Xem thêm truyện</button></div>}
         </> : <EmptyState title="Chưa có truyện phù hợp" action={filtered ? <button className="button button-secondary" onClick={resetFilters}>Xem tất cả truyện</button> : undefined}>Thử tên truyện, thể loại hoặc trạng thái khác.</EmptyState>}
       </section>
       {genres.length > 0 && (
