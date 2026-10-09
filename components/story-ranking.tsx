@@ -19,6 +19,5 @@ export function StoryRanking() {
     </Link>
    </li>)}</ol>}
   </div>
-  <p className="ranking-note">Theo số người nghe đã lưu tiến độ trong {period==='day'?1:period==='week'?7:30} ngày gần nhất. Đồng hạng xếp truyện cập nhật mới hơn trước.</p>
  </aside>;
 }
