@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ChevronLeft } from 'lucide-react';
 import { BrandMark, Icon, type IconName } from './icons';
 import { HeaderGenres } from './header-genres';
+import { AccountMenu } from './account-menu';
 import { SearchSuggestions } from './search-suggestions';
 import { GlobalPlayer } from './player';
 import { useResource } from './api';
@@ -163,9 +164,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link className="mobile-search-link" href="/search" aria-label="Mở tìm kiếm">
               <Icon name="search" size={21} />
             </Link>
-            <Link className="account-button" href="/account" aria-label={session?.user ? 'Tài khoản của '+session.user.name : 'Đăng nhập hoặc đăng ký'} title={session?.user?.name || 'Đăng nhập hoặc đăng ký'}>
-              <Icon name="user" size={19} /><span className="account-button-label">{session?.user ? 'Tài khoản' : 'Đăng nhập'}</span>
-            </Link>
+            <AccountMenu user={session?.user}/>
           </header>
           <main
             id="main-content"
