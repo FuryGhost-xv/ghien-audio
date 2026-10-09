@@ -3983,3 +3983,14 @@ html { scroll-padding-top: 84px; }
 .auth-name-help span { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .auth-name-error { font-size:14px; margin:-8px 0 18px; }
 .auth-field input[aria-invalid='true'] { border-color:var(--error); }
+
+.auth-forgot-row { display:flex; justify-content:flex-end; margin:-5px 0 18px; font-size:14px; }
+.auth-forgot-row .text-link { color:var(--text-secondary); }
+.auth-forgot-row .text-link:hover { color:var(--brand); }
+.recovery-page .page-heading h1 { font-size:30px; line-height:1.35; }
+.recovery-page .page-heading p,.recovery-success p { font-size:15px; line-height:1.65; color:var(--text-secondary); }
+.recovery-notice { padding:16px; margin-bottom:22px; border:1px solid var(--border); border-radius:10px; background:var(--brand-soft); }
+.recovery-notice strong { font-size:15px; }
+.recovery-notice p { font-size:14px; line-height:1.65; color:var(--text-secondary); margin:8px 0 0; }
+.recovery-footnote { font-size:13px; line-height:1.65; color:var(--text-secondary); margin:18px 0 0; }
+.recovery-page .auth-error { line-height:1.6; }

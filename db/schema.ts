@@ -39,3 +39,8 @@ export const siteSettings=sqliteTable('site_settings',{
 export const adminAudit=sqliteTable('admin_audit',{
  id:text('id').primaryKey(),actor:text('actor').notNull(),action:text('action').notNull(),target:text('target').notNull(),details:text('details').notNull(),createdAt:text('created_at').notNull(),
 },table=>[index('admin_audit_time').on(table.createdAt)]);
+
+export const passwordResetTokens=sqliteTable('password_reset_tokens',{
+ tokenHash:text('token_hash').primaryKey(),userId:text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ createdAt:text('created_at').notNull(),expiresAt:text('expires_at').notNull(),
+},table=>[index('password_reset_user').on(table.userId),index('password_reset_expiry').on(table.expiresAt)]);

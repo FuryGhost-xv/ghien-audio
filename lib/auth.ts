@@ -1,9 +1,15 @@
 import { cookies } from 'next/headers';
-import { scrypt, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { z } from 'zod';
 import { normalizeDisplayName, displayNameError } from './display-name';
 
-export class AuthError extends Error { constructor(message:string,readonly status=400){super(message);} }
+import {AuthError} from './auth-error';
+import {hashPassword,verifyPassword} from './password-crypto';
+import {after} from 'next/server';
+import {mailConfiguration} from './catalog-store';
+import {preparePasswordReset,deliverPasswordReset,resetPassword} from './password-reset';
+export {AuthError} from './auth-error';
+export {hashPassword,verifyPassword} from './password-crypto';
 export type Account = {id:string;email:string;name:string;createdAt:string;role:'ADMIN'|'LISTENER'};
 const email=z.string().trim().email('Email không hợp lệ.').max(254).transform(v=>v.toLowerCase());
 const password=z.string().min(12,'Mật khẩu cần ít nhất 12 ký tự.').max(128,'Mật khẩu tối đa 128 ký tự.');
@@ -12,12 +18,6 @@ const registerSchema=z.object({email,password,name:z.string().transform(normaliz
 const SESSION='ghien_session';
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
 const token=()=>randomBytes(32).toString('hex');
-const derive=(value:string,salt:string)=>new Promise<Buffer>((resolve,reject)=>scrypt(value,salt,32,{N:16384,r:8,p:5,maxmem:32*1024*1024},(error,key)=>error?reject(error):resolve(key)));
-export async function hashPassword(value:string){const salt=randomBytes(16).toString('hex');return 'scrypt$16384$8$5$'+salt+'$'+(await derive(value,salt)).toString('hex');}
-export async function verifyPassword(value:string,encoded:string){
- const parts=encoded.split('$');if(parts.length!==6||parts.slice(0,4).join('$')!=='scrypt$16384$8$5'||!/^[a-f0-9]{32}$/.test(parts[4])||!/^[a-f0-9]{64}$/.test(parts[5]))return false;
- return timingSafeEqual(await derive(value,parts[4]),Buffer.from(parts[5],'hex'));
-}
 export function requireSameOrigin(request:Request){
  const origin=request.headers.get('origin');
  if(!origin||origin!==new URL(request.url).origin||request.headers.get('sec-fetch-site')==='cross-site')throw new AuthError('Yêu cầu không hợp lệ. Hãy tải lại trang.',403);
@@ -63,6 +63,18 @@ export async function authAction(db:D1Database,request:Request,path:string,raw?:
  if(path==='auth/session'){if(request.method!=='GET')throw new AuthError('Phương thức không được hỗ trợ.',405);return {user:await currentAccount(db)};}
  if(request.method!=='POST')throw new AuthError('Phương thức không được hỗ trợ.',405);
  requireSameOrigin(request);
+ if(path==='auth/forgot-password'){
+  const config=mailConfiguration();
+  const address=await preparePasswordReset(db,request,raw,config);
+  // Both existing and unknown emails get the same response before delivery work.
+  after(async()=>{try{await deliverPasswordReset(db,address,config!);}catch{console.error('auth.password_reset_delivery_failed');}});
+  return {message:'Nếu email này đã đăng ký, bạn sẽ nhận được link đặt lại mật khẩu. Hãy kiểm tra cả thư mục spam.'};
+ }
+ if(path==='auth/reset-password'){
+  await resetPassword(db,request,raw);
+  (await cookies()).set(SESSION,'',{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:0});
+  return {message:'Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới.'};
+ }
  const jar=await cookies();
  if(path==='auth/logout'){
   const value=jar.get(SESSION)?.value;if(value)await db.prepare('DELETE FROM user_sessions WHERE token_hash=?').bind(digest(value)).run();
