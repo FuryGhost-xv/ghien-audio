@@ -3852,13 +3852,13 @@ html { scroll-padding-top: 84px; }
 .ranking-tabs button[aria-pressed='true'] { border-top-color: var(--brand); background: var(--background-secondary); color: var(--text); }
 .ranking-list { list-style: none; margin: 0; padding: 0 12px; }
 .ranking-list li + li { border-top: 1px solid var(--border); }
-.ranking-link { display: grid; grid-template-columns: 24px 42px minmax(0,1fr); gap: 10px; align-items: center; padding: 8px 0; }
+.ranking-link { display: grid; grid-template-columns: 24px 66px minmax(0,1fr); gap: 10px; align-items: center; padding: 8px 0; }
 .ranking-link:hover .ranking-title { color: var(--brand); }
 .ranking-number { font-size: 18px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .ranking-list li:nth-child(1) .ranking-number { color: #38bdf8; }
 .ranking-list li:nth-child(2) .ranking-number { color: #22c55e; }
 .ranking-list li:nth-child(3) .ranking-number { color: #fb923c; }
-.ranking-cover { width: 42px; height: 56px; padding: 4px; border-radius: 4px; }
+.ranking-cover { width: 66px; height: 44px; aspect-ratio: 3 / 2; padding: 4px; border-radius: 4px; }
 .ranking-cover .cover-label, .ranking-cover .cover-footer, .ranking-cover .cover-line { display: none; }
 .ranking-cover .cover-title { font-size: 9px; }
 .ranking-copy { min-width: 0; }
