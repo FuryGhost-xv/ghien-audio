@@ -8,6 +8,7 @@ import { BrandMark, Icon, type IconName } from './icons';
 import { HeaderGenres } from './header-genres';
 import { SearchSuggestions } from './search-suggestions';
 import { GlobalPlayer } from './player';
+import { useResource } from './api';
 import { PlayerProvider } from './player-context';
 
 const nav: { href: string; label: string; icon: IconName }[] = [
@@ -18,6 +19,7 @@ const nav: { href: string; label: string; icon: IconName }[] = [
   { href: '/history', label: 'Lịch sử nghe', icon: 'history' },
 ];
 export function Shell({ children }: { children: ReactNode }) {
+  const {data:session}=useResource<{user:{id:string;name:string}|null}>('/api/auth/session');
   const pathname = usePathname();
   const router = useRouter();
   const [query, setQuery] = useState('');
@@ -27,6 +29,10 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     try { setSidebarCollapsed(localStorage.getItem('ghien-sidebar-collapsed') === 'true'); } catch { /* Storage may be disabled. */ }
   }, []);
+  useEffect(()=>{
+    if(!session)return;
+    try{const identity=session.user?.id||'guest',previous=localStorage.getItem('ghien-audio:identity:v1')||'guest';if(identity!==previous){localStorage.setItem('ghien-audio:identity:v1',identity);window.location.reload();}}catch{}
+  },[session]);
   function toggleSidebar() {
     const next = !sidebarCollapsed || sidebarPeek;
     setSidebarCollapsed(next);
@@ -47,7 +53,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div
           className="sidebar-hover-zone"
           onPointerLeave={() => setSidebarPeek(false)}
-          onFocusCapture={(event) => { if (sidebarCollapsed && event.target !== sidebarToggle.current && !(event.target as HTMLElement).closest('.sidebar-icon-rail')) setSidebarPeek(true); }}
+          onFocusCapture={(event) => { if (sidebarCollapsed && (event.target as HTMLElement) !== sidebarToggle.current && !(event.target as HTMLElement).closest('.sidebar-icon-rail')) setSidebarPeek(true); }}
           onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSidebarPeek(false); }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && sidebarCollapsed) {
@@ -157,8 +163,8 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link className="mobile-search-link" href="/search" aria-label="Mở tìm kiếm">
               <Icon name="search" size={21} />
             </Link>
-            <Link className="account-button" href="/account" aria-label="Tài khoản">
-              <Icon name="user" size={19} />
+            <Link className="account-button" href="/account" aria-label={session?.user ? 'Tài khoản của '+session.user.name : 'Đăng nhập hoặc đăng ký'} title={session?.user?.name || 'Đăng nhập hoặc đăng ký'}>
+              <Icon name="user" size={19} /><span className="account-button-label">{session?.user ? 'Tài khoản' : 'Đăng nhập'}</span>
             </Link>
           </header>
           <main

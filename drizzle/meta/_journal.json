@@ -15,6 +15,13 @@
       "when": 1791095744952,
       "tag": "0001_majestic_wraith",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1791535526264,
+      "tag": "0002_fancy_tyger_tiger",
+      "breakpoints": true
     }
   ]
 }

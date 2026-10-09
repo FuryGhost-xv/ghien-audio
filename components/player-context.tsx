@@ -39,10 +39,13 @@ type PlayerContextType = {
 const PlayerContext = createContext<PlayerContextType | null>(null);
 const STORAGE_KEY = 'ghien-audio:player:v1';
 export const PROGRESS_KEY = 'ghien-audio:progress:v1';
+export function scopedDeviceKey(key:string){
+ try{const identity=localStorage.getItem('ghien-audio:identity:v1');return identity&&identity!=='guest'?key+':'+identity:key;}catch{return key;}
+}
 
 export function readLocalProgress(): Progress[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '[]');
+    const parsed: unknown = JSON.parse(localStorage.getItem(scopedDeviceKey(PROGRESS_KEY)) || '[]');
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((value): value is Progress =>
       Boolean(
@@ -94,7 +97,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
     try {
       localStorage.setItem(
-        STORAGE_KEY,
+        scopedDeviceKey(STORAGE_KEY),
         JSON.stringify({
           ...value.track,
           position: entry.positionSeconds,
@@ -104,7 +107,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }),
       );
       localStorage.setItem(
-        PROGRESS_KEY,
+        scopedDeviceKey(PROGRESS_KEY),
         JSON.stringify(
           [
             entry,
@@ -128,7 +131,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(scopedDeviceKey(STORAGE_KEY));
       if (raw) {
         const saved = JSON.parse(raw) as SavedPlayer;
         if (saved.chapter?.audioUrl && saved.novel && Array.isArray(saved.queue)) {

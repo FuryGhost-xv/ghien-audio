@@ -136,6 +136,6 @@ export function LibraryView() {
       <span className={`reading-list-art ${list.novels.length?'has-covers':''}`}>{list.novels.length ? list.novels.slice(0,3).map(novel=><Cover key={novel.id} novel={novel}/>) : <Icon name="library" size={40}/>}</span>
       <strong>{list.name}</strong><span className="muted">{list.novels.length} truyện</span>
     </button>)}</div> : <EmptyState icon="library" title="Tạo danh sách đầu tiên của bạn" action={<NameDialog onSaved={id=>{setSelected(id);reload();}}/>}>Tiên hiệp, trinh thám hay truyện nghe trước khi ngủ — gom lại theo cách của bạn. Truyện đã lưu vẫn ở mục “Tất cả truyện”.</EmptyState>}
-    <p className="small muted">Danh sách được lưu cho trình duyệt này. Đồng bộ qua tài khoản sẽ được bổ sung sau.</p>
+    <p className="small muted">Khi đăng nhập, danh sách được lưu theo tài khoản và có thể mở trên nhiều thiết bị.</p>
   </div>;
 }

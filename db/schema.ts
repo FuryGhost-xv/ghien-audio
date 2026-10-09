@@ -1,4 +1,4 @@
-import { sqliteTable, text, real, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, real, integer, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
 export const novels = sqliteTable('novels', { id: text('id').primaryKey(), data: text('data').notNull() });
 export const chapters = sqliteTable('chapters', {
   id: text('id').primaryKey(), novelId: text('novel_id').notNull().references(() => novels.id, { onDelete: 'cascade' }),
@@ -23,3 +23,13 @@ export const collectionItems = sqliteTable('collection_items', {
   collectionId: text('collection_id').notNull().references(() => collections.id, { onDelete: 'cascade' }),
   novelId: text('novel_id').notNull().references(() => novels.id, { onDelete: 'cascade' }),
 }, table => [primaryKey({ columns: [table.collectionId, table.novelId] })]);
+export const users = sqliteTable('users', {
+ id: text('id').primaryKey(), email: text('email').notNull(), name: text('name').notNull(),
+ passwordHash: text('password_hash').notNull(), createdAt: text('created_at').notNull(),
+}, table => [uniqueIndex('users_email').on(table.email)]);
+export const userSessions = sqliteTable('user_sessions', {
+ tokenHash: text('token_hash').primaryKey(), userId: text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}), expiresAt: text('expires_at').notNull(),
+}, table => [index('sessions_user').on(table.userId),index('sessions_expiry').on(table.expiresAt)]);
+export const authAttempts = sqliteTable('auth_attempts', {
+ key:text('key').primaryKey(),count:integer('count').notNull(),expiresAt:text('expires_at').notNull(),
+}, table => [index('auth_attempts_expiry').on(table.expiresAt)]);

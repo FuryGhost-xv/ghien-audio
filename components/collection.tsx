@@ -57,8 +57,7 @@ function LegacyCollectionView({ kind }: { kind: 'library' | 'following' }) {
         </EmptyState>
       )}
       <p className="small muted">
-        Bộ sưu tập được gắn với phiên truy cập trên trình duyệt này. Tài khoản người nghe sẽ được bổ
-        sung sau.
+        Đăng nhập để sử dụng bộ sưu tập của bạn trên nhiều thiết bị.
       </p>
     </div>
   );
@@ -96,34 +95,4 @@ export function HistoryView() {
     </div>
   );
 }
-export function AccountView() {
-  return (
-    <div className="page-stack narrow-page">
-      <header className="page-heading">
-        <span className="eyebrow">CHÀO BẠN, NGƯỜI NGHE</span>
-        <h1>Không gian của bạn</h1>
-        <p>Bạn có thể bắt đầu nghe mà không cần tạo tài khoản.</p>
-      </header>
-      <div className="panel account-panel">
-        <span className="empty-icon">
-          <Icon name="user" size={30} />
-        </span>
-        <h2>Đang nghe với phiên ẩn danh</h2>
-        <p>
-          Tiến độ và bộ sưu tập được gắn với trình duyệt hiện tại. Tiến độ gần nhất cũng được giữ
-          trên thiết bị để bạn tiếp tục nghe khi quay lại.
-        </p>
-        <div className="button-row">
-          <Link href="/history" className="button button-secondary">
-            <Icon name="history" size={18} />
-            Lịch sử nghe
-          </Link>
-          <Link href="/library" className="button button-secondary">
-            <Icon name="library" size={18} />
-            Thư viện
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
+export { AccountView } from './account';
