@@ -106,7 +106,7 @@ export function HomeView() {
           <button className="button button-primary" type="submit"><Icon name="search" size={18} />Lọc truyện</button>
         </form>
         <div className="catalog-results"><span role="status">{loading ? 'Đang tải thư viện…' : visible.length + ' truyện'}</span>{filtered && <button className="text-button" onClick={resetFilters}>Xóa bộ lọc</button>}</div>
-        <SectionHeading title={filtered ? 'Kết quả tìm truyện' : sort === 'listens' ? 'Truyện được nghe nhiều' : sort === 'title' ? 'Kho truyện A–Z' : 'Truyện mới cập nhật'} href="/search" />
+        {!(!filtered && sort === 'updated' && !(loading && !data) && !error && visible.length > 0) && (<SectionHeading title={filtered ? 'Kết quả tìm truyện' : sort === 'listens' ? 'Truyện được nghe nhiều' : sort === 'title' ? 'Kho truyện A–Z' : 'Truyện mới cập nhật'} href="/search" />)}
         {loading && !data ? <Loading /> : error ? <Notice>{error} <button className="text-button" onClick={reload}>Thử lại</button></Notice> : visible.length ? <>
           {!filtered && sort === 'updated' ? <RecentCarousel novels={recent} /> : <div className="catalog-grid">{visible.slice(0,limit).map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div>}
           {(filtered || sort !== 'updated') && visible.length > limit && <div className="catalog-more"><button className="button button-secondary" onClick={() => setLimit(limit + 12)}>Xem thêm truyện</button></div>}

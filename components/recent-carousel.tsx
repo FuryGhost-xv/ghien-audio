@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Novel } from './api';
+import Link from 'next/link';
 import { NovelCard } from './ui';
 import { Icon } from './icons';
 
@@ -41,10 +42,12 @@ export function RecentCarousel({ novels }: { novels: Novel[] }) {
   }, [hovered, reduced, inView, canMove]);
   return <div className="recent-carousel" role="region" aria-label="Truyện mới cập nhật" aria-roledescription="băng chuyền"
     onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+    <div className="section-heading recent-carousel-heading"><div><h2>Truyện mới cập nhật</h2></div><div className="recent-carousel-actions">
     {canMove && <div className="recent-carousel-controls">
       <button type="button" aria-label="Xem truyện trước" onClick={() => move(-1)}><Icon name="chevron" size={18} style={{ transform: 'rotate(180deg)' }} /></button>
       <button type="button" aria-label="Xem truyện tiếp theo" onClick={() => move(1)}><Icon name="chevron" size={18} /></button>
     </div>}
+    <Link className="text-link" href="/search">Xem tất cả<Icon name="arrow" size={16} /></Link></div></div>
     <div className="recent-carousel-rail" ref={rail}>
       {novels.map((novel, index) => <div className="recent-carousel-item" key={novel.id}><NovelCard novel={novel} index={index} catalog /></div>)}
     </div>
