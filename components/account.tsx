@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { api, errorMessage, useResource } from './api';
 import { Icon } from './icons';
 import { Loading, Notice } from './ui';
-type User={id:string;email:string;name:string;createdAt:string};
+type User={id:string;email:string;name:string;createdAt:string;role?:string};
 function selectDeviceIdentity(id:string){try{localStorage.setItem('ghien-audio:identity:v1',id);}catch{}}
 export function AccountView(){
  const {data,loading,error,reload}=useResource<{user:User|null}>('/api/auth/session');
@@ -23,7 +23,7 @@ export function AccountView(){
   <header className="page-heading"><span className="eyebrow">TÀI KHOẢN GHIỀN AUDIO</span><h1>{data?.user?'Chào '+data.user.name:mode==='login'?'Chào mừng trở lại':'Tạo tài khoản'}</h1><p>{data?.user?'Thư viện và tiến độ nghe luôn đi cùng bạn.':'Lưu truyện yêu thích và tiếp tục nghe trên mọi thiết bị.'}</p></header>
   {data?.user?<section className="panel auth-card">
    <div className="auth-profile-icon"><Icon name="user" size={26}/></div><h2>{data.user.name}</h2><p className="muted auth-email">{data.user.email}</p>
-   <div className="auth-account-links"><Link href="/library" className="button button-secondary"><Icon name="library" size={18}/>Thư viện của bạn</Link><Link href="/history" className="button button-secondary"><Icon name="history" size={18}/>Lịch sử nghe</Link></div>
+   <div className="auth-account-links">{data.user.role==='ADMIN'&&<Link href="/admin" className="button button-primary"><Icon name="grid" size={18}/>Quản trị website</Link>}<Link href="/library" className="button button-secondary"><Icon name="library" size={18}/>Thư viện của bạn</Link><Link href="/history" className="button button-secondary"><Icon name="history" size={18}/>Lịch sử nghe</Link></div>
    {message&&<p className="inline-error" role="alert">{message}</p>}<button className="button button-secondary auth-submit" type="button" disabled={busy} onClick={()=>void logout()}>{busy?'Đang đăng xuất…':'Đăng xuất'}</button>
   </section>:<section className="panel auth-card">
    <div className="auth-tabs" role="group" aria-label="Chọn đăng nhập hoặc đăng ký"><button type="button" aria-pressed={mode==='login'} onClick={()=>changeMode('login')} disabled={busy}>Đăng nhập</button><button type="button" aria-pressed={mode==='register'} onClick={()=>changeMode('register')} disabled={busy}>Đăng ký</button></div>

@@ -14,7 +14,7 @@ export class CollectionError extends Error {
 }
 export async function readCollections(db: D1Database, actor: string) {
   const lists = await db.prepare('SELECT id,name FROM collections WHERE listener=? ORDER BY created_at DESC,id').bind(actor).all<{id:string;name:string}>();
-  const items = await db.prepare('SELECT i.collection_id,n.data FROM collection_items i JOIN collections c ON c.id=i.collection_id JOIN novels n ON n.id=i.novel_id WHERE c.listener=? ORDER BY n.rowid DESC').bind(actor).all<{collection_id:string;data:string}>();
+  const items = await db.prepare('SELECT i.collection_id,n.data FROM collection_items i JOIN collections c ON c.id=i.collection_id JOIN novels n ON n.id=i.novel_id WHERE c.listener=? AND n.visible=1 ORDER BY n.rowid DESC').bind(actor).all<{collection_id:string;data:string}>();
   return { collections: lists.results.map(list => ({ ...list, novels: items.results.filter(item => item.collection_id === list.id).map(item => JSON.parse(item.data)) })) };
 }
 export async function writeCollection(db: D1Database, actor: string, raw: unknown) {
@@ -32,7 +32,7 @@ export async function writeCollection(db: D1Database, actor: string, raw: unknow
       await db.prepare('UPDATE collections SET name=?,name_key=? WHERE id=? AND listener=?').bind(input.name, key, input.id, actor).run();
       return { id: input.id };
     }
-    if (input.novelId && !await db.prepare('SELECT id FROM novels WHERE id=?').bind(input.novelId).first()) throw new CollectionError('Truyện không còn được xuất bản.', 404);
+    if (input.novelId && !await db.prepare('SELECT id FROM novels WHERE id=? AND visible=1').bind(input.novelId).first()) throw new CollectionError('Truyện không còn được xuất bản.', 404);
     const listId = crypto.randomUUID();
     const create = db.prepare('INSERT INTO collections(id,listener,name,name_key,created_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM collections WHERE listener=?)<50').bind(listId, actor, input.name, key, new Date().toISOString(), actor);
     const results = await db.batch([create, ...(input.novelId ? [db.prepare('INSERT INTO collection_items(collection_id,novel_id) SELECT id,? FROM collections WHERE id=? AND listener=?').bind(input.novelId,listId,actor)] : [])]);
@@ -45,7 +45,7 @@ export async function writeCollection(db: D1Database, actor: string, raw: unknow
     const ids = [...new Set(input.novelIds)];
     if (ids.length) {
       // One parameter per statement stays below D1's bound-parameter limit.
-      const found = await db.batch(ids.map(novelId => db.prepare('SELECT id FROM novels WHERE id=?').bind(novelId)));
+      const found = await db.batch(ids.map(novelId => db.prepare('SELECT id FROM novels WHERE id=? AND visible=1').bind(novelId)));
       if (found.some(result => !result.results.length)) throw new CollectionError('Có truyện không còn được xuất bản. Hãy tải lại danh mục.',404);
     }
     await db.batch([
@@ -54,7 +54,7 @@ export async function writeCollection(db: D1Database, actor: string, raw: unknow
     ]);
   } else {
     if (input.active) {
-      if (!await db.prepare('SELECT id FROM novels WHERE id=?').bind(input.novelId).first()) throw new CollectionError('Truyện không còn được xuất bản.',404);
+      if (!await db.prepare('SELECT id FROM novels WHERE id=? AND visible=1').bind(input.novelId).first()) throw new CollectionError('Truyện không còn được xuất bản.',404);
       const result = await db.prepare('INSERT OR IGNORE INTO collection_items(collection_id,novel_id) SELECT id,? FROM collections WHERE id=? AND listener=? AND (SELECT COUNT(*) FROM collection_items WHERE collection_id=?)<200').bind(input.novelId,input.id,actor,input.id).run();
       if (!result.meta.changes && !await db.prepare('SELECT novel_id FROM collection_items WHERE collection_id=? AND novel_id=?').bind(input.id,input.novelId).first()) throw new CollectionError('Mỗi danh sách chứa tối đa 200 truyện.');
     } else {

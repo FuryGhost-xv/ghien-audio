@@ -19,7 +19,7 @@ const nav: { href: string; label: string; icon: IconName }[] = [
   { href: '/history', label: 'Lịch sử nghe', icon: 'history' },
 ];
 export function Shell({ children }: { children: ReactNode }) {
-  const {data:session}=useResource<{user:{id:string;name:string}|null}>('/api/auth/session');
+  const {data:session}=useResource<{user:{id:string;name:string;role?:string}|null}>('/api/auth/session');
   const pathname = usePathname();
   const router = useRouter();
   const [query, setQuery] = useState('');
@@ -130,7 +130,7 @@ export function Shell({ children }: { children: ReactNode }) {
               Thể loại
             </Link>
           </nav>
-          <div className="sidebar-bottom">
+          {session?.user?.role==='ADMIN'&&<Link href="/admin" className={`nav-link ${isAdmin?'active':''}`}><Icon name="grid"/>Quản trị website</Link>}<div className="sidebar-bottom">
             <div className="listening-note">
               <Icon name="headphones" size={22} />
               <strong>
@@ -152,7 +152,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <span>ghiền<span className="brand-secondary">audio</span><span className="brand-dot">.</span></span>
             </Link>
             <span className="topbar-context">
-              {isAdmin ? 'Ghiền Audio / Studio' : 'Dành một chút thời gian cho trí tưởng tượng.'}
+              {isAdmin ? 'Ghiền Audio / Quản trị' : 'Dành một chút thời gian cho trí tưởng tượng.'}
             </span>
             </div>
             <HeaderGenres />

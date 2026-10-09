@@ -3,7 +3,7 @@ import { scrypt, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { z } from 'zod';
 
 export class AuthError extends Error { constructor(message:string,readonly status=400){super(message);} }
-export type Account = {id:string;email:string;name:string;createdAt:string};
+export type Account = {id:string;email:string;name:string;createdAt:string;role:'ADMIN'|'LISTENER'};
 const email=z.string().trim().email('Email không hợp lệ.').max(254).transform(v=>v.toLowerCase());
 const password=z.string().min(12,'Mật khẩu cần ít nhất 12 ký tự.').max(128,'Mật khẩu tối đa 128 ký tự.');
 const loginSchema=z.object({email,password:z.string().min(1).max(128),remember:z.boolean().default(false),importGuest:z.boolean().default(false)});
@@ -24,8 +24,8 @@ export function requireSameOrigin(request:Request){
 export async function currentAccount(db:D1Database):Promise<Account|null>{
  const value=(await cookies()).get(SESSION)?.value;
  if(!value||!/^[a-f0-9]{64}$/.test(value))return null;
- const row=await db.prepare('SELECT u.id,u.email,u.name,u.created_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').bind(digest(value),new Date().toISOString()).first<{id:string;email:string;name:string;created_at:string}>();
- return row?{id:row.id,email:row.email,name:row.name,createdAt:row.created_at}:null;
+ const row=await db.prepare('SELECT u.id,u.email,u.name,u.created_at,u.role FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').bind(digest(value),new Date().toISOString()).first<{id:string;email:string;name:string;created_at:string;role:'ADMIN'|'LISTENER'}>();
+ return row?{id:row.id,email:row.email,name:row.name,createdAt:row.created_at,role:row.role}:null;
 }
 export async function listenerIdentity(db:D1Database){
  const account=await currentAccount(db);if(account)return 'account:'+account.id;
@@ -77,14 +77,14 @@ export async function authAction(db:D1Database,request:Request,path:string,raw?:
   const encoded=await hashPassword(input.password),userId=crypto.randomUUID(),createdAt=new Date().toISOString();
   const result=await db.prepare('INSERT OR IGNORE INTO users(id,email,name,password_hash,created_at) VALUES(?,?,?,?,?)').bind(userId,input.email,'name' in input&&typeof input.name==='string'?input.name:'Người nghe',encoded,createdAt).run();
   if(!result.meta.changes)throw new AuthError('Không thể tạo tài khoản với email này. Nếu đã đăng ký, hãy đăng nhập.',409);
-  user={id:userId,email:input.email,name:'name' in input&&typeof input.name==='string'?input.name:'Người nghe',createdAt};
+  user={id:userId,email:input.email,name:'name' in input&&typeof input.name==='string'?input.name:'Người nghe',createdAt,role:'LISTENER'};
  }else{
-  const row=await db.prepare('SELECT id,email,name,password_hash,created_at FROM users WHERE email=?').bind(input.email).first<{id:string;email:string;name:string;password_hash:string;created_at:string}>();
+  const row=await db.prepare('SELECT id,email,name,password_hash,created_at,role FROM users WHERE email=?').bind(input.email).first<{id:string;email:string;name:string;password_hash:string;created_at:string;role:'ADMIN'|'LISTENER'}>();
   // Equal KDF cost even for unknown emails avoids an account-existence timing shortcut.
   const dummy='scrypt$16384$8$5$00000000000000000000000000000000$'+ '00'.repeat(32);
   const valid=await verifyPassword(input.password,row?.password_hash||dummy);
   if(!row||!valid)throw new AuthError('Email hoặc mật khẩu không đúng.',401);
-  user={id:row.id,email:row.email,name:row.name,createdAt:row.created_at};
+  user={id:row.id,email:row.email,name:row.name,createdAt:row.created_at,role:row.role};
  }
  if(input.importGuest)await mergeGuest(db,user.id);
  const value=token(),maxAge=(input.remember?30:7)*86400;

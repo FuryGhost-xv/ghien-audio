@@ -1,5 +1,5 @@
 import { sqliteTable, text, real, integer, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
-export const novels = sqliteTable('novels', { id: text('id').primaryKey(), data: text('data').notNull() });
+export const novels = sqliteTable('novels', { id: text('id').primaryKey(), data: text('data').notNull(),visible:integer('visible').notNull().default(1),adminOverrides:text('admin_overrides').notNull().default('{}'),revision:integer('revision').notNull().default(0) });
 export const chapters = sqliteTable('chapters', {
   id: text('id').primaryKey(), novelId: text('novel_id').notNull().references(() => novels.id, { onDelete: 'cascade' }),
   data: text('data').notNull(), audioKey: text('audio_key').notNull(),
@@ -25,7 +25,7 @@ export const collectionItems = sqliteTable('collection_items', {
 }, table => [primaryKey({ columns: [table.collectionId, table.novelId] })]);
 export const users = sqliteTable('users', {
  id: text('id').primaryKey(), email: text('email').notNull(), name: text('name').notNull(),
- passwordHash: text('password_hash').notNull(), createdAt: text('created_at').notNull(),
+ role:text('role').notNull().default('LISTENER'),passwordHash: text('password_hash').notNull(), createdAt: text('created_at').notNull(),
 }, table => [uniqueIndex('users_email').on(table.email)]);
 export const userSessions = sqliteTable('user_sessions', {
  tokenHash: text('token_hash').primaryKey(), userId: text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}), expiresAt: text('expires_at').notNull(),
@@ -33,3 +33,9 @@ export const userSessions = sqliteTable('user_sessions', {
 export const authAttempts = sqliteTable('auth_attempts', {
  key:text('key').primaryKey(),count:integer('count').notNull(),expiresAt:text('expires_at').notNull(),
 }, table => [index('auth_attempts_expiry').on(table.expiresAt)]);
+export const siteSettings=sqliteTable('site_settings',{
+ key:text('key').primaryKey(),value:text('value').notNull(),revision:integer('revision').notNull().default(1),updatedAt:text('updated_at').notNull(),
+});
+export const adminAudit=sqliteTable('admin_audit',{
+ id:text('id').primaryKey(),actor:text('actor').notNull(),action:text('action').notNull(),target:text('target').notNull(),details:text('details').notNull(),createdAt:text('created_at').notNull(),
+},table=>[index('admin_audit_time').on(table.createdAt)]);
