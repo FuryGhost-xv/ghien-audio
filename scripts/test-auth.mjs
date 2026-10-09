@@ -41,6 +41,19 @@ await req(b,'auth/session',{},405);
 const limitedEmail='limited-'+randomUUID()+'@example.invalid';
 for(let i=0;i<10;i++)await req(b,'auth/login',{email:limitedEmail,password:pass},401);
 await req(b,'auth/login',{email:limitedEmail,password:pass},429);
+
+// Registration names: count visible characters without whitespace; persist trimmed NFC text.
+await req(client(),'auth/register',{name:'a '.repeat(17),email:client().email,password:pass},400);
+await req(client(),'auth/register',{name:'  a  ',email:client().email,password:pass},400);
+await req(client(),'auth/register',{name:'     ',email:client().email,password:pass},400);
+const named=client(),withSpaces='  '+Array.from({length:16},()=> 'a').join(' ')+'   ';
+const acceptedName=(await req(named,'auth/register',{name:withSpaces,email:named.email,password:pass})).data.user;
+assert.equal(acceptedName.name,withSpaces.trim());assert.equal((await req(named,'auth/session')).data.user.name,withSpaces.trim());
+const vietnamese=client(),decomposed=('a\u0301 ').repeat(16)+'  ';
+assert.equal((await req(vietnamese,'auth/register',{name:decomposed,email:vietnamese.email,password:pass})).data.user.name,decomposed.normalize('NFC').trim());
+const emoji=client();assert.equal((await req(emoji,'auth/register',{name:'😀'.repeat(16)+' ',email:emoji.email,password:pass})).data.user.name,'😀'.repeat(16));
+console.log('PASS registration name boundary: 17 rejected, whitespace-only/one character rejected, 16 accepted excluding spaces, trailing spaces removed, Vietnamese combining marks and emoji counted as characters.');
+
 await req(b,'auth/login',{email:b.email,password:pass},403,'https://evil.example');
 console.log('PASS rate limiting, registration, validation, case-normalized email, password verification, secure session, guest import, cross-device persistence, account isolation, logout revocation, duplicates, unknown email, methods and CSRF.');
 console.log('LOCAL_TEST_USER_IDS='+[userA.id,userB.id].join(','));

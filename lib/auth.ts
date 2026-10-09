@@ -1,13 +1,14 @@
 import { cookies } from 'next/headers';
 import { scrypt, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { z } from 'zod';
+import { normalizeDisplayName, displayNameError } from './display-name';
 
 export class AuthError extends Error { constructor(message:string,readonly status=400){super(message);} }
 export type Account = {id:string;email:string;name:string;createdAt:string;role:'ADMIN'|'LISTENER'};
 const email=z.string().trim().email('Email không hợp lệ.').max(254).transform(v=>v.toLowerCase());
 const password=z.string().min(12,'Mật khẩu cần ít nhất 12 ký tự.').max(128,'Mật khẩu tối đa 128 ký tự.');
 const loginSchema=z.object({email,password:z.string().min(1).max(128),remember:z.boolean().default(false),importGuest:z.boolean().default(false)});
-const registerSchema=z.object({email,password,name:z.string().trim().min(2,'Tên hiển thị cần ít nhất 2 ký tự.').max(60),remember:z.boolean().default(false),importGuest:z.boolean().default(true)});
+const registerSchema=z.object({email,password,name:z.string().transform(normalizeDisplayName).superRefine((value,ctx)=>{const message=displayNameError(value);if(message)ctx.addIssue({code:z.ZodIssueCode.custom,message});}),remember:z.boolean().default(false),importGuest:z.boolean().default(true)});
 const SESSION='ghien_session';
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
 const token=()=>randomBytes(32).toString('hex');

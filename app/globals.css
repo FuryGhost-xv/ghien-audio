@@ -3977,3 +3977,9 @@ html { scroll-padding-top: 84px; }
 .comments-status p { color:var(--text-secondary); margin:12px 0 20px; }
 @media(max-width:760px) { .topbar .user-account-trigger { width:auto; padding-inline:9px; gap:6px; }.user-account-trigger .account-button-label { max-width:85px; font-size:13px; } }
 @media(max-width:420px) { .user-account-trigger .account-button-label { max-width:60px; }.topbar .user-account-trigger > svg:last-child { display:none; } }
+
+.auth-name-help { display:flex; align-items:flex-start; gap:12px; margin:-8px 0 18px; font-size:13px; line-height:1.5; color:var(--text-secondary); }
+.auth-name-help p { flex:1; margin:0; }
+.auth-name-help span { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.auth-name-error { font-size:14px; margin:-8px 0 18px; }
+.auth-field input[aria-invalid='true'] { border-color:var(--error); }
