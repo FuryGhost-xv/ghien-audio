@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { randomBytes, createHash } from 'node:crypto';
 import { z } from 'zod';
 import { normalizeDisplayName, displayNameError } from './display-name';
+import { memberBadge } from './member-badges';
 
 import {AuthError} from './auth-error';
 import {hashPassword,verifyPassword} from './password-crypto';
@@ -10,7 +11,7 @@ import {mailConfiguration} from './catalog-store';
 import {preparePasswordReset,deliverPasswordReset,resetPassword} from './password-reset';
 export {AuthError} from './auth-error';
 export {hashPassword,verifyPassword} from './password-crypto';
-export type Account = {id:string;email:string;name:string;createdAt:string;role:'ADMIN'|'LISTENER';avatarUrl?:string|null;bannerUrl?:string|null;bio?:string};
+export type Account = {id:string;email:string;name:string;createdAt:string;role:'ADMIN'|'LISTENER';memberBadge?:string;avatarUrl?:string|null;bannerUrl?:string|null;bio?:string};
 const email=z.string().trim().email('Email không hợp lệ.').max(254).transform(v=>v.toLowerCase());
 const password=z.string().min(12,'Mật khẩu cần ít nhất 12 ký tự.').max(128,'Mật khẩu tối đa 128 ký tự.');
 const loginSchema=z.object({email,password:z.string().min(1).max(128),remember:z.boolean().default(false),importGuest:z.boolean().default(false)});
@@ -25,8 +26,8 @@ export function requireSameOrigin(request:Request){
 export async function currentAccount(db:D1Database):Promise<Account|null>{
  const value=(await cookies()).get(SESSION)?.value;
  if(!value||!/^[a-f0-9]{64}$/.test(value))return null;
- const row=await db.prepare('SELECT u.id,u.email,u.name,u.created_at,u.role,u.avatar_key,u.banner_key,u.bio FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').bind(digest(value),new Date().toISOString()).first<{id:string;email:string;name:string;created_at:string;role:'ADMIN'|'LISTENER';avatar_key:string|null;banner_key:string|null;bio:string}>();
- return row?{id:row.id,email:row.email,name:row.name,createdAt:row.created_at,role:row.role,avatarUrl:row.avatar_key?"/api/profile/media/"+row.avatar_key:null,bannerUrl:row.banner_key?"/api/profile/media/"+row.banner_key:null,bio:row.bio}:null;
+ const row=await db.prepare('SELECT u.id,u.email,u.name,u.created_at,u.role,u.member_badge,u.avatar_key,u.banner_key,u.bio FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').bind(digest(value),new Date().toISOString()).first<{id:string;email:string;name:string;created_at:string;role:'ADMIN'|'LISTENER';member_badge:string;avatar_key:string|null;banner_key:string|null;bio:string}>();
+ return row?{id:row.id,email:row.email,name:row.name,createdAt:row.created_at,role:row.role,memberBadge:memberBadge(row.member_badge).id,avatarUrl:row.avatar_key?"/api/profile/media/"+row.avatar_key:null,bannerUrl:row.banner_key?"/api/profile/media/"+row.banner_key:null,bio:row.bio}:null;
 }
 export async function listenerIdentity(db:D1Database){
  const account=await currentAccount(db);if(account)return 'account:'+account.id;

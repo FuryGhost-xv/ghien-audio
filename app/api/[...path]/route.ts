@@ -1,4 +1,4 @@
-import { commentsAction, profileAction, uploadProfileImage, readProfileImage } from '../../../lib/community';
+import { commentsAction, profileAction, memberBadgeAction, uploadProfileImage, readProfileImage } from '../../../lib/community';
 import { adminAction, bootstrapAdmin, readHome, saveHome } from '../../../lib/admin';
 import { catalogPage } from '../../../lib/catalog-pagination';
 import { readCollections, writeCollection, CollectionError } from '../../../lib/collections';
@@ -79,6 +79,7 @@ async function handle(request:Request):Promise<Response>{try{
  if(method==='POST'&&request.headers.get('origin')!==url.origin)throw new HttpError('Nguồn yêu cầu không hợp lệ.',403);
  if(path.startsWith('profile/media/')&&['GET','HEAD'].includes(method))return await readProfileImage(db,audio,request,path.slice(14));
  if(path==='profile/avatar'||path==='profile/banner')return Response.json(await uploadProfileImage(db,audio,request,path.endsWith('avatar')?'avatar':'banner'),{headers:{'Cache-Control':'private, no-store'}});
+ if(path==='profile/badge')return Response.json(await memberBadgeAction(db,request,method==='POST'?await body(request):undefined),{headers:{'Cache-Control':'private, no-store'}});
  if(path==='profile')return Response.json(await profileAction(db,request,method==='POST'?await body(request):undefined),{headers:{'Cache-Control':'private, no-store'}});
  if(path==='comments')return Response.json(await commentsAction(db,request,method==='POST'?await body(request):undefined),{headers:{'Cache-Control':'private, no-store'}});
  if(path.startsWith('media/')&&['GET','HEAD'].includes(method)){

@@ -26,7 +26,7 @@ export const collectionItems = sqliteTable('collection_items', {
 export const users = sqliteTable('users', {
  id: text('id').primaryKey(), email: text('email').notNull(), name: text('name').notNull(),
  avatarKey:text('avatar_key'),bannerKey:text('banner_key'),bio:text('bio').notNull().default(''),
- role:text('role').notNull().default('LISTENER'),passwordHash: text('password_hash').notNull(), createdAt: text('created_at').notNull(),
+ memberBadge:text('member_badge').notNull().default('newbie'),role:text('role').notNull().default('LISTENER'),passwordHash: text('password_hash').notNull(), createdAt: text('created_at').notNull(),
 }, table => [uniqueIndex('users_email').on(table.email)]);
 export const userSessions = sqliteTable('user_sessions', {
  tokenHash: text('token_hash').primaryKey(), userId: text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}), expiresAt: text('expires_at').notNull(),

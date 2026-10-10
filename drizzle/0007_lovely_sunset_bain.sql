@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `member_badge` text DEFAULT 'newbie' NOT NULL;

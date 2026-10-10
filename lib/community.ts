@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { currentAccount, requireSameOrigin, AuthError } from './auth';
 import { displayNameError, normalizeDisplayName } from './display-name';
+import { MEMBER_BADGES, memberBadge, type MemberBadgeId } from './member-badges';
 
 const uuid = z.string().uuid();
 const pageSize = 20;
@@ -20,8 +21,8 @@ function paging(url: URL) {
 async function visibleNovel(db: D1Database, novelId: string) {
   if (!await db.prepare('SELECT id FROM novels WHERE id=? AND visible=1').bind(novelId).first()) throw new AuthError('Không tìm thấy truyện.', 404);
 }
-type CommentRow = { id:string; novel_id:string; user_id:string; parent_id:string|null; body:string; deleted_at:string|null; created_at:string; updated_at:string; name:string; role:string; avatar_key:string|null; reply_count?:number; novel_data?:string };
-function comment(row: CommentRow) { return { id:row.id, novelId:row.novel_id, parentId:row.parent_id, body:row.deleted_at?'Bình luận đã được gỡ.':row.body, deleted:Boolean(row.deleted_at), replyCount:row.reply_count||0, createdAt:row.created_at, updatedAt:row.updated_at, author:{id:row.user_id,name:row.name,role:row.role==='ADMIN'?'ADMIN':'LISTENER',avatarUrl:profileImageUrl(row.avatar_key)}, ...(row.novel_data ? {novel:JSON.parse(row.novel_data)} : {}) }; }
+type CommentRow = { id:string; novel_id:string; user_id:string; parent_id:string|null; body:string; deleted_at:string|null; created_at:string; updated_at:string; name:string; role:string; member_badge:string; avatar_key:string|null; reply_count?:number; novel_data?:string };
+function comment(row: CommentRow) { return { id:row.id, novelId:row.novel_id, parentId:row.parent_id, body:row.deleted_at?'Bình luận đã được gỡ.':row.body, deleted:Boolean(row.deleted_at), replyCount:row.reply_count||0, createdAt:row.created_at, updatedAt:row.updated_at, author:{id:row.user_id,name:row.name,role:row.role==='ADMIN'?'ADMIN':'LISTENER',memberBadge:memberBadge(row.member_badge).id,avatarUrl:profileImageUrl(row.avatar_key)}, ...(row.novel_data ? {novel:JSON.parse(row.novel_data)} : {}) }; }
 
 export async function commentsAction(db: D1Database, request: Request, raw?:unknown) {
   const url = new URL(request.url);
@@ -38,7 +39,7 @@ export async function commentsAction(db: D1Database, request: Request, raw?:unkn
     const count = await db.prepare(`SELECT COUNT(*) AS total FROM comments c JOIN novels n ON n.id=c.novel_id WHERE ${filter} AND n.visible=1`).bind(target).first<{total:number}>();
     const total = count?.total || 0, pages = Math.max(1,Math.ceil(total/pageSize)), page = Math.min(paging(url), pages);
     const order=parentId?'ASC':'DESC';
-    const rows = await db.prepare(`SELECT c.*,u.name,u.role,u.avatar_key,(SELECT COUNT(*) FROM comments r WHERE r.parent_id=c.id AND r.deleted_at IS NULL) AS reply_count${mine?',n.data AS novel_data':''} FROM comments c JOIN users u ON u.id=c.user_id JOIN novels n ON n.id=c.novel_id WHERE ${filter} AND n.visible=1 ORDER BY c.created_at ${order},c.id ${order} LIMIT ? OFFSET ?`).bind(target,pageSize,(page-1)*pageSize).all<CommentRow>();
+    const rows = await db.prepare(`SELECT c.*,u.name,u.role,u.member_badge,u.avatar_key,(SELECT COUNT(*) FROM comments r WHERE r.parent_id=c.id AND r.deleted_at IS NULL) AS reply_count${mine?',n.data AS novel_data':''} FROM comments c JOIN users u ON u.id=c.user_id JOIN novels n ON n.id=c.novel_id WHERE ${filter} AND n.visible=1 ORDER BY c.created_at ${order},c.id ${order} LIMIT ? OFFSET ?`).bind(target,pageSize,(page-1)*pageSize).all<CommentRow>();
     const allCount=!mine&&!parentId?await db.prepare('SELECT COUNT(*) AS total FROM comments WHERE novel_id=? AND deleted_at IS NULL').bind(novelId).first<{total:number}>():null;
     return {items:rows.results.map(comment),total,commentTotal:allCount?.total??total,page,pages,pageSize};
   }
@@ -79,6 +80,14 @@ export async function commentsAction(db: D1Database, request: Request, raw?:unkn
   if (row.deleted_at) throw new AuthError('Bình luận đã được gỡ.',404);
   await db.prepare('UPDATE comments SET deleted_at=?,deleted_by=? WHERE id=? AND deleted_at IS NULL').bind(now,user.id,input.id).run();
   return {message:'Đã gỡ bình luận.',canUndo:row.user_id===user.id};
+}
+
+export async function memberBadgeAction(db:D1Database,request:Request,raw:unknown) {
+  const user=await requireUser(db,request);
+  if(request.method!=='POST')throw new AuthError('Phương thức không được hỗ trợ.',405);
+  const input=z.object({badge:z.enum(MEMBER_BADGES.map(item=>item.id) as [MemberBadgeId,...MemberBadgeId[]])}).strict().parse(raw);
+  await db.prepare('UPDATE users SET member_badge=? WHERE id=?').bind(input.badge,user.id).run();
+  return {user:await currentAccount(db),message:'Đã cập nhật nhãn cá nhân.'};
 }
 
 export async function profileAction(db:D1Database,request:Request,raw?:unknown) {

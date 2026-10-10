@@ -1,14 +1,18 @@
 'use client';
 import Link from 'next/link';
+import { memberBadge } from '../lib/member-badges';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Ellipsis, MessageSquare, Pencil, Send, Trash2 } from 'lucide-react';
 import { api, errorMessage, useResource, type Novel } from './api';
 import { Loading, Notice, EmptyState } from './ui';
 
-export type ProfileUser={id:string;name:string;email:string;role?:string;createdAt:string;bio?:string;avatarUrl?:string|null;bannerUrl?:string|null};
-export type StoryComment={id:string;novelId:string;parentId?:string|null;deleted?:boolean;replyCount?:number;body:string;createdAt:string;updatedAt:string;author:{id:string;name:string;role?:string;avatarUrl?:string|null};novel?:Novel};
+export type ProfileUser={id:string;name:string;email:string;role?:string;memberBadge?:string;createdAt:string;bio?:string;avatarUrl?:string|null;bannerUrl?:string|null};
+export type StoryComment={id:string;novelId:string;parentId?:string|null;deleted?:boolean;replyCount?:number;body:string;createdAt:string;updatedAt:string;author:{id:string;name:string;role?:string;memberBadge?:string;avatarUrl?:string|null};novel?:Novel};
 type CommentsData={items:StoryComment[];total:number;commentTotal?:number;page:number;pages:number;pageSize:number};
-export function UserBadge({role}:{role?:string}) {return <span className={`user-badge ${role==='ADMIN'?'user-badge-admin':''}`}>{role==='ADMIN'?'Admin':'Gà mờ'}</span>;}
+export function UserBadge({role,badge}:{role?:string;badge?:string}) {
+  const item=memberBadge(badge);
+  return <>{role==='ADMIN'&&<span className="user-badge user-badge-admin">Admin</span>}{item.id!=='none'&&<span className={`user-badge badge-tone-${item.tone}`}>{item.label}</span>}</>;
+}
 function ReplyThread({novelId,parentId,renderItem}:{novelId:string;parentId:string;renderItem:(item:StoryComment)=>ReactNode}) {
   const [page,setPage]=useState(1);
   const replies=useResource<CommentsData>(`/api/comments?novelId=${novelId}&parentId=${parentId}&page=${page}`);
@@ -69,7 +73,7 @@ export function CommentsSection({novelId,mine=false,onChanged}:{novelId?:string;
   }
   function renderItem(item:StoryComment):ReactNode {
     return <article className={`comment-item ${item.parentId?'comment-reply-item':''}`} key={item.id}>
-      <UserAvatar user={item.author}/><div className="comment-content"><div className="comment-topline"><div className="comment-byline"><strong>{item.author.name}</strong><UserBadge role={item.author.role}/><time dateTime={item.createdAt}>{timestamp(item.createdAt)}</time>{!item.deleted&&item.updatedAt!==item.createdAt&&<span>Đã chỉnh sửa</span>}</div>
+      <UserAvatar user={item.author}/><div className="comment-content"><div className="comment-topline"><div className="comment-byline"><strong>{item.author.name}</strong><UserBadge role={item.author.role} badge={item.author.memberBadge}/><time dateTime={item.createdAt}>{timestamp(item.createdAt)}</time>{!item.deleted&&item.updatedAt!==item.createdAt&&<span>Đã chỉnh sửa</span>}</div>
       {!item.deleted&&user&&(user.id===item.author.id||user.role==='ADMIN')&&<CommentActions canEdit={user.id===item.author.id} busy={busy} onEdit={()=>{setEditing(item);setEditText(item.body);setError('');}} onRemove={()=>{void (async()=>{const result=await action({action:'remove',id:item.id},'Đã gỡ bình luận.');if(result){setUndo(result.canUndo?item.id:null);setEditing(null);}})();}}/>}</div>
       {mine&&item.novel&&<Link className="comment-story-link" href={`/novels/${item.novelId}`}>{item.parentId?'Phản hồi tại · ':''}{item.novel.title}</Link>}
       {editing?.id===item.id?<form onSubmit={async event=>{event.preventDefault();if(await action({action:'edit',id:item.id,body:editText,updatedAt:editing.updatedAt},'Đã cập nhật bình luận.'))setEditing(null);}} className="comment-edit"><textarea autoFocus aria-label="Chỉnh sửa bình luận" rows={3} value={editText} maxLength={2000} disabled={busy} onChange={event=>setEditText(event.target.value)}/><div><button className="button button-secondary" type="button" disabled={busy} onClick={()=>setEditing(null)}>Hủy</button><button className="button button-primary" disabled={busy||!editText.trim()}>Lưu thay đổi</button></div></form>:<p className={`comment-body ${item.deleted?'comment-deleted':''}`}>{item.body}</p>}

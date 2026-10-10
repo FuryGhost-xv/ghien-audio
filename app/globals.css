@@ -4103,3 +4103,28 @@ html { scroll-padding-top: 84px; }
 .comment-reply-composer .button { padding:7px 10px; font-size:12px; }
 .comment-deleted { font-style:italic; color:var(--text-muted); }
 @media(max-width:480px) { .comment-replies { padding-left:8px; }.comment-reply-item { gap:8px; }.comment-reply-item > .user-avatar { width:26px; height:26px; }.comment-reply-composer { padding:10px; }.comment-byline { gap:5px 8px; }.comment-byline time { font-size:11px; } }
+
+.user-badge.badge-tone-green { color:#90d9ad; background:#19bf5d12; border-color:#19bf5d30; }
+.user-badge.badge-tone-purple { color:#c0a8eb; background:#a079dd12; border-color:#a079dd30; }
+.user-badge.badge-tone-gold { color:#dec38a; background:#c99c4312; border-color:#c99c4330; }
+.user-badge.badge-tone-rose { color:#e2a5b6; background:#d6779112; border-color:#d6779130; }
+.user-badge.badge-tone-blue { color:#96c4e3; background:#669dcc12; border-color:#669dcc30; }
+.profile-badge-picker { margin:0 0 22px; padding:22px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.profile-badge-picker header { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; }
+.profile-badge-picker h2 { display:flex; align-items:center; gap:9px; font-size:17px; margin:0 0 7px; }
+.profile-badge-picker header p { color:var(--text-muted); font-size:13px; line-height:1.7; margin:0; }
+.profile-badge-picker header .button { flex:none; padding:8px 14px; font-size:13px; }
+.profile-badge-preview { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:16px 0 0; font-size:14px; }
+.profile-badge-preview > span:first-child { color:var(--text-muted); font-size:12px; margin-right:6px; }
+.member-badge-options { display:flex; flex-wrap:wrap; gap:9px; border:0; padding:18px 0; margin:0; }
+.member-badge-options legend { padding-top:18px; color:var(--text-muted); font-size:12px; }
+.member-badge-option { position:relative; display:inline-flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid var(--border); border-radius:8px; font-size:13px; color:var(--text-secondary); cursor:pointer; background:#ffffff03; }
+.member-badge-option:hover { background:#ffffff08; }
+.member-badge-option.is-selected { border-color:var(--brand); color:var(--brand-pale); background:#19bf5d12; }
+.member-badge-option:has(input:focus-visible) { outline:2px solid var(--brand); outline-offset:3px; }
+.member-badge-option input { position:absolute; opacity:0; width:1px; height:1px; }
+.member-badge-options:disabled { opacity:.6; }
+.member-badge-options:disabled label { cursor:default; }
+.member-badge-help { color:var(--text-muted); font-size:12px; margin:0 0 14px; }
+.member-badge-error { color:#f49b9b; font-size:13px; margin-top:14px; }
+@media(max-width:480px) { .profile-badge-picker { padding:18px; }.profile-badge-picker header { gap:10px; }.profile-badge-picker h2 { font-size:16px; }.profile-badge-picker header p { font-size:12px; }.member-badge-option { padding:8px 10px; font-size:12px; }.profile-badge-preview { gap:7px; } }

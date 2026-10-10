@@ -17,6 +17,7 @@ let ids=[];let novelId;
 try{
  const catalog=await request(guest,'catalog');novelId=catalog.novels[0].id;
  await request(guest,'profile',undefined,401);
+ await request(guest,'profile/badge',{badge:'bookworm'},401);
  await request(guest,'comments?mine=1',undefined,401);
  await request(guest,'comments',{action:'create',novelId,body:'Anonymous'},401);
  await request(guest,'profile/avatar',new Uint8Array([1,2,3]),401,{type:'image/webp'});
@@ -24,6 +25,18 @@ try{
  const userA=(await request(a,'auth/register',{name:'Người nghe A',email:a.email,password:pass})).user;
  const userB=(await request(b,'auth/register',{name:'Người nghe B',email:b.email,password:pass})).user;ids=[userA.id,userB.id];
  assert.equal((await request(a,'auth/session')).user.id,userA.id);
+ assert.equal((await request(a,'auth/session')).user.memberBadge,'newbie');
+ await request(a,'profile/badge',{badge:'ADMIN'},400);
+ await request(a,'profile/badge',{badge:'admin'},400);
+ await request(a,'profile/badge',{badge:'bookworm',role:'ADMIN'},400);
+ await request(a,'profile/badge',{badge:'bookworm',userId:userB.id},400);
+ await request(a,'profile/badge',{badge:'<script>alert(1)</script>'},400);
+ await request(a,'profile/badge',{badge:'nightowl'},403,{origin:'https://evil.example'});
+ await request(a,'profile/badge',undefined,405);
+ for(const badge of ['newbie','bookworm','listener','nightowl','xianxia','romance','wuxia','fantasy','mystery','horror','scifi','adventure','comedy','none']){const updated=await request(a,'profile/badge',{badge});assert.equal(updated.user.memberBadge,badge);assert.equal(updated.user.role,'LISTENER');assert.equal(updated.user.name,userA.name);}
+ await request(a,'profile/badge',{badge:'nightowl'});
+ assert.equal((await request(a,'profile')).user.memberBadge,'nightowl');
+ assert.equal((await request(b,'profile')).user.memberBadge,'newbie');
  await request(a,'comments',{action:'create',novelId,body:'    '},400);
  await request(a,'comments',{action:'create',novelId,body:'x'.repeat(2001)},400);
  await request(a,'comments',{action:'create',novelId,body:'Wrong origin'},403,{origin:'https://evil.example'});
@@ -31,6 +44,7 @@ try{
  await request(a,'comments',{action:'create',novelId,body});
  let item=(await request(guest,'comments?novelId='+novelId)).items.find(x=>x.author.id===userA.id);
  assert.equal(item.body,body.trim());assert.equal(item.author.name,userA.name);assert.ok(!JSON.stringify(item).includes(a.email));
+ assert.equal(item.author.memberBadge,'nightowl');assert.equal(item.author.role,'LISTENER');
  assert.equal((await request(a,'profile')).stats.comments,1);
  await request(a,'comments',{action:'create',novelId,body:'Spam'},429);
  await request(b,'comments',{action:'edit',id:item.id,updatedAt:item.updatedAt,body:'Other account'},404);
@@ -59,6 +73,9 @@ try{
  await request(b,'comments',{action:'edit',id:reply.id,updatedAt:reply.updatedAt,body:'Phản hồi đã chỉnh sửa.'});
  await request(b,'comments',{action:'create',novelId,parentId:item.id,body:'Too fast'},429);
  sql(`UPDATE users SET role='ADMIN' WHERE id='${userB.id}'`);
+ await request(b,'profile/badge',{badge:'mystery'});
+ assert.equal((await request(b,'auth/session')).user.role,'ADMIN');
+ assert.equal((await request(guest,'comments?novelId='+novelId+'&parentId='+item.id)).items[0].author.memberBadge,'mystery');
  assert.equal((await request(guest,'comments?novelId='+novelId+'&parentId='+item.id)).items[0].author.role,'ADMIN');
  await request(b,'comments',{action:'remove',id:item.id});
  await request(a,'comments',{action:'restore',id:item.id},403);
@@ -77,6 +94,10 @@ try{
  await request(a,'profile',{name:'a '.repeat(16)+'   ',bio:'  Tôi thích truyện ngắn.  '});
  const profile=(await request(a,'profile')).user;assert.equal(profile.name,Array(16).fill('a').join(' '));assert.equal(profile.bio,'Tôi thích truyện ngắn.');
  assert.equal((await request(a,'auth/session')).user.name,profile.name);
+ assert.equal((await request(a,'auth/session')).user.memberBadge,'nightowl');
+ await request(a,'auth/logout',{});
+ await request(a,'auth/login',{email:a.email,password:pass});
+ assert.equal((await request(a,'auth/session')).user.memberBadge,'nightowl');
  assert.equal((await request(b,'profile')).user.name,userB.name);
  await request(a,'profile',{name:'Valid name',bio:'cross site'},403,{origin:'https://evil.example'});
  await request(a,'profile/avatar',new Uint8Array([1,2,3]),400,{type:'image/svg+xml'});
@@ -96,7 +117,7 @@ try{
  await request(guest,'comments?novelId='+novelId,undefined,404);
  await request(b,'comments',{action:'create',novelId,body:'Hidden novel'},404);
  sql(`UPDATE novels SET visible=1 WHERE id='${novelId}'`);
- console.log('PASS: replies across users; parent/novel validation; reply ownership; role badges; tombstones retain replies; reply pagination; login-required posting/profile uploads; CSRF; ownership and moderator removal; reversible removal; validation; pagination; email privacy; profile name limits; image format, R2 delivery and removal; hidden novels.');
+ console.log('PASS: all personal badges persist across login and propagate to comments/replies; rejects Admin spoofing, cross-user updates and CSRF; existing community, profile and reply checks.');
 }finally{
  if(novelId)sql(`UPDATE novels SET visible=1 WHERE id='${novelId}'`);
  if(ids.length)sql(`DELETE FROM users WHERE id IN (${ids.map(id=>"'"+id+"'").join(',')})`);
