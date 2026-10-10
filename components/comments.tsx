@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
-import { MessageSquare, Pencil, Send, Trash2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Ellipsis, MessageSquare, Pencil, Send, Trash2 } from 'lucide-react';
 import { api, errorMessage, useResource, type Novel } from './api';
 import { Loading, Notice, EmptyState } from './ui';
 
@@ -13,6 +13,35 @@ export function UserAvatar({user,className=''}:{user:{name:string;avatarUrl?:str
   return <span className={`user-avatar ${className}`}>{user.avatarUrl&&failed!==user.avatarUrl?<img src={user.avatarUrl} alt={`Ảnh đại diện ${user.name}`} loading="lazy" onError={()=>setFailed(user.avatarUrl!)}/>:<span aria-hidden="true">{Array.from(user.name.trim())[0]?.toLocaleUpperCase('vi')||'G'}</span>}</span>;
 }
 function timestamp(value:string){return new Date(value).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}
+function CommentActions({canEdit,busy,onEdit,onRemove}:{canEdit:boolean;busy:boolean;onEdit:()=>void;onRemove:()=>void}) {
+  const [open,setOpen]=useState(false);
+  const root=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null);
+  const menuId=useId();
+  function close(){setOpen(false);trigger.current?.focus();}
+  useEffect(()=>{
+    if(!open)return;
+    root.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    function outside(event:PointerEvent){if(!root.current?.contains(event.target as Node))setOpen(false);}
+    function escape(event:KeyboardEvent){if(event.key==='Escape'){event.preventDefault();setOpen(false);trigger.current?.focus();}}
+    document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
+    return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
+  },[open]);
+  return <div className="comment-action-menu" ref={root} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setOpen(false);}}>
+    <button ref={trigger} type="button" className="comment-menu-trigger" aria-label="Tùy chọn bình luận" aria-haspopup="menu" aria-expanded={open} aria-controls={open?menuId:undefined} disabled={busy} onClick={()=>setOpen(!open)} onKeyDown={event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();setOpen(true);}}}><Ellipsis size={20}/></button>
+    {open&&<div id={menuId} className="comment-menu-dropdown" role="menu" aria-label="Tùy chọn bình luận" onKeyDown={event=>{
+      const items=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+      const current=items.indexOf(document.activeElement as HTMLButtonElement);
+      let next:number|undefined;
+      if(event.key==='ArrowDown')next=(current+1)%items.length;
+      if(event.key==='ArrowUp')next=(current-1+items.length)%items.length;
+      if(event.key==='Home')next=0;if(event.key==='End')next=items.length-1;
+      if(next!==undefined){event.preventDefault();items[next]?.focus();}
+    }}>
+      {canEdit&&<button type="button" role="menuitem" onClick={()=>{close();onEdit();}}><Pencil size={16}/>Chỉnh sửa</button>}
+      <button type="button" role="menuitem" className="comment-menu-remove" onClick={()=>{close();onRemove();}}><Trash2 size={16}/>Gỡ bình luận</button>
+    </div>}
+  </div>;
+}
 export function CommentsSection({novelId,mine=false,onChanged}:{novelId?:string;mine?:boolean;onChanged?:()=>void}) {
   const session=useResource<{user:ProfileUser|null}>('/api/auth/session');
   const [page,setPage]=useState(1);
@@ -41,10 +70,10 @@ export function CommentsSection({novelId,mine=false,onChanged}:{novelId?:string;
     {error&&<Notice>{error}</Notice>}
     {(message||undo)&&<div className="comment-feedback" role="status"><span>{message}</span>{undo&&<button className="text-link" disabled={busy} onClick={async()=>{if(await action({action:'restore',id:undo},'Đã khôi phục bình luận.'))setUndo(null);}}>Hoàn tác gỡ bình luận</button>}</div>}
     {resource.loading?<Loading label="Đang tải bình luận…"/>:resource.error?<Notice>{resource.error}<button className="text-link" onClick={resource.reload}>Thử lại</button></Notice>:resource.data?.items.length?<div className="comment-feed">{resource.data.items.map(item=><article className="comment-item" key={item.id}>
-      <UserAvatar user={item.author}/><div className="comment-content"><div className="comment-byline"><strong>{item.author.name}</strong><time dateTime={item.createdAt}>{timestamp(item.createdAt)}</time>{item.updatedAt!==item.createdAt&&<span>Đã chỉnh sửa</span>}</div>
+      <UserAvatar user={item.author}/><div className="comment-content"><div className="comment-topline"><div className="comment-byline"><strong>{item.author.name}</strong><time dateTime={item.createdAt}>{timestamp(item.createdAt)}</time>{item.updatedAt!==item.createdAt&&<span>Đã chỉnh sửa</span>}</div>
+      {user&&(user.id===item.author.id||user.role==='ADMIN')&&<CommentActions canEdit={user.id===item.author.id} busy={busy} onEdit={()=>{setEditing(item);setEditText(item.body);setError('');}} onRemove={()=>{void (async()=>{const result=await action({action:'remove',id:item.id},'Đã gỡ bình luận.');if(result){setUndo(result.canUndo?item.id:null);setEditing(null);}})();}}/>}</div>
       {mine&&item.novel&&<Link className="comment-story-link" href={`/novels/${item.novelId}`}>{item.novel.title}</Link>}
       {editing?.id===item.id?<form onSubmit={async event=>{event.preventDefault();if(await action({action:'edit',id:item.id,body:editText,updatedAt:editing.updatedAt},'Đã cập nhật bình luận.'))setEditing(null);}} className="comment-edit"><textarea aria-label="Chỉnh sửa bình luận" rows={3} value={editText} maxLength={2000} disabled={busy} onChange={event=>setEditText(event.target.value)}/><div><button className="button button-secondary" type="button" disabled={busy} onClick={()=>setEditing(null)}>Hủy</button><button className="button button-primary" disabled={busy||!editText.trim()}>Lưu thay đổi</button></div></form>:<p className="comment-body">{item.body}</p>}
-      {user&&(user.id===item.author.id||user.role==='ADMIN')&&<div className="comment-actions">{user.id===item.author.id&&<button disabled={busy} onClick={()=>{setEditing(item);setEditText(item.body);setError('');}}><Pencil size={14}/>Sửa</button>}<button disabled={busy} onClick={async()=>{const result=await action({action:'remove',id:item.id},'Đã gỡ bình luận.');if(result){setUndo(result.canUndo?item.id:null);setEditing(null);}}}><Trash2 size={14}/>Gỡ bình luận</button></div>}
       </div>
     </article>)}</div>:<EmptyState title={mine?'Bạn chưa có bình luận nào':'Chưa có bình luận'}>{mine?'Bình luận của bạn tại các trang truyện sẽ xuất hiện ở đây.':'Hãy là người đầu tiên chia sẻ cảm nhận.'}</EmptyState>}
     {resource.data&&resource.data.pages>1&&<nav className="comments-pagination" aria-label="Trang bình luận"><button className="button button-secondary" disabled={resource.loading||resource.data.page<=1} onClick={()=>setPage(resource.data!.page-1)}>Trước</button><span>{resource.data.page} / {resource.data.pages}</span><button className="button button-secondary" disabled={resource.loading||resource.data.page>=resource.data.pages} onClick={()=>setPage(resource.data!.page+1)}>Sau</button></nav>}
