@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { CommentsSection } from './comments';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Share2 } from 'lucide-react';
 import { ListPicker } from './reading-lists';
@@ -119,6 +120,7 @@ export function NovelDetailView({ novelId }: { novelId: string }) {
             {catalog.loading ? <Loading/> : catalog.error ? <Notice>{catalog.error}<button className="text-link" onClick={catalog.reload}>Thử lại</button></Notice> : related.length ? <div className="story-related">{related.map(entry => <Link key={entry.id} href={`/novels/${entry.id}`} className="story-related-card"><Cover novel={entry}/><strong>{entry.title}</strong><span>{entry.chapterCount} chương · {entry.genres[0] || 'Truyện audio'}</span></Link>)}</div> : <EmptyState title="Chưa có truyện gợi ý">Truyện mới sẽ xuất hiện khi được phát hành.</EmptyState>}
           </>}
         </section>
+        <CommentsSection key={novelId} novelId={novelId}/>
       </div>
     </div>
   </article>;

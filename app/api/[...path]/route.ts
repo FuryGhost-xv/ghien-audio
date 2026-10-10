@@ -1,3 +1,4 @@
+import { commentsAction, profileAction, uploadProfileImage, readProfileImage } from '../../../lib/community';
 import { adminAction, bootstrapAdmin, readHome, saveHome } from '../../../lib/admin';
 import { catalogPage } from '../../../lib/catalog-pagination';
 import { readCollections, writeCollection, CollectionError } from '../../../lib/collections';
@@ -76,6 +77,10 @@ async function handle(request:Request):Promise<Response>{try{
  if(path.startsWith('admin/'))return Response.json(await adminAction(db,audio,request,path,method==='POST'?await body(request):undefined),{headers:{'Cache-Control':'private, no-store'}});
  if(!['GET','HEAD','POST'].includes(method))throw new HttpError('Method not allowed',405);
  if(method==='POST'&&request.headers.get('origin')!==url.origin)throw new HttpError('Nguồn yêu cầu không hợp lệ.',403);
+ if(path.startsWith('profile/media/')&&['GET','HEAD'].includes(method))return await readProfileImage(db,audio,request,path.slice(14));
+ if(path==='profile/avatar'||path==='profile/banner')return Response.json(await uploadProfileImage(db,audio,request,path.endsWith('avatar')?'avatar':'banner'),{headers:{'Cache-Control':'private, no-store'}});
+ if(path==='profile')return Response.json(await profileAction(db,request,method==='POST'?await body(request):undefined),{headers:{'Cache-Control':'private, no-store'}});
+ if(path==='comments')return Response.json(await commentsAction(db,request,method==='POST'?await body(request):undefined),{headers:{'Cache-Control':'private, no-store'}});
  if(path.startsWith('media/')&&['GET','HEAD'].includes(method)){
   const key=path.slice(6);
   if(coverKey.safeParse(key).success){
@@ -144,5 +149,5 @@ async function handle(request:Request):Promise<Response>{try{
   const rows=await db.prepare('SELECT n.data,l.kind FROM library l JOIN novels n ON n.id=l.novel_id WHERE l.listener=? AND n.visible=1').bind(actor).all<{data:string;kind:string}>();return Response.json({following:rows.results.filter(r=>r.kind==='follow').map(novel),favorites:rows.results.filter(r=>r.kind==='favorite').map(novel)},{headers:{'Cache-Control':'private, no-store'}});
  }
  throw new HttpError('Không tìm thấy API.',404);
-}catch(error){const status=error instanceof HttpError || error instanceof CollectionError || error instanceof AuthError?error.status:error instanceof z.ZodError?400:503;if(status===503)console.error('catalog.request_failed',error instanceof Error?error.message:'Unknown');return Response.json({error:{message:status===503&&!(error instanceof AuthError)?'Thư viện tạm thời chưa sẵn sàng. Vui lòng thử lại.':error instanceof Error?error.message:'Yêu cầu không hợp lệ.'}},{status,headers:{'Cache-Control':'no-store'}});}}
+}catch(error){if(request.body&&!request.bodyUsed){const rejected=request.body.getReader();let discarded=0;try{while(true){const part=await rejected.read();if(part.done)break;discarded+=part.value.byteLength;if(discarded>2*1024*1024){await rejected.cancel();break;}}}catch{}finally{rejected.releaseLock();}}const status=error instanceof HttpError || error instanceof CollectionError || error instanceof AuthError?error.status:error instanceof z.ZodError?400:503;if(status===503)console.error('catalog.request_failed',error instanceof Error?error.message:'Unknown');return Response.json({error:{message:status===503&&!(error instanceof AuthError)?'Thư viện tạm thời chưa sẵn sàng. Vui lòng thử lại.':error instanceof Error?error.message:'Yêu cầu không hợp lệ.'}},{status,headers:{'Cache-Control':'no-store'}});}}
 export const GET=handle;export const POST=handle;export const PUT=handle;export const DELETE=handle;export const HEAD=handle;

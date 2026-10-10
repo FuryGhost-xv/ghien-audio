@@ -20,7 +20,8 @@ const nav: { href: string; label: string; icon: IconName }[] = [
   { href: '/history', label: 'Lịch sử nghe', icon: 'history' },
 ];
 export function Shell({ children }: { children: ReactNode }) {
-  const {data:session}=useResource<{user:{id:string;name:string;role?:string}|null}>('/api/auth/session');
+  const {data:session,reload:reloadSession}=useResource<{user:{id:string;name:string;role?:string;avatarUrl?:string|null}|null}>('/api/auth/session');
+  useEffect(()=>{window.addEventListener('ghien-profile-updated',reloadSession);return ()=>window.removeEventListener('ghien-profile-updated',reloadSession);},[reloadSession]);
   const pathname = usePathname();
   const router = useRouter();
   const [query, setQuery] = useState('');

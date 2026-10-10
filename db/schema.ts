@@ -25,6 +25,7 @@ export const collectionItems = sqliteTable('collection_items', {
 }, table => [primaryKey({ columns: [table.collectionId, table.novelId] })]);
 export const users = sqliteTable('users', {
  id: text('id').primaryKey(), email: text('email').notNull(), name: text('name').notNull(),
+ avatarKey:text('avatar_key'),bannerKey:text('banner_key'),bio:text('bio').notNull().default(''),
  role:text('role').notNull().default('LISTENER'),passwordHash: text('password_hash').notNull(), createdAt: text('created_at').notNull(),
 }, table => [uniqueIndex('users_email').on(table.email)]);
 export const userSessions = sqliteTable('user_sessions', {
@@ -44,3 +45,8 @@ export const passwordResetTokens=sqliteTable('password_reset_tokens',{
  tokenHash:text('token_hash').primaryKey(),userId:text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
  createdAt:text('created_at').notNull(),expiresAt:text('expires_at').notNull(),
 },table=>[index('password_reset_user').on(table.userId),index('password_reset_expiry').on(table.expiresAt)]);
+
+export const comments=sqliteTable('comments',{
+ id:text('id').primaryKey(),novelId:text('novel_id').references(()=>novels.id,{onDelete:'cascade'}),userId:text('user_id').references(()=>users.id,{onDelete:'cascade'}),
+ body:text('body').notNull(),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),deletedAt:text('deleted_at'),deletedBy:text('deleted_by'),
+},table=>[index('comments_novel_time').on(table.novelId,table.createdAt),index('comments_user_time').on(table.userId,table.createdAt)]);
