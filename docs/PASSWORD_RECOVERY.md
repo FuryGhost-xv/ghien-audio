@@ -32,6 +32,9 @@ Tài liệu: [Hạn mức Google](https://developers.google.com/apps-script/guid
 
 Ngày 10/10/2026: Google đã cấp quyền script.send_mail, endpoint Web App đã triển khai và Sites đã cấu hình secret (environment revision 3). Chủ tài khoản xác nhận nhận được email thử đầu tiên. Lần thử này gặp lỗi xác nhận phản hồi trên Workerd và token đã bị hủy; không dùng link trong thư cũ.
 
-Bản sửa dùng redirect manual và kiểm tra phản hồi thay cho redirect error. Đã kiểm thử trong Workerd thật với outbound giả, cùng kiểm thử HMAC/giới hạn/khôi phục. Chưa kiểm thử lại email thật của bản sửa tại thời điểm lưu tài liệu.
+Bản sửa dùng redirect manual và kiểm tra phản hồi thay cho redirect error. Đã kiểm thử trong Workerd thật với outbound giả, cùng kiểm thử HMAC/giới hạn/khôi phục. Đã kiểm thử lại trên website public: máy chủ không còn lỗi gửi thư, D1 giữ token hợp lệ trong 30 phút và chủ tài khoản xác nhận nhận được email mới. Không tự đổi mật khẩu tài khoản quản trị trong kiểm thử.
 
 Mã nguồn và hướng dẫn được lưu trên GitHub. Secret chỉ nằm trong Script Properties và môi trường Sites, không đưa lên GitHub. Các thao tác đổi mật khẩu thử do chủ tài khoản tự thực hiện; chưa đổi mật khẩu thật trong quá trình kết nối.
+
+
+Kết nối vận hành độc lập với máy local. Nếu đổi tên miền, cập nhật `PUBLIC_SITE_URL` trong Sites và `GHIEN_SITE_ORIGIN` trong Script Properties, sau đó triển khai lại Sites. Không dùng link của thư thử đầu tiên; chỉ dùng thư mới nhất.
