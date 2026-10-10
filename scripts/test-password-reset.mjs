@@ -59,7 +59,7 @@ await assert.rejects(resetPassword(db,req,{token,password:old}),e=>e.status===40
 await assert.rejects(resetPassword(db,req,{token:secondToken,password:old}),e=>e.status===400);
 let outbound;
 await sendPasswordResetEmail(config,'reset-a@example.invalid','https://example.invalid/reset-password#token='+token,async(url,init)=>{outbound={url,init};return Response.json({data:{succeeded:1,failed:0}});});
-assert.equal(outbound.url,'https://api.smtp2go.com/v3/email/send');assert.equal(outbound.init.headers['X-Smtp2go-Api-Key'],config.apiKey);assert.equal(outbound.init.redirect,'error');
+assert.equal(outbound.url,'https://api.smtp2go.com/v3/email/send');assert.equal(outbound.init.headers['X-Smtp2go-Api-Key'],config.apiKey);assert.equal(outbound.init.redirect,'manual');
 const body=JSON.parse(outbound.init.body);assert.deepEqual(body.to,['reset-a@example.invalid']);assert.ok(body.text_body.includes('#token='+token));assert.ok(body.text_body.includes('30 phút'));assert.equal(body.api_key,undefined);
 for(const result of [{data:{succeeded:0,failed:1}},{data:{succeeded:1,failed:1}},{}])await assert.rejects(sendPasswordResetEmail(config,'reset-a@example.invalid',received.link,async()=>Response.json(result)));
 await assert.rejects(sendPasswordResetEmail(config,'reset-a@example.invalid',received.link,async()=>new Response('failure',{status:500})));

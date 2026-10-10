@@ -13,7 +13,7 @@ Nếu không phải bạn yêu cầu, hãy bỏ qua email này. Mật khẩu hi�
  const response=await send('https://api.smtp2go.com/v3/email/send',{
   method:'POST',headers:{'Content-Type':'application/json','X-Smtp2go-Api-Key':config.apiKey},
   body:JSON.stringify({sender:`Ghiền Audio <${config.sender}>`,to:[address],subject:'Đặt lại mật khẩu Ghiền Audio',text_body:text}),
-  signal:AbortSignal.timeout(10000),redirect:'error',
+  signal:AbortSignal.timeout(10000),redirect:'manual',
  });
  const result=await response.json().catch(()=>null) as {data?:{succeeded?:number;failed?:number}}|null;
  // HTTP 200 alone is insufficient: the provider also reports per-recipient failure.
@@ -33,7 +33,8 @@ async function sendViaAppsScript(config:Extract<MailConfiguration,{provider:'app
   if(!location)throw new Error('Mail gateway response invalid');
   const target=new URL(location);
   if(target.protocol!=='https:'||target.hostname!=='script.googleusercontent.com'||target.username||target.password||target.port)throw new Error('Mail gateway response invalid');
-  response=await send(target.toString(),{method:'GET',signal,redirect:'error'});
+  // Workerd supports manual/follow here; reject a further redirect via !ok below.
+  response=await send(target.toString(),{method:'GET',signal,redirect:'manual'});
  }
  const result=await response.json().catch(()=>null) as {ok?:boolean}|null;
  if(!response.ok||result?.ok!==true)throw new Error('Password reset email delivery failed');

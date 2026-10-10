@@ -30,4 +30,8 @@ Tài liệu: [Hạn mức Google](https://developers.google.com/apps-script/guid
 
 ## Trạng thái
 
-Đã chuẩn bị adapter và tập lệnh, kiểm thử bằng dữ liệu giả. Chưa cấp quyền Google, chưa triển khai endpoint và chưa kiểm thử email thật. Cập nhật trạng thái sau khi xác minh kết nối thành công.
+Ngày 10/10/2026: Google đã cấp quyền script.send_mail, endpoint Web App đã triển khai và Sites đã cấu hình secret (environment revision 3). Chủ tài khoản xác nhận nhận được email thử đầu tiên. Lần thử này gặp lỗi xác nhận phản hồi trên Workerd và token đã bị hủy; không dùng link trong thư cũ.
+
+Bản sửa dùng redirect manual và kiểm tra phản hồi thay cho redirect error. Đã kiểm thử trong Workerd thật với outbound giả, cùng kiểm thử HMAC/giới hạn/khôi phục. Chưa kiểm thử lại email thật của bản sửa tại thời điểm lưu tài liệu.
+
+Mã nguồn và hướng dẫn được lưu trên GitHub. Secret chỉ nằm trong Script Properties và môi trường Sites, không đưa lên GitHub. Các thao tác đổi mật khẩu thử do chủ tài khoản tự thực hiện; chưa đổi mật khẩu thật trong quá trình kết nối.
