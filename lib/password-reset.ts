@@ -25,9 +25,9 @@ export async function preparePasswordReset(db:D1Database,request:Request,raw:unk
 export async function deliverPasswordReset(db:D1Database,address:string,config:MailConfiguration,send=sendPasswordResetEmail){
  const user=await db.prepare('SELECT id FROM users WHERE email=?').bind(address).first<{id:string}>();
  if(!user)return;
- // Leave margin below the free plan's quotas, including its unverified-domain hourly limit.
+ // Keep below the selected mail provider's quotas; the gateway also enforces rolling limits.
  const now=new Date(),month=now.toISOString().slice(0,7),nextMonth=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString();
- await enforceLimits(db,[bucket('delivery-hour','all',3600000,20),bucket('delivery-day','all',86400000,180),{key:hash('password-reset:delivery-month:'+month),limit:950,expires:nextMonth}]);
+ await enforceLimits(db,[bucket('delivery-hour','all',3600000,20),bucket('delivery-day','all',86400000,config.provider==='apps-script'?80:180),...(config.provider==='apps-script'?[]:[{key:hash('password-reset:delivery-month:'+month),limit:950,expires:nextMonth}])]);
  const value=randomBytes(32).toString('hex'),tokenHash=hash(value),created=now.toISOString();
  await db.batch([
   db.prepare('DELETE FROM password_reset_tokens WHERE expires_at<=?').bind(created),
