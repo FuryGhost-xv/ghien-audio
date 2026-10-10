@@ -43,6 +43,13 @@
       "when": 1791621284004,
       "tag": "0005_lame_violations",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1791631719026,
+      "tag": "0006_wooden_magdalene",
+      "breakpoints": true
     }
   ]
 }

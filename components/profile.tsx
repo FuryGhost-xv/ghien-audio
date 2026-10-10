@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Camera, CalendarDays, Mail, Pencil, LogOut, MessageSquare, BookOpen, Heart, Library, X } from 'lucide-react';
 import { api, dateLabel, errorMessage, useResource } from './api';
 import { Loading, Notice } from './ui';
-import { CommentsSection, UserAvatar, type ProfileUser } from './comments';
+import { CommentsSection, UserAvatar, UserBadge, type ProfileUser } from './comments';
 import { normalizeDisplayName, displayNameError, displayNameLength } from '../lib/display-name';
 
 type ProfileData={user:ProfileUser;stats:{following:number;saved:number;comments:number;listened:number}};
@@ -50,7 +50,7 @@ export function ProfileView({initialUser,onLogout,busy:logoutBusy}:{initialUser:
   return <div className="profile-page">
     <section className="profile-hero" aria-label="Hồ sơ cá nhân">
       <div className="profile-banner">{user.bannerUrl?<img src={user.bannerUrl} alt="Ảnh bìa hồ sơ"/>:<div className="profile-banner-art" aria-hidden="true"><i/><i/><i/><span>GHIỀN AUDIO</span></div>}<button className="profile-photo-button" disabled={busy} onClick={()=>bannerInput.current?.click()}><Camera size={17}/>{user.bannerUrl?'Đổi ảnh bìa':'Thêm ảnh bìa'}</button></div>
-      <div className="profile-summary"><div className="profile-avatar-wrap"><UserAvatar user={user} className="profile-avatar"/><button aria-label="Đổi ảnh đại diện" title="Đổi ảnh đại diện" disabled={busy} onClick={()=>avatarInput.current?.click()}><Camera size={18}/></button></div><div className="profile-identity"><span className="profile-eyebrow">HỒ SƠ CÁ NHÂN</span><h1>{user.name}</h1><p>{user.bio||'Mỗi câu chuyện, một chuyến đi.'}</p><span className="profile-joined"><CalendarDays size={14}/>Tham gia {dateLabel(user.createdAt)}</span></div><button className="button button-secondary profile-edit-trigger" disabled={busy} onClick={()=>{setName(user.name);setBio(user.bio||'');setEditing(!editing);setError('');}}><Pencil size={16}/>{editing?'Đóng chỉnh sửa':'Chỉnh sửa hồ sơ'}</button></div>
+      <div className="profile-summary"><div className="profile-avatar-wrap"><UserAvatar user={user} className="profile-avatar"/><button aria-label="Đổi ảnh đại diện" title="Đổi ảnh đại diện" disabled={busy} onClick={()=>avatarInput.current?.click()}><Camera size={18}/></button></div><div className="profile-identity"><span className="profile-eyebrow">HỒ SƠ CÁ NHÂN</span><h1>{user.name}<UserBadge role={user.role}/></h1><p>{user.bio||'Mỗi câu chuyện, một chuyến đi.'}</p><span className="profile-joined"><CalendarDays size={14}/>Tham gia {dateLabel(user.createdAt)}</span></div><button className="button button-secondary profile-edit-trigger" disabled={busy} onClick={()=>{setName(user.name);setBio(user.bio||'');setEditing(!editing);setError('');}}><Pencil size={16}/>{editing?'Đóng chỉnh sửa':'Chỉnh sửa hồ sơ'}</button></div>
       <input className="sr-only" ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Chọn ảnh đại diện" onChange={event=>{void selectImage(event.target.files?.[0],'avatar');event.target.value='';}}/>
       <input className="sr-only" ref={bannerInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Chọn ảnh bìa" onChange={event=>{void selectImage(event.target.files?.[0],'banner');event.target.value='';}}/>
     </section>

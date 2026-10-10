@@ -1,4 +1,4 @@
-import { sqliteTable, text, real, integer, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, real, integer, index, primaryKey, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 export const novels = sqliteTable('novels', { id: text('id').primaryKey(), data: text('data').notNull(),visible:integer('visible').notNull().default(1),adminOverrides:text('admin_overrides').notNull().default('{}'),revision:integer('revision').notNull().default(0) });
 export const chapters = sqliteTable('chapters', {
   id: text('id').primaryKey(), novelId: text('novel_id').notNull().references(() => novels.id, { onDelete: 'cascade' }),
@@ -48,5 +48,6 @@ export const passwordResetTokens=sqliteTable('password_reset_tokens',{
 
 export const comments=sqliteTable('comments',{
  id:text('id').primaryKey(),novelId:text('novel_id').references(()=>novels.id,{onDelete:'cascade'}),userId:text('user_id').references(()=>users.id,{onDelete:'cascade'}),
+ parentId:text('parent_id').references(():AnySQLiteColumn=>comments.id,{onDelete:'cascade'}),
  body:text('body').notNull(),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),deletedAt:text('deleted_at'),deletedBy:text('deleted_by'),
-},table=>[index('comments_novel_time').on(table.novelId,table.createdAt),index('comments_user_time').on(table.userId,table.createdAt)]);
+},table=>[index('comments_novel_time').on(table.novelId,table.createdAt),index('comments_user_time').on(table.userId,table.createdAt),index('comments_parent_time').on(table.parentId,table.createdAt)]);
