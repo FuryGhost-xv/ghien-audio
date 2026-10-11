@@ -146,17 +146,15 @@ export function Shell({ children }: { children: ReactNode }) {
         </aside>
         </div>
         <div className="main-column">
-          <header className="topbar">
-<Link href="/" className="mobile-brand" aria-label="Ghiền Audio — Trang chủ">ghiền audio<span>.</span></Link>
-            <div className="topbar-identity">
-            <Link href="/" className="brand topbar-brand" aria-label="Ghiền Audio — Trang chủ">
+          <header className="topbar site-header">
+            <Link href="/" className="brand header-brand" aria-label="Ghiền Audio — Trang chủ">
               <BrandMark />
               <span>ghiền<span className="brand-secondary">audio</span><span className="brand-dot">.</span></span>
             </Link>
-            <span className="topbar-context">
-              {isAdmin ? 'Ghiền Audio / Quản trị' : 'Dành một chút thời gian cho trí tưởng tượng.'}
-            </span>
-            </div>
+            <nav className="header-links" aria-label="Khám phá truyện">
+              <Link href="/" className={pathname === '/' ? 'active' : ''} aria-current={pathname === '/' ? 'page' : undefined}>Trang chủ</Link>
+              <Link href="/search" className={pathname.startsWith('/search') ? 'active' : ''} aria-current={pathname.startsWith('/search') ? 'page' : undefined}>Kho truyện</Link>
+            </nav>
             <HeaderGenres />
             <form onSubmit={search} className="topbar-search" role="search">
               <Icon name="search" size={17} />

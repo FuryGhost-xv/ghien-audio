@@ -10,9 +10,11 @@ import { usePlayer } from './player-context';
 export function Cover({
   novel,
   className = '',
+  eager = false,
 }: {
   novel: Pick<Novel, 'title' | 'coverUrl' | 'sourceLanguage'>;
   className?: string;
+  eager?: boolean;
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const hasImage = Boolean(novel.coverUrl && novel.coverUrl !== failedUrl);
@@ -23,7 +25,8 @@ export function Cover({
           src={novel.coverUrl || undefined}
           alt={`Bìa ${novel.title}`}
           onError={() => setFailedUrl(novel.coverUrl || null)}
-          loading="lazy"
+          loading={eager ? 'eager' : 'lazy'}
+          fetchPriority={eager ? 'high' : undefined}
         />
       ) : (
         <>
