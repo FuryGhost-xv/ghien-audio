@@ -4185,7 +4185,10 @@ html { scroll-padding-top: 84px; }
 .spotlight-backdrop .cover { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; border-radius: 0; }
 .spotlight-backdrop .cover img { width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
 .spotlight-shade { background: linear-gradient(90deg, #080e0bf2 0%, #080e0bd9 28%, #080e0b72 58%, #080e0b10 100%), linear-gradient(0deg, #080e0bef 0%, #080e0b15 50%, #080e0b20 100%); }
-.spotlight-copy { position: relative; z-index: 1; padding: 48px 40px 74px; max-width: 580px; animation: spotlight-reveal 450ms ease both; }
+.spotlight-image-link { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.spotlight-image-link:focus-visible { outline-offset: -4px; }
+.spotlight-copy { position: relative; z-index: 1; pointer-events: none; padding: 48px 40px 74px; max-width: 580px; animation: spotlight-reveal 450ms ease both; }
+.spotlight-copy a, .spotlight-copy button { pointer-events: auto; }
 .spotlight-eyebrow { display: flex; align-items: center; gap: 8px; color: var(--brand-pale); font-size: 10px; font-weight: 650; letter-spacing: 2px; margin-bottom: 20px; }
 .spotlight-copy h1 { font-size: clamp(30px, 3.6vw, 48px); line-height: 1.18; font-weight: 750; letter-spacing: -.035em; margin: 0 0 16px; text-wrap: balance; }
 .spotlight-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; color: #d5dcd7; font-size: 12px; }
@@ -4197,8 +4200,6 @@ html { scroll-padding-top: 84px; }
 .spotlight-copy > p { max-width: 450px; color: #c1ccc5; font-size: 14px; line-height: 1.75; margin: 16px 0 23px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .spotlight-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 22px; }
 .spotlight-listen { min-height: 43px; padding: 10px 22px; border-radius: 10px; font-size: 14px; box-shadow: 0 4px 28px #22c55e21; }
-.spotlight-detail { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #e4ebe6; }
-.spotlight-detail:hover { color: var(--brand-pale); }
 .spotlight-error { margin-top: 12px; color: #fecaca; font-size: 13px; }
 .spotlight-bottom { position: absolute; z-index: 2; bottom: 74px; right: 30px; display: flex; align-items: center; justify-content: flex-end; }
 .spotlight-thumbnails { display: flex; gap: 10px; min-width: 0; padding: 3px; }
@@ -4271,7 +4272,6 @@ html { scroll-padding-top: 84px; }
   .spotlight-genres { margin-top: 9px; }
   .spotlight-listen { min-height: 40px; font-size: 13px; padding: 9px 18px; }
   .spotlight-actions { gap: 18px; }
-  .spotlight-detail { font-size: 12px; }
   .spotlight-bottom { left: 22px; right: 22px; bottom: 20px; }
   .spotlight-thumbnails { width: 100%; justify-content: flex-start; padding: 3px; }
   .spotlight-thumbnails button { flex: 1; width: auto; height: 44px; max-width: 90px; }

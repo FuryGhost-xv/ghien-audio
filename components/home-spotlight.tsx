@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Headphones, ArrowUpRight } from 'lucide-react';
+import { Headphones } from 'lucide-react';
 import { api, errorMessage, type Novel, type NovelDetail } from './api';
 import { Icon } from './icons';
 import { usePlayer } from './player-context';
@@ -67,6 +67,7 @@ export function HomeSpotlight({ novels, loading }: { novels: Novel[]; loading: b
       </div>)}
     </div>
     <div className="spotlight-shade" />
+    {novel && <Link href={`/novels/${novel.id}`} className="spotlight-image-link" aria-label={`Xem truyện ${novel.title}`} />}
     <div className="spotlight-copy" key={novel?.id || 'empty'}>
       <span className="spotlight-eyebrow"><Headphones size={15} aria-hidden="true" /> MỘT THẾ GIỚI ĐỂ LẮNG NGHE</span>
       <h1>{novel?.title || 'Nhắm mắt lại. Mở một thế giới.'}</h1>
@@ -74,7 +75,7 @@ export function HomeSpotlight({ novels, loading }: { novels: Novel[]; loading: b
       {novel && <div className="spotlight-genres">{novel.genres.slice(0, 3).map(genre => <Link key={genre} href={`/search?genre=${encodeURIComponent(genre)}`}>{genre}</Link>)}</div>}
       <p>{novel?.description || (loading ? 'Đang tìm câu chuyện dành cho bạn…' : 'Tìm một góc thật êm, để trí tưởng tượng cất lời.')}</p>
       <div className="spotlight-actions">
-        {novel ? <><button type="button" className="button button-primary spotlight-listen" disabled={busy} onClick={() => void listen()}><Icon name="play" size={19} />{busy ? 'Đang mở audio…' : 'Nghe ngay'}</button><Link href={`/novels/${novel.id}`} className="spotlight-detail">Xem chi tiết <ArrowUpRight size={18} aria-hidden="true" /></Link></> : <Link href="/search" className="button button-primary">Khám phá truyện</Link>}
+        {novel ? <button type="button" className="button button-primary spotlight-listen" disabled={busy} onClick={() => void listen()}><Icon name="play" size={19} />{busy ? 'Đang mở audio…' : 'Nghe ngay'}</button> : <Link href="/search" className="button button-primary">Khám phá truyện</Link>}
       </div>
       {error && <div className="spotlight-error" role="alert">{error}</div>}
     </div>
