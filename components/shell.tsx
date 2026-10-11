@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { MobileHeaderMenu, MobileNavigation } from './mobile-navigation';
 import { ChevronLeft } from 'lucide-react';
 import { BrandMark, Icon, type IconName } from './icons';
 import { HeaderGenres } from './header-genres';
@@ -147,6 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
         <div className="main-column">
           <header className="topbar site-header">
+            <MobileHeaderMenu isAdmin={session?.user?.role === 'ADMIN'} />
             <Link href="/" className="brand header-brand" aria-label="Ghiền Audio — Trang chủ">
               <BrandMark />
               <span>ghiền<span className="brand-secondary">audio</span><span className="brand-dot">.</span></span>
@@ -178,20 +180,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <GlobalPlayer />
-      <nav className="mobile-nav" aria-label="Điều hướng di động">
-        {[...nav.slice(0, 4), { href: '/account', label: 'Tài khoản', icon: 'user' as const }].map(
-          (item) => (
-            <Link
-              key={item.href}
-              className={pathname === item.href ? 'active' : ''}
-              href={item.href}
-            >
-              <Icon name={item.icon} size={19} />
-              <span>{item.label}</span>
-            </Link>
-          ),
-        )}
-      </nav>
+      <MobileNavigation />
     </PlayerProvider>
   );
 }

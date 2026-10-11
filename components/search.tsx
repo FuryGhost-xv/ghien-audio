@@ -11,25 +11,30 @@ export function SearchView({
   query = '',
   genre = '',
   browseGenres = false,
+  status = '',
+  initialSort = 'recent',
 }: {
   query?: string;
   genre?: string;
   browseGenres?: boolean;
+  status?: string;
+  initialSort?: string;
 }) {
   const router = useRouter();
   const [input, setInput] = useState(query);
-  const [sort, setSort] = useState('recent');
+  const [sort, setSort] = useState(initialSort);
   const { data, loading, error } = useResource<{ novels: Novel[] }>(
     `/api/catalog?q=${encodeURIComponent(query)}`,
   );
   useEffect(() => setInput(query), [query]);
-  const novels = (data?.novels || []).filter(n => !genre || n.genres.some(g => g.normalize('NFC').toLocaleLowerCase('vi') === genre.normalize('NFC').toLocaleLowerCase('vi')));
+  useEffect(() => setSort(initialSort), [initialSort]);
+  const novels = (data?.novels || []).filter(n => (!status || n.status === status) && (!genre || n.genres.some(g => g.normalize('NFC').toLocaleLowerCase('vi') === genre.normalize('NFC').toLocaleLowerCase('vi'))));
   if (sort === 'title') novels.sort((a, b) => a.title.localeCompare(b.title, 'vi'));
   if (sort === 'popular') novels.sort((a, b) => b.listeningCount - a.listeningCount);
   const genres = [...new Set(novels.flatMap((novel) => novel.genres))];
   function search(event: FormEvent) {
     event.preventDefault();
-    router.push(`/search?q=${encodeURIComponent(input.trim())}${genre ? '&genre=' + encodeURIComponent(genre) : ''}`);
+    router.push(`/search?q=${encodeURIComponent(input.trim())}${genre ? '&genre=' + encodeURIComponent(genre) : ''}${status ? '&status=' + encodeURIComponent(status) : ''}&sort=${encodeURIComponent(sort)}`);
   }
   return (
     <div className="page-stack">

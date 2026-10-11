@@ -16,7 +16,7 @@ export function RecentCarousel({ novels }: { novels: Novel[] }) {
     const el = rail.current;
     if (!el) return;
     const max = el.scrollWidth - el.clientWidth;
-    const step = (el.firstElementChild as HTMLElement)?.offsetWidth + 20 || el.clientWidth;
+    const step = (el.firstElementChild as HTMLElement)?.offsetWidth + (parseFloat(getComputedStyle(el).columnGap) || 0) || el.clientWidth;
     const left = direction > 0
       ? el.scrollLeft >= max - 2 ? 0 : Math.min(max, el.scrollLeft + step)
       : el.scrollLeft <= 2 ? max : Math.max(0, el.scrollLeft - step);
@@ -41,7 +41,8 @@ export function RecentCarousel({ novels }: { novels: Novel[] }) {
     return () => window.clearInterval(timer);
   }, [hovered, reduced, inView, canMove]);
   return <div className="recent-carousel" role="region" aria-label="Truyện mới cập nhật" aria-roledescription="băng chuyền"
-    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+    onTouchStart={() => setHovered(true)} onTouchEnd={() => setHovered(false)} onTouchCancel={() => setHovered(false)}>
     <div className="section-heading recent-carousel-heading"><div><h2>Truyện mới cập nhật</h2></div><div className="recent-carousel-actions">
     {canMove && <div className="recent-carousel-controls">
       <button type="button" aria-label="Xem truyện trước" onClick={() => move(-1)}><Icon name="chevron" size={18} style={{ transform: 'rotate(180deg)' }} /></button>

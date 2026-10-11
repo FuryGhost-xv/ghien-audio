@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { MobileSignIn } from './mobile-sign-in';
 import { UserAvatar } from './comments';
 import { MessageSquare } from 'lucide-react';
 import { Icon } from './icons';
@@ -7,7 +8,7 @@ import { DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuLabel,
 
 type MenuUser={id:string;name:string;role?:string;avatarUrl?:string|null};
 export function AccountMenu({user}:{user?:MenuUser|null}){
- if(!user)return <Link className="account-button" href="/account" aria-label="Đăng nhập hoặc đăng ký" title="Đăng nhập hoặc đăng ký"><Icon name="user" size={19}/><span className="account-button-label">Đăng nhập</span></Link>;
+ if(!user)return <><Link className="account-button desktop-signin-link" href="/account" aria-label="Đăng nhập hoặc đăng ký" title="Đăng nhập hoặc đăng ký"><Icon name="user" size={19}/><span className="account-button-label">Đăng nhập</span></Link><MobileSignIn /></>;
  return <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className="account-button user-account-trigger" aria-label={'Menu tài khoản của '+user.name} title={user.name}><UserAvatar user={user} className="account-menu-avatar"/><span className="account-button-label">{user.name}</span><Icon name="down" size={13}/></button></DropdownMenuTrigger>
   <DropdownMenuContent align="end" sideOffset={10} collisionPadding={12} className="user-account-menu" aria-label="Tài khoản người dùng">
    <DropdownMenuLabel className="user-account-summary"><span>Đang đăng nhập</span><strong>{user.name}</strong></DropdownMenuLabel><DropdownMenuSeparator/>

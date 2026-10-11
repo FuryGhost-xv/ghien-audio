@@ -49,7 +49,7 @@ export function HomeView() {
         <div className="home-topic-grid">{genres.slice(0, 7).map((name, index) => <Link key={name} href={`/search?genre=${encodeURIComponent(name)}`} className={`home-topic topic-${index % 5}`}><span>{name}</span><small>{novels.filter(n => n.genres.includes(name)).length} truyện</small><Icon name="arrow" size={17} /></Link>)}</div>
       </section>}
       {continuing.length > 0 && (
-        <section className="content-section">
+        <section className="content-section home-continue">
           <SectionHeading eyebrow="CÂU CHUYỆN VẪN ĐANG ĐỢI" title="Tiếp tục nghe" href="/history" />
           <div className="continue-grid">
             {continuing.map((item) => (
@@ -73,7 +73,7 @@ export function HomeView() {
           {(filtered || sort !== 'updated') && visible.length > limit && <div className="catalog-more"><button className="button button-secondary" onClick={() => setLimit(limit + 12)}>Xem thêm truyện</button></div>}
         </> : <EmptyState title="Chưa có truyện phù hợp" action={filtered ? <button className="button button-secondary" onClick={resetFilters}>Xem tất cả truyện</button> : undefined}>Thử tên truyện, thể loại hoặc trạng thái khác.</EmptyState>}
       </section>
-      {popular.length > 0 && <section className="content-section home-catalog"><SectionHeading eyebrow="CÙNG LẮNG NGHE" title="Truyện được nghe nhiều" href="/search" /><div className="catalog-grid">{popular.map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div></section>}
+      {popular.length > 0 && <section className="content-section home-catalog home-popular"><SectionHeading eyebrow="CÙNG LẮNG NGHE" title="Truyện được nghe nhiều" href="/search" /><div className="catalog-grid">{popular.map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div></section>}
       <div className="home-library-layout"><AllNovels /><StoryRanking /></div>
       <section className="listening-banner">
         <Icon name="headphones" size={27} />
