@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
-import { api, durationLabel, errorMessage, type Novel, type NovelDetail } from './api';
+import { api, errorMessage, type Novel, type NovelDetail } from './api';
+import { Eye } from 'lucide-react';
 import { Icon, type IconName } from './icons';
 import { usePlayer } from './player-context';
 
@@ -81,9 +82,9 @@ export function NovelCard({ novel, index = 0, featured = false, catalog = false 
       <p>{novel.author || 'Chưa cập nhật tác giả'}</p>
       <span className="card-meta">
         <Icon name="headphones" size={13} />
-        {novel.chapterCount} chương <span>·</span> {durationLabel(novel.totalDurationSeconds)}
+        {novel.chapterCount} chương
       </span>
-      {catalog && <span className="catalog-listens">{novel.listeningCount.toLocaleString('vi-VN')} lượt nghe</span>}
+      {catalog && <span className="catalog-listens card-listens" role="img" aria-label={`${novel.listeningCount.toLocaleString('vi-VN')} lượt nghe`} title={`${novel.listeningCount.toLocaleString('vi-VN')} lượt nghe`}><Eye size={13} strokeWidth={2} aria-hidden="true"/>{novel.listeningCount.toLocaleString('vi-VN')}</span>}
       {featured && <p className="discovery-description">{novel.description}</p>}
       {featured && <div className="discovery-actions">
         <button className="button button-primary" disabled={busy} onClick={() => void play()}>

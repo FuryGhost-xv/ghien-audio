@@ -4132,3 +4132,7 @@ html { scroll-padding-top: 84px; }
 .ranking-listeners { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .ranking-listeners svg { flex:none; }
 .ranking-listeners svg circle { fill:currentColor; }
+
+.catalog-listens.card-listens { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.card-listens svg { flex:none; }
+.card-listens svg circle { fill:currentColor; }
