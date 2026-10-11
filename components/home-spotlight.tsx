@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Headphones, ArrowUpRight } from 'lucide-react';
+import { Headphones, ArrowUpRight } from 'lucide-react';
 import { api, errorMessage, type Novel, type NovelDetail } from './api';
 import { Icon } from './icons';
 import { usePlayer } from './player-context';
@@ -79,7 +79,6 @@ export function HomeSpotlight({ novels, loading }: { novels: Novel[]; loading: b
       {error && <div className="spotlight-error" role="alert">{error}</div>}
     </div>
     {novels.length > 0 && <div className="spotlight-bottom">
-      <div className="spotlight-pagination"><span><b>{String(index + 1).padStart(2, '0')}</b> / {String(novels.length).padStart(2, '0')}</span>{novels.length > 1 && <div><button type="button" aria-label="Truyện nổi bật trước" disabled={busy} onClick={() => choose(index - 1)}><ChevronLeft size={18} /></button><button type="button" aria-label="Truyện nổi bật tiếp theo" disabled={busy} onClick={() => choose(index + 1)}><ChevronRight size={18} /></button></div>}</div>
       <div className="spotlight-thumbnails" aria-label="Chọn truyện nổi bật">{novels.map((item, i) => <button key={item.id} type="button" className={i === index ? 'is-selected' : ''} aria-label={`Giới thiệu ${item.title}`} aria-pressed={i === index} title={item.title} disabled={busy} onClick={() => choose(i)}><Cover novel={item} /><span>{item.title}</span></button>)}</div>
     </div>}
   </section>;
