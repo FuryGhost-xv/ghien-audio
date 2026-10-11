@@ -4128,3 +4128,7 @@ html { scroll-padding-top: 84px; }
 .member-badge-help { color:var(--text-muted); font-size:12px; margin:0 0 14px; }
 .member-badge-error { color:#f49b9b; font-size:13px; margin-top:14px; }
 @media(max-width:480px) { .profile-badge-picker { padding:18px; }.profile-badge-picker header { gap:10px; }.profile-badge-picker h2 { font-size:16px; }.profile-badge-picker header p { font-size:12px; }.member-badge-option { padding:8px 10px; font-size:12px; }.profile-badge-preview { gap:7px; } }
+
+.ranking-listeners { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.ranking-listeners svg { flex:none; }
+.ranking-listeners svg circle { fill:currentColor; }

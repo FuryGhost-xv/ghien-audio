@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { Eye } from 'lucide-react';
 import { useResource, type Novel } from './api';
 import { Cover, Loading, Notice } from './ui';
 export function StoryRanking() {
@@ -15,7 +16,7 @@ export function StoryRanking() {
    {error?<Notice>{error}<button onClick={reload}>Thử lại</button></Notice>:loading?<Loading/>:<ol className="ranking-list">{data?.items.map(({novel,listeners},index)=><li key={novel.id}>
     <Link className="ranking-link" href={'/novels/'+novel.id}>
      <span className="ranking-number">{String(index+1).padStart(2,'0')}</span><Cover novel={novel} className="ranking-cover"/>
-     <span className="ranking-copy"><strong className="ranking-title">{novel.title}</strong><span className="ranking-meta"><span>{novel.chapterCount} chương</span><span>{listeners.toLocaleString('vi-VN')} người nghe</span></span></span>
+     <span className="ranking-copy"><strong className="ranking-title">{novel.title}</strong><span className="ranking-meta"><span>{novel.chapterCount} chương</span><span className="ranking-listeners" role="img" aria-label={`${listeners.toLocaleString('vi-VN')} người nghe`} title={`${listeners.toLocaleString('vi-VN')} người nghe`}><Eye size={14} strokeWidth={2} aria-hidden="true"/>{listeners.toLocaleString('vi-VN')}</span></span></span>
     </Link>
    </li>)}</ol>}
   </div>
