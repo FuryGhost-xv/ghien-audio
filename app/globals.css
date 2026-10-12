@@ -4468,3 +4468,26 @@ html { scroll-padding-top: 84px; }
   .home-page .home-popular .catalog-grid { grid-template-columns:repeat(7,minmax(0,1fr)); gap:20px 14px; }
   .home-page .all-novels-grid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:20px 12px; }
 }
+/* Match catalog poster dimensions and controls to the recent row. */
+@media (min-width:761px) {
+  .home-page { container-type:inline-size; }
+  .home-page .all-novels-grid { grid-template-columns:repeat(5,minmax(0,calc((100cqw - 84px)/7))); justify-content:space-between; }
+  .home-page .all-novels .catalog-card .card-play { width:44px; height:44px; right:10px; bottom:10px; }
+  .home-page .all-novels .catalog-card .card-play svg { width:21px; height:21px; }
+  .home-page .all-novels .catalog-card .catalog-chapters { left:10px; bottom:10px; padding:4px 7px; }
+  .home-page .catalog-card .cover-badge { top:10px; left:10px; padding:3px 7px; }
+  .home-page .all-novels .catalog-card .cover-badge { top:10px; left:10px; padding:3px 7px; }
+  .home-page .all-novels .catalog-card .card-meta { gap:8px; }
+}@media (min-width:761px) {
+  .home-page .recent-carousel-rail, .home-page .all-novels-grid { --matched-card-width:calc((100cqw - 84px)/7); }
+  .home-page .recent-carousel-rail { justify-content:space-between; }
+  .home-page .recent-carousel-item { flex-basis:var(--matched-card-width); }
+  .home-page .all-novels-grid { grid-template-columns:repeat(5,minmax(0,var(--matched-card-width))); }
+  .home-page .all-novels .catalog-card .card-meta .card-listens { margin:0; }
+}
+@media (min-width:1001px) and (max-width:1100px) {
+  .home-page .recent-carousel-rail, .home-page .all-novels-grid { --matched-card-width:min(calc((100cqw - 84px)/7),calc((100cqw - 275px - 28.8px - 48px)/5)); }
+}
+@media (min-width:1101px) {
+  .home-page .recent-carousel-rail, .home-page .all-novels-grid { --matched-card-width:min(calc((100cqw - 84px)/7),calc((100cqw - 321.2px - 28.8px - 48px)/5)); }
+}
