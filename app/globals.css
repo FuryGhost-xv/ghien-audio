@@ -4461,3 +4461,10 @@ html { scroll-padding-top: 84px; }
   .home-page .catalog-card .novel-card-copy > p, .home-page .all-novels .catalog-card .novel-card-copy > p { margin:2px 0 0; font-size:12px; line-height:1.5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .home-page .catalog-card .card-meta, .home-page .all-novels .catalog-card .card-meta { margin-top:6px; padding-top:5px; font-size:11px; line-height:1.4; }
 }
+/* Desktop density: seven recent stories and six catalog columns. */
+@media (min-width:761px) {
+  .home-page .recent-carousel-rail { gap:14px; }
+  .home-page .recent-carousel-item { flex:0 0 calc((100% - 84px)/7); }
+  .home-page .home-popular .catalog-grid { grid-template-columns:repeat(7,minmax(0,1fr)); gap:20px 14px; }
+  .home-page .all-novels-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:20px 12px; }
+}
