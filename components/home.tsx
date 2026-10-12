@@ -12,7 +12,7 @@ import { useResource, type Novel } from './api';
 import { SearchSuggestions } from './search-suggestions';
 import { Icon } from './icons';
 import { ProgressRow, useListening } from './listening';
-import { Cover, EmptyState, Loading, NovelCard, Notice, SectionHeading } from './ui';
+import { EmptyState, Loading, NovelCard, Notice, SectionHeading } from './ui';
 
 export function HomeView() {
   const { data, loading, error, reload } = useResource<{ novels: Novel[]; configured: boolean; homeRecent?: { mode: string; ids: string[] } }>(
@@ -46,8 +46,8 @@ export function HomeView() {
     <div className="home-page">
       <HomeSpotlight novels={[...recent].sort((a, b) => b.listeningCount - a.listeningCount).slice(0, 5)} loading={loading} />
       {genres.length > 0 && <section className="home-discover" aria-label="Khám phá theo thể loại">
-        <div className="home-discover-heading"><h2><span className="discover-desktop-title">Hôm nay, bạn muốn nghe gì?</span><span className="discover-mobile-title"><Flame size={18} />Bạn đang quan tâm gì?</span></h2><Link href="/search?browse=genres">Tất cả thể loại <Icon name="arrow" size={15} /></Link></div>
-        <div className="home-topic-grid">{genres.slice(0, 7).map((name, index) => <Link key={name} href={`/search?genre=${encodeURIComponent(name)}`} className={`home-topic topic-${index % 5}`}><span>{name}</span><small>{novels.filter(n => n.genres.includes(name)).length} truyện</small><div className="home-topic-art" aria-hidden="true">{novels.filter(n => n.genres.includes(name)).slice(0, 2).map(novel => <Cover key={novel.id} novel={novel} />)}</div><Icon name="arrow" size={17} /></Link>)}</div>
+        <div className="home-discover-heading"><h2><span className="discover-desktop-title">Bạn đang quan tâm gì?</span><span className="discover-mobile-title"><Flame size={18} />Bạn đang quan tâm gì?</span></h2><Link href="/search?browse=genres">Tất cả thể loại <Icon name="arrow" size={15} /></Link></div>
+        <div className="home-topic-grid">{genres.slice(0, 7).map((name, index) => <Link key={name} href={`/search?genre=${encodeURIComponent(name)}`} className={`home-topic topic-${index % 5}`}><span>{name}</span><small>{novels.filter(n => n.genres.includes(name)).length} truyện</small><Icon name="arrow" size={17} /></Link>)}</div>
       </section>}
       {continuing.length > 0 && (
         <section className="content-section home-continue">
