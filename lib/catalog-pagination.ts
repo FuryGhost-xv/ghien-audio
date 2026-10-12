@@ -1,4 +1,4 @@
-export const CATALOG_PAGE_SIZE = 36;
+export const CATALOG_PAGE_SIZE = 45;
 export function catalogPage(total: number, requested: number) {
  const pages=Math.max(1,Math.ceil(total/CATALOG_PAGE_SIZE));
  const page=Math.min(pages,Math.max(1,Number.isSafeInteger(requested)?requested:1));
