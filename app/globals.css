@@ -4491,3 +4491,10 @@ html { scroll-padding-top: 84px; }
 @media (min-width:1101px) {
   .home-page .recent-carousel-rail, .home-page .all-novels-grid { --matched-card-width:min(calc((100cqw - 84px)/7),calc((100cqw - 321.2px - 28.8px - 48px)/5)); }
 }
+/* Move 15% of the four catalog gutters into the space before ranking. */
+@media (min-width:1001px) {
+  .home-page .all-novels-grid {
+    width:calc(85% + var(--matched-card-width) * .75);
+    column-gap:10.2px;
+  }
+}
