@@ -32,7 +32,6 @@ export function HomeView() {
     normalize(novel.title + ' ' + novel.author).includes(normalize(query.trim()))
   ).sort((a, b) => sort === 'listens' ? b.listeningCount - a.listeningCount : sort === 'title' ? a.title.localeCompare(b.title, 'vi') : (Date.parse(b.updatedAt || '') || 0) - (Date.parse(a.updatedAt || '') || 0));
   const recent = selectRecent(novels, data?.homeRecent);
-  const popular = [...novels].filter(n => n.listeningCount > 0).sort((a,b) => b.listeningCount - a.listeningCount).slice(0, 4);
   const filtered = Boolean(query || genre || filter !== 'all');
   function resetFilters() { setQuery(''); setGenre(''); setFilter('all'); setSort('updated'); setLimit(12); }
   const continuing = listening.items
@@ -74,7 +73,6 @@ export function HomeView() {
           {(filtered || sort !== 'updated') && visible.length > limit && <div className="catalog-more"><button className="button button-secondary" onClick={() => setLimit(limit + 12)}>Xem thêm truyện</button></div>}
         </> : <EmptyState title="Chưa có truyện phù hợp" action={filtered ? <button className="button button-secondary" onClick={resetFilters}>Xem tất cả truyện</button> : undefined}>Thử tên truyện, thể loại hoặc trạng thái khác.</EmptyState>}
       </section>
-      {popular.length > 0 && <section className="content-section home-catalog home-popular"><SectionHeading eyebrow="CÙNG LẮNG NGHE" title="Truyện được nghe nhiều" href="/search" /><div className="catalog-grid">{popular.map((novel,index) => <NovelCard key={novel.id} novel={novel} index={index} catalog />)}</div></section>}
       <div className="home-library-layout"><AllNovels /><StoryRanking /></div>
       <section className="listening-banner">
         <Icon name="headphones" size={27} />
