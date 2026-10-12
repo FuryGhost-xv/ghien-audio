@@ -84,10 +84,9 @@ export function NovelCard({ novel, index = 0, featured = false, catalog = false 
       </Link>
       <p>{novel.author || 'Chưa cập nhật tác giả'}</p>
       <span className="card-meta">
-        <Icon name="headphones" size={13} />
-        {novel.chapterCount} chương
+        <span className="card-chapter-count"><Icon name="headphones" size={13} /><span>{novel.chapterCount} chương</span></span>
+        {catalog && <span className="catalog-listens card-listens" role="img" aria-label={`${novel.listeningCount.toLocaleString('vi-VN')} lượt nghe`} title={`${novel.listeningCount.toLocaleString('vi-VN')} lượt nghe`}><Eye size={13} strokeWidth={2} aria-hidden="true"/>{novel.listeningCount.toLocaleString('vi-VN')}</span>}
       </span>
-      {catalog && <span className="catalog-listens card-listens" role="img" aria-label={`${novel.listeningCount.toLocaleString('vi-VN')} lượt nghe`} title={`${novel.listeningCount.toLocaleString('vi-VN')} lượt nghe`}><Eye size={13} strokeWidth={2} aria-hidden="true"/>{novel.listeningCount.toLocaleString('vi-VN')}</span>}
       {featured && <p className="discovery-description">{novel.description}</p>}
       {featured && <div className="discovery-actions">
         <button className="button button-primary" disabled={busy} onClick={() => void play()}>

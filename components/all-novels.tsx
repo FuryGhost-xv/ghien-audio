@@ -13,7 +13,6 @@ export function AllNovels() {
  function changePage(page:number){setRequested(page);heading.current?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});heading.current?.focus({preventScroll:true});}
  return <section className="content-section home-catalog all-novels" aria-label="Tất cả truyện" aria-busy={loading}>
   <h2 ref={heading} tabIndex={-1} className="all-novels-heading">Tất cả truyện</h2>
-  <p className="muted" role="status">{data?`${data.total} truyện · Trang ${current}/${pages}${data.total?` · Hiển thị ${data.offset+1}–${data.offset+data.novels.length}`:''}`:'Đang tải kho truyện…'}</p>
   {error?<Notice>{error} <button className="text-button" onClick={reload}>Thử lại</button></Notice>:loading?<Loading/>:data?.novels.length?<div className="catalog-grid all-novels-grid">{data.novels.map((novel,index)=><NovelCard key={novel.id} novel={novel} index={data.offset+index} catalog/>)}</div>:<EmptyState title="Kho truyện đang được cập nhật">Truyện đã xuất bản sẽ hiển thị tại đây.</EmptyState>}
   {data&&data.total>0&&<nav className="catalog-pagination" aria-label="Phân trang tất cả truyện">
    <button disabled={loading||current===1} onClick={()=>changePage(current-1)}>Trước</button>
