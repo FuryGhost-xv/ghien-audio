@@ -4449,3 +4449,15 @@ html { scroll-padding-top: 84px; }
   .home-page .catalog-card .card-chapter-count { gap:3px; }
   .home-page .all-novels > .all-novels-heading { margin-bottom:15px; }
 }
+/* Desktop home cards follow the mobile poster layout. */
+@media (min-width:761px) {
+  .home-page .catalog-card, .home-page .all-novels .catalog-card { background:transparent; border:0; border-radius:0; box-shadow:none; min-height:0; }
+  .home-page .catalog-card .novel-card-art { border-radius:6px; overflow:hidden; }
+  .home-page .catalog-card .cover { width:100%; height:auto; aspect-ratio:2/3; border-radius:6px; }
+  .home-page .catalog-card .cover img { object-fit:cover; }
+  .home-page .catalog-card .novel-card-copy, .home-page .all-novels .catalog-card .novel-card-copy { display:block; min-height:0; padding:8px 0 0; }
+  .home-page .catalog-card .card-genre { display:none; }
+  .home-page .catalog-card .novel-card-title, .home-page .all-novels .catalog-card .novel-card-title { display:block; min-height:0; height:auto; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; line-height:1.5; font-weight:500; }
+  .home-page .catalog-card .novel-card-copy > p, .home-page .all-novels .catalog-card .novel-card-copy > p { margin:2px 0 0; font-size:12px; line-height:1.5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .home-page .catalog-card .card-meta, .home-page .all-novels .catalog-card .card-meta { margin-top:6px; padding-top:5px; font-size:11px; line-height:1.4; }
+}
