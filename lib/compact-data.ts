@@ -4,6 +4,9 @@ const marker = 'compact_database_v1';
 // Up to 500 records per source per batch; unfinished copies resume on the next request.
 export async function ensureCompactData(db:D1Database) {
  if(await db.prepare('SELECT key FROM site_settings WHERE key=?').bind(marker).first())return;
+ if(!await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='user_sessions'").first()){
+  await db.prepare('INSERT OR IGNORE INTO site_settings(key,value,revision,updated_at) VALUES(?,?,1,?)').bind(marker,JSON.stringify({version:1,progressStorage:'device',completionStorage:'cloud'}),new Date().toISOString()).run();return;
+ }
  const sources = [
   {name:'sessions',copy:"INSERT OR IGNORE INTO auth_state(kind,key,user_id,expires_at) SELECT 'SESSION',token_hash,user_id,expires_at FROM user_sessions s WHERE NOT EXISTS(SELECT 1 FROM auth_state a WHERE a.kind='SESSION' AND a.key=s.token_hash) LIMIT 500",pending:"SELECT COUNT(*) AS n FROM user_sessions s WHERE NOT EXISTS(SELECT 1 FROM auth_state a WHERE a.kind='SESSION' AND a.key=s.token_hash)"},
   {name:'resets',copy:"INSERT OR IGNORE INTO auth_state(kind,key,user_id,created_at,expires_at) SELECT 'RESET',token_hash,user_id,created_at,expires_at FROM password_reset_tokens s WHERE NOT EXISTS(SELECT 1 FROM auth_state a WHERE a.kind='RESET' AND a.key=s.token_hash) LIMIT 500",pending:"SELECT COUNT(*) AS n FROM password_reset_tokens s WHERE NOT EXISTS(SELECT 1 FROM auth_state a WHERE a.kind='RESET' AND a.key=s.token_hash)"},

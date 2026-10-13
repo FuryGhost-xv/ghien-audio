@@ -16,7 +16,7 @@ let novelId,chapter;for(const n of catalog.novels){const d=(await req(a,'novels/
 assert.equal((await req(a,'auth/session')).data.user,null);
 await req(a,'progress',{chapterId:chapter.id,novelId,positionSeconds:8},410);
 await req(a,'listening/completed',{chapterId:chapter.id,novelId});
-const list=(await req(a,'collections',{action:'create',name:'Danh sách khách',novelId})).data;
+await req(a,'collections',{action:'create',name:'Danh sách khách',novelId});
 await req(a,'library',{novelId,kind:'favorite',active:true});
 await req(a,'auth/register',{name:'A',email:'invalid',password:'short'},400);
 const registered=await req(a,'auth/register',{name:'Người nghe A',email:a.email.toUpperCase(),password:pass,importGuest:true,remember:true});userA=registered.data.user;

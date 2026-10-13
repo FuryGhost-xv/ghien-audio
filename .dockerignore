@@ -1,0 +1,16 @@
+.git
+node_modules
+dist
+.next
+.vinext
+.wrangler
+.sites-runtime
+.qa
+outputs
+coverage
+test-results
+playwright-report
+.env*
+.dev.vars*
+*.pem
+*.tsbuildinfo

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AuthError, requireSameOrigin } from './auth';
 import type { Account } from './auth';
-import type { Chapter, Novel } from '../components/api';
+import type { Chapter } from '../components/api';
 
 export const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 const uuid = z.string().uuid();

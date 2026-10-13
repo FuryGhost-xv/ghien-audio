@@ -1,3 +1,4 @@
+import {healthResponse} from '../../../lib/health';
 import {ensureCompactData} from '../../../lib/compact-data';
 import {recordListeningCompletion} from '../../../lib/listening-completions';
 import { uploadChapterAudio, readAdminChapterAudio, refreshNovelAudio } from '../../../lib/admin-chapters';
@@ -29,7 +30,9 @@ async function authorizePublisher(request:Request){
 const novel=(row:{data:string}):Novel=>JSON.parse(row.data);
 const chapter=(row:{data:string;audio_key:string}):Chapter=>({...JSON.parse(row.data),audioUrl:'/api/media/'+row.audio_key});
 async function handle(request:Request):Promise<Response>{try{
- const {db,audio}=catalogStore(),url=new URL(request.url),path=url.pathname.slice(5),method=request.method;await ensureCompactData(db);
+ const url=new URL(request.url),path=url.pathname.slice(5),method=request.method;
+ if(path==='health'){if(!['GET','HEAD'].includes(method))throw new HttpError('Method not allowed',405);return healthResponse(catalogStore,method==='HEAD');}
+ const {db,audio}=catalogStore();await ensureCompactData(db);
  if(path.startsWith('sync')){
   await authorizePublisher(request);
   if(path==='sync/admin-bootstrap'&&method==='POST')return Response.json(await bootstrapAdmin(db,await body(request)),{headers:{'Cache-Control':'private, no-store'}});
@@ -111,7 +114,7 @@ async function handle(request:Request):Promise<Response>{try{
  }
  if(path.startsWith('auth/'))return Response.json(await authAction(db,request,path,request.method==='POST'?await body(request):undefined),{headers:{'Cache-Control':'private, no-store'}});
 
- if(path==='health')return Response.json({status:'ok'});
+
  if(path==='rankings' && method==='GET'){
   const period=z.enum(['day','week','month']).parse(url.searchParams.get('period')||'month');
   const days={day:1,week:7,month:30}[period];

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Novel } from './api';
 import Link from 'next/link';
 import { NovelCard } from './ui';
@@ -12,7 +12,7 @@ export function RecentCarousel({ novels }: { novels: Novel[] }) {
   const [reduced, setReduced] = useState(false);
   const [inView, setInView] = useState(false);
   const [canMove, setCanMove] = useState(false);
-  function move(direction: number) {
+  const move = useCallback((direction: number) => {
     const el = rail.current;
     if (!el) return;
     const max = el.scrollWidth - el.clientWidth;
@@ -21,7 +21,7 @@ export function RecentCarousel({ novels }: { novels: Novel[] }) {
       ? el.scrollLeft >= max - 2 ? 0 : Math.min(max, el.scrollLeft + step)
       : el.scrollLeft <= 2 ? max : Math.max(0, el.scrollLeft - step);
     el.scrollTo({ left, behavior: reduced ? 'instant' : 'smooth' });
-  }
+  }, [reduced]);
   useEffect(() => {
     const el = rail.current;
     if (!el) return;
@@ -39,7 +39,7 @@ export function RecentCarousel({ novels }: { novels: Novel[] }) {
     if (hovered || reduced || !inView || !canMove) return;
     const timer = window.setInterval(() => { if (!document.hidden) move(1); }, 5000);
     return () => window.clearInterval(timer);
-  }, [hovered, reduced, inView, canMove]);
+  }, [hovered, reduced, inView, canMove, move]);
   return <div className="recent-carousel" role="region" aria-label="Truyện mới cập nhật" aria-roledescription="băng chuyền"
     onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
     onTouchStart={() => setHovered(true)} onTouchEnd={() => setHovered(false)} onTouchCancel={() => setHovered(false)}>

@@ -1,6 +1,8 @@
-# vinext-starter
+# Ghiền Audio
 
-A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.
+Website truyện audio: React/App Router qua Vinext, Cloudflare Worker, D1 và R2. Tài khoản, thư viện/tiến độ, bình luận/hồ sơ và quản trị truyện/chương MP3.
+
+Hồ sơ và các kiểm tra theo rubric CNPM: [docs/rubric/README.md](docs/rubric/README.md). Cài Node 24, chạy npm ci, npm run check; browser E2E cần build, npx playwright install chromium và npm run test:e2e. Gitleaks8.30.1 cần trên PATH hoặc GITLEAKS_BIN. Kết quả và giới hạn hiện tại xem VERIFICATION.md, không tự xác nhận đạt toàn rubric.
 
 ## Prerequisites
 

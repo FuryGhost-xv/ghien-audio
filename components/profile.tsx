@@ -4,7 +4,7 @@ import { MemberBadgePicker } from './member-badge-picker';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Camera, CalendarDays, Mail, Pencil, LogOut, MessageSquare, BookOpen, Heart, Library, X } from 'lucide-react';
 import { api, dateLabel, errorMessage, useResource } from './api';
-import { Loading, Notice } from './ui';
+import { Notice } from './ui';
 import { CommentsSection, UserAvatar, UserBadge, type ProfileUser } from './comments';
 import { normalizeDisplayName, displayNameError, displayNameLength } from '../lib/display-name';
 

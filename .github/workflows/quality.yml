@@ -1,0 +1,77 @@
+name: Ghiền Audio quality
+on:
+  push:
+    branches: [codex/site-ui]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --workspaces=false --include=dev --include=optional --no-audit --no-fund
+      - name: 1. Typecheck and build
+        run: npm run typecheck && npm run build
+      - name: 2. Lint and static analysis
+        run: npm run lint && npm run quality:duplication
+      - name: 3. Unit, integration, API, coverage and UI
+        run: |
+          npm run test:coverage
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: 4. Secret and dependency security
+        run: |
+          mkdir -p outputs
+          curl --fail --location --silent --show-error https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o /tmp/gitleaks.tar.gz
+          curl --fail --location --silent --show-error https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt -o /tmp/gitleaks-checksums.txt
+          cd /tmp
+          cp gitleaks.tar.gz gitleaks_8.30.1_linux_x64.tar.gz
+          grep 'gitleaks_8.30.1_linux_x64.tar.gz$' gitleaks-checksums.txt | sha256sum --check --strict
+          tar -xzf gitleaks.tar.gz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          GITLEAKS_BIN=/tmp/gitleaks npm run security:secrets
+          npm audit --omit=dev --audit-level=high --json > outputs/dependency-audit.json
+      - name: 5. Docker demo and Worker artifact
+        run: |
+          docker build --tag ghien-audio-demo:${{ github.sha }} .
+          tar -czf outputs/worker-${{ github.sha }}.tar.gz dist drizzle .openai/hosting.json
+          docker save ghien-audio-demo:${{ github.sha }} | gzip > outputs/demo-${{ github.sha }}.tar.gz
+      - name: 6. Deploy isolated staging and check readiness
+        if: github.event_name == 'push' && vars.STAGING_ENABLED == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_WORKER_NAME: ${{ vars.STAGING_WORKER_NAME }}
+          STAGING_D1_ID: ${{ vars.STAGING_D1_ID }}
+          STAGING_D1_NAME: ${{ vars.STAGING_D1_NAME }}
+          STAGING_R2_BUCKET: ${{ vars.STAGING_R2_BUCKET }}
+          STAGING_SITE_URL: ${{ vars.STAGING_SITE_URL }}
+        run: node scripts/deploy-staging.mjs
+      - name: Explain pending staging configuration
+        if: vars.STAGING_ENABLED != 'true'
+        run: |
+          echo 'CD is pending isolated staging credentials/resources. No automatic deployment is claimed.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-${{ github.sha }}
+          path: |
+            outputs/*.json
+            outputs/*.tar.gz
+            outputs/duplication/
+            coverage/
+            playwright-report/
+            test-results/
+          retention-days: 30

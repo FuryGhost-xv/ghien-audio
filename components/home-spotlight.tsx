@@ -21,7 +21,6 @@ export function HomeSpotlight({ novels, loading }: { novels: Novel[]; loading: b
   const [inView, setInView] = useState(true);
   const index = Math.max(0, novels.findIndex(novel => novel.id === selected));
   const novel = novels[index];
-  const sequence = novels.map(novel => novel.id).join('|');
 
   useEffect(() => {
     const preference = matchMedia('(prefers-reduced-motion: reduce)');
@@ -39,7 +38,7 @@ export function HomeSpotlight({ novels, loading }: { novels: Novel[]; loading: b
       if (!document.hidden) { setSelected(novels[(index + 1) % novels.length].id); setError(''); }
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [index, sequence, hovered, focused, reduced, busy, inView]);
+  }, [index, novels, hovered, focused, reduced, busy, inView]);
 
   function choose(next: number) {
     setSelected(novels[(next + novels.length) % novels.length].id);
