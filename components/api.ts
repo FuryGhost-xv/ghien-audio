@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type Novel = {
+  isPreview?: boolean;
   id: string;
   title: string;
   alternativeTitle?: string | null;

@@ -1,3 +1,4 @@
+import { importPreviewNovels, restorePreviewNovels } from './preview-import';
 import { currentAccount, AuthError, requireSameOrigin, type Account } from './auth';
 import { z } from 'zod';
 import type { Novel } from '../components/api';
@@ -40,6 +41,7 @@ export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,p
  const user=await requireAdmin(db),url=new URL(request.url);
  if(!['GET','POST'].includes(request.method))throw new AuthError('Phương thức không được hỗ trợ.',405);
  if(request.method==='POST')requireSameOrigin(request);
+ if(path==='admin/preview-import'&&request.method==='POST'){const input=z.object({action:z.enum(['import','restore'])}).strict().parse(raw);return input.action==='import'?importPreviewNovels(db,user.id):restorePreviewNovels(db,user.id);}
  if(path==='admin/dashboard'&&request.method==='GET'){
   const rows=await db.prepare('SELECT data,visible,revision FROM novels ORDER BY json_extract(data,\'$.updatedAt\') DESC,id LIMIT 1000').all<{data:string;visible:number;revision:number}>();
   const totals=await db.prepare('SELECT COUNT(*) AS total,SUM(visible) AS visible FROM novels').first<{total:number;visible:number}>();

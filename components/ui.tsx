@@ -68,13 +68,14 @@ export function NovelCard({ novel, index = 0, featured = false, catalog = false 
         </Link>
         <button
           className="card-play"
-          aria-label={`Nghe ${novel.title}`}
-          disabled={busy}
-          onClick={() => void play()}
+          aria-label={novel.isPreview ? `Chưa có audio: ${novel.title}` : `Nghe ${novel.title}`}
+          disabled={busy || novel.isPreview}
+          title={novel.isPreview ? 'Truyện xem trước, chưa có audio' : undefined} onClick={() => void play()}
         >
           <Icon name="play" size={21} />
         </button>
-        {novel.status === 'COMPLETED' && <span className="cover-badge">Trọn bộ</span>}
+        {novel.isPreview && <span className="cover-badge">Xem trước</span>}
+        {!novel.isPreview && novel.status === 'COMPLETED' && <span className="cover-badge">Trọn bộ</span>}
         {catalog && <span className="catalog-chapters">{novel.chapterCount} chương</span>}
       </div>
       <div className="novel-card-copy">
@@ -89,7 +90,7 @@ export function NovelCard({ novel, index = 0, featured = false, catalog = false 
       </span>
       {featured && <p className="discovery-description">{novel.description}</p>}
       {featured && <div className="discovery-actions">
-        <button className="button button-primary" disabled={busy} onClick={() => void play()}>
+        <button className="button button-primary" disabled={busy || novel.isPreview} title={novel.isPreview ? 'Truyện xem trước, chưa có audio' : undefined} onClick={() => void play()}>
           <Icon name="play" size={18} />{busy ? 'Đang mở audio…' : 'Nghe ngay'}
         </button>
         <Link className="text-link" href={`/novels/${novel.id}`}>Xem truyện <Icon name="arrow" size={17} /></Link>

@@ -71,7 +71,7 @@ export function NovelDetailView({ novelId }: { novelId: string }) {
           <span className="story-kicker">GHIỀN AUDIO · TRUYỆN AUDIO</span>
           <h1>{novel.title}</h1>
           {novel.alternativeTitle && <p className="story-alternative">{novel.alternativeTitle}</p>}
-          <div className="story-badges"><span className="story-status">{novel.status === 'COMPLETED' ? 'Trọn bộ' : 'Đang cập nhật'}</span><span>{chapters.length} chương</span><span>{durationLabel(novel.totalDurationSeconds)}</span></div>
+          <div className="story-badges"><span className="story-status">{novel.isPreview ? 'Xem trước' : novel.status === 'COMPLETED' ? 'Trọn bộ' : 'Đang cập nhật'}</span><span>{chapters.length} chương</span>{!novel.isPreview&&<span>{durationLabel(novel.totalDurationSeconds)}</span>}</div>
           <div className="story-genres">{novel.genres.map(genre => <Link key={genre} href={`/search?q=${encodeURIComponent(genre)}`}>{genre}</Link>)}</div>
           <p className="story-summary">{novel.description || 'Nội dung giới thiệu đang được cập nhật.'}</p>
           {novel.description && <button className="story-more" onClick={() => setTab('about')}>Đọc giới thiệu<Icon name="arrow" size={14} /></button>}
@@ -86,7 +86,7 @@ export function NovelDetailView({ novelId }: { novelId: string }) {
       </aside>
       <div className="story-main">
         <div className="story-actions">
-          <button className="story-listen" disabled={!resume} onClick={() => resume && (resumeIsPlaying ? player.toggle() : player.play(novel, resume, chapters, progress?.chapter.id === resume.id ? progress.positionSeconds : 0))}><Icon name={resumeIsPlaying ? 'pause' : 'play'} size={23} /><span>{resumeIsPlaying ? 'Tạm dừng' : progress ? 'Tiếp tục nghe' : 'Nghe ngay'}</span></button>
+          <button className="story-listen" disabled={!resume} onClick={() => resume && (resumeIsPlaying ? player.toggle() : player.play(novel, resume, chapters, progress?.chapter.id === resume.id ? progress.positionSeconds : 0))}><Icon name={resumeIsPlaying ? 'pause' : 'play'} size={23} /><span>{novel.isPreview ? 'Chưa có audio' : resumeIsPlaying ? 'Tạm dừng' : progress ? 'Tiếp tục nghe' : 'Nghe ngay'}</span></button>
           <div className="story-secondary-actions">
             <button className="story-action" aria-pressed={following} disabled={busy || library.loading} onClick={() => void updateLibrary('follow', !following)}><Icon name={following ? 'check' : 'heart'} size={21}/><span>{following ? 'Đang theo dõi' : 'Theo dõi'}</span></button>
             <button className="story-action" aria-pressed={saved} disabled={busy || library.loading} onClick={() => void updateLibrary('favorite', !saved)}><Icon name={saved ? 'check' : 'library'} size={21}/><span>{saved ? 'Đã lưu truyện' : 'Lưu truyện'}</span></button>
