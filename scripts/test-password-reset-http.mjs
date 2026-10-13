@@ -16,7 +16,7 @@ const token=randomBytes(32).toString('hex'),tokenHash=createHash('sha256').updat
 const second=randomBytes(32).toString('hex'),secondHash=createHash('sha256').update(second).digest('hex');
 const created=new Date().toISOString(),expiry=new Date(Date.now()+1800000).toISOString();
 // Only synthetic local account IDs and hashed test tokens reach this seed command.
-const command=`INSERT INTO password_reset_tokens VALUES('${tokenHash}','${user.id}','${created}','${expiry}'); INSERT INTO password_reset_tokens VALUES('${secondHash}','${user.id}','${created}','${expiry}');`;
+const command=`INSERT INTO auth_state(kind,key,user_id,created_at,expires_at) VALUES('RESET','${tokenHash}','${user.id}','${created}','${expiry}'); INSERT INTO auth_state(kind,key,user_id,created_at,expires_at) VALUES('RESET','${secondHash}','${user.id}','${created}','${expiry}');`;
 execFileSync(process.execPath,['--import','./scripts/sites-env.mjs','./node_modules/wrangler/bin/wrangler.js','d1','execute','DB','--local','--config','dist/server/wrangler.json','--persist-to','.wrangler/state','--command',command],{stdio:'pipe'});
 const changed=await call('reset-password',{token,password:newPassword});assert.ok(changed.response.headers.getSetCookie().some(s=>s.startsWith('ghien_session=')&&s.includes('Max-Age=0')));
 assert.equal((await call('session',undefined,200,oldCookie)).data.user,null);

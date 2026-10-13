@@ -36,7 +36,8 @@ export function NovelDetailView({ novelId }: { novelId: string }) {
   const following = library.data?.following.some(entry => entry.id === novelId) || false;
   const progress = listening.items.find(item => item.novel.id === novelId && chapters.some(chapter => chapter.id === item.chapter.id));
   const playable = chapters.filter(chapter => Boolean(chapter.audioUrl));
-  const resume = playable.find(chapter => chapter.id === progress?.chapter.id) || playable[0];
+  const unfinished = progress && progress.positionSeconds < progress.durationSeconds - 0.5 ? progress : undefined;
+  const resume = playable.find(chapter => chapter.id === unfinished?.chapter.id) || playable[0];
   const resumeIsPlaying = !!resume && player.track?.chapter.id === resume.id && player.playing;
   const visible = chapters.filter(chapter => normalize(`${chapter.number} ${chapter.title}`).includes(normalize(query))).sort((a, b) => descending ? b.number - a.number : a.number - b.number);
   const related = (catalog.data?.novels || []).filter(entry => entry.id !== novelId).map(entry => ({ entry, score: entry.genres.filter(genre => novel.genres.includes(genre)).length })).sort((a, b) => b.score - a.score).slice(0, 6).map(item => item.entry);
@@ -87,7 +88,7 @@ export function NovelDetailView({ novelId }: { novelId: string }) {
       </aside>
       <div className="story-main">
         <div className="story-actions">
-          <button className="story-listen" disabled={!resume} onClick={() => resume && (resumeIsPlaying ? player.toggle() : player.play(novel, resume, chapters, progress?.chapter.id === resume.id ? progress.positionSeconds : 0))}><Icon name={resumeIsPlaying ? 'pause' : 'play'} size={23} /><span>{!resume ? novelStatusLabel(novel) : resumeIsPlaying ? 'Tạm dừng' : progress ? 'Tiếp tục nghe' : 'Nghe ngay'}</span></button>
+          <button className="story-listen" disabled={!resume} onClick={() => resume && (resumeIsPlaying ? player.toggle() : player.play(novel, resume, chapters, unfinished?.chapter.id === resume.id ? unfinished.positionSeconds : 0))}><Icon name={resumeIsPlaying ? 'pause' : 'play'} size={23} /><span>{!resume ? novelStatusLabel(novel) : resumeIsPlaying ? 'Tạm dừng' : unfinished ? 'Tiếp tục nghe' : 'Nghe ngay'}</span></button>
           <div className="story-secondary-actions">
             <button className="story-action" aria-pressed={following} disabled={busy || library.loading} onClick={() => void updateLibrary('follow', !following)}><Icon name={following ? 'check' : 'heart'} size={21}/><span>{following ? 'Đang theo dõi' : 'Theo dõi'}</span></button>
             <button className="story-action" aria-pressed={saved} disabled={busy || library.loading} onClick={() => void updateLibrary('favorite', !saved)}><Icon name={saved ? 'check' : 'library'} size={21}/><span>{saved ? 'Đã lưu truyện' : 'Lưu truyện'}</span></button>
@@ -100,7 +101,7 @@ export function NovelDetailView({ novelId }: { novelId: string }) {
         <div className="story-tabs" role="tablist" aria-label="Nội dung truyện">{tabs.map((item, index) => <button key={item.id} role="tab" id={`story-tab-${item.id}`} aria-controls="story-panel" aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onKeyDown={event => changeTab(event, index)} onClick={() => setTab(item.id)}><i className="story-pc-tab-icon" aria-hidden="true">{item.id === 'chapters' ? <Headphones size={16}/> : item.id === 'about' ? <BookOpen size={16}/> : <Sparkles size={16}/>}</i>{item.label}{item.id === 'chapters' && <span>{chapters.length}</span>}</button>)}</div>
         <section id="story-panel" className="story-panel" role="tabpanel" tabIndex={0} aria-labelledby={`story-tab-${tab}`}>
           {tab === 'chapters' ? <>
-            <div className="story-pc-audio-note"><span aria-hidden="true"/>{playable.length ? 'Chọn một chương để nghe. Tiến độ của bạn được lưu tự động khi đăng nhập.' : 'Audio đang được chuẩn bị. Theo dõi truyện để tìm lại khi chương mới được phát hành.'}</div>
+            <div className="story-pc-audio-note"><span aria-hidden="true"/>{playable.length ? 'Tiến độ đang nghe lưu trên thiết bị. Lượt nghe được ghi nhận khi nghe hết chương.' : 'Audio đang được chuẩn bị. Theo dõi truyện để tìm lại khi chương mới được phát hành.'}</div>
             <div className="story-pc-recording"><Headphones size={16}/><strong>GIỌNG ĐỌC</strong><span>{novel.voiceName || 'Theo từng chương'}</span></div>
             <div className="story-chapter-heading"><h2><span className="story-chapter-heading-mobile">Chọn chương để nghe</span><span className="story-chapter-heading-pc"><Icon name="list" size={16}/>Danh sách chương</span></h2><span>{playable.length}/{chapters.length} chương có audio</span></div>
             <div className="story-chapter-tools">

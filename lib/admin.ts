@@ -1,4 +1,5 @@
 import { chapterManagement } from './admin-chapters';
+import {compactStorageSummary} from './compact-data';
 import { standardGenres } from './genres';
 import { importPreviewNovels, restorePreviewNovels } from './preview-import';
 import { currentAccount, AuthError, requireSameOrigin, type Account } from './auth';
@@ -48,7 +49,7 @@ export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,p
   const rows=await db.prepare('SELECT data,visible,revision FROM novels ORDER BY json_extract(data,\'$.updatedAt\') DESC,id LIMIT 1000').all<{data:string;visible:number;revision:number}>();
   const totals=await db.prepare('SELECT COUNT(*) AS total,SUM(visible) AS visible FROM novels').first<{total:number;visible:number}>();
   const audit=await db.prepare('SELECT action,target,created_at AS createdAt FROM admin_audit ORDER BY created_at DESC,id DESC LIMIT 20').all();
-  return {user,novels:rows.results.map(r=>({...JSON.parse(r.data),visible:Boolean(r.visible),revision:r.revision})),totals,home:await readHome(db,audio),audit:audit.results};
+  return {user,novels:rows.results.map(r=>({...JSON.parse(r.data),visible:Boolean(r.visible),revision:r.revision})),totals,home:await readHome(db,audio),audit:audit.results,storage:await compactStorageSummary(db)};
  }
  if(path==='admin/home'&&request.method==='POST'){
   const input=z.object({config:homeSchema,revision:z.number().int().nonnegative()}).strict().parse(raw);return saveHome(db,input.config,input.revision,user.id);

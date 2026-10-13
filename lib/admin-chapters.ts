@@ -15,8 +15,9 @@ export function refreshNovelAudio(db: D1Database, novelId: string, updatedAt?: s
   return db.prepare(`UPDATE novels SET data=json_set(data,
     '$.chapterCount',(SELECT COUNT(*) FROM chapters WHERE novel_id=? AND json_extract(data,'$.status')='PUBLISHED' AND audio_key<>''),
     '$.totalDurationSeconds',(SELECT COALESCE(SUM(json_extract(data,'$.durationSeconds')),0) FROM chapters WHERE novel_id=? AND json_extract(data,'$.status')='PUBLISHED' AND audio_key<>''),
+    '$.listeningCount',(SELECT COUNT(DISTINCT p.listener) FROM listening_completions p JOIN chapters c ON c.id=p.chapter_id WHERE c.novel_id=? AND json_extract(c.data,'$.status')='PUBLISHED'),
     '$.updatedAt',COALESCE(?,json_extract(data,'$.updatedAt'))),revision=revision+1
-    WHERE id=? ${requirePreviousChange ? 'AND changes()=1' : ''}`).bind(novelId, novelId, updatedAt ?? null, novelId);
+    WHERE id=? ${requirePreviousChange ? 'AND changes()=1' : ''}`).bind(novelId, novelId, novelId, updatedAt ?? null, novelId);
 }
 
 export async function chapterManagement(db: D1Database, audio: R2Bucket, user: Account, novelId: string, method: string, raw?: unknown) {

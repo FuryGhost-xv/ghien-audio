@@ -26,7 +26,7 @@ export function requireSameOrigin(request:Request){
 export async function currentAccount(db:D1Database):Promise<Account|null>{
  const value=(await cookies()).get(SESSION)?.value;
  if(!value||!/^[a-f0-9]{64}$/.test(value))return null;
- const row=await db.prepare('SELECT u.id,u.email,u.name,u.created_at,u.role,u.member_badge,u.avatar_key,u.banner_key,u.bio FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').bind(digest(value),new Date().toISOString()).first<{id:string;email:string;name:string;created_at:string;role:'ADMIN'|'LISTENER';member_badge:string;avatar_key:string|null;banner_key:string|null;bio:string}>();
+ const row=await db.prepare("SELECT u.id,u.email,u.name,u.created_at,u.role,u.member_badge,u.avatar_key,u.banner_key,u.bio FROM auth_state s JOIN users u ON u.id=s.user_id WHERE s.kind='SESSION' AND s.key=? AND s.expires_at>?").bind(digest(value),new Date().toISOString()).first<{id:string;email:string;name:string;created_at:string;role:'ADMIN'|'LISTENER';member_badge:string;avatar_key:string|null;banner_key:string|null;bio:string}>();
  return row?{id:row.id,email:row.email,name:row.name,createdAt:row.created_at,role:row.role,memberBadge:memberBadge(row.member_badge).id,avatarUrl:row.avatar_key?"/api/profile/media/"+row.avatar_key:null,bannerUrl:row.banner_key?"/api/profile/media/"+row.banner_key:null,bio:row.bio}:null;
 }
 export async function listenerIdentity(db:D1Database){
@@ -38,26 +38,25 @@ async function rateLimit(db:D1Database,request:Request,address:string,register:b
  const now=Date.now(),window=Math.floor(now/900000),expires=new Date((window+1)*900000).toISOString();
  const ip=request.headers.get('cf-connecting-ip')||'unknown';
  const keys=[{key:digest(window+':ip:'+ip+':'+(register?'register':'login')),limit:register?10:50},{key:digest(window+':email:'+address),limit:10}];
- const results=await db.batch(keys.map(({key})=>db.prepare('INSERT INTO auth_attempts(key,count,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(key,expires)));
+ const results=await db.batch(keys.map(({key})=>db.prepare("INSERT INTO auth_state(kind,key,count,expires_at) VALUES('LIMIT',?,1,?) ON CONFLICT(kind,key) DO UPDATE SET count=count+1 RETURNING count").bind(key,expires)));
  if(results.some((r,i)=>Number((r.results[0] as {count:number})?.count)>keys[i].limit))throw new AuthError('Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút.',429);
- await db.prepare('DELETE FROM auth_attempts WHERE expires_at<?').bind(new Date(now).toISOString()).run();
+ await db.prepare("DELETE FROM auth_state WHERE kind='LIMIT' AND expires_at<?").bind(new Date(now).toISOString()).run();
 }
 async function mergeGuest(db:D1Database,userId:string){
  const jar=await cookies(),guest=jar.get('ghien_listener')?.value;if(!guest||!/^[a-f0-9]{64}$/.test(guest))return;
  const actor='account:'+userId;
- // Only import a browser's anonymous data, never another account's records.
  await db.batch([
-  db.prepare('INSERT INTO progress(listener,chapter_id,position,updated_at) SELECT ?,chapter_id,position,updated_at FROM progress WHERE listener=? ON CONFLICT(listener,chapter_id) DO UPDATE SET position=excluded.position,updated_at=excluded.updated_at WHERE excluded.updated_at>progress.updated_at').bind(actor,guest),
-  db.prepare('INSERT OR IGNORE INTO library(listener,novel_id,kind) SELECT ?,novel_id,kind FROM library WHERE listener=?').bind(actor,guest),
+  db.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) SELECT ?,chapter_id,completed_at FROM listening_completions WHERE listener=? ON CONFLICT(listener,chapter_id) DO UPDATE SET completed_at=MAX(listening_completions.completed_at,excluded.completed_at)").bind(actor,guest),
+  db.prepare('DELETE FROM listening_completions WHERE listener=?').bind(guest),
+  db.prepare("INSERT OR IGNORE INTO reader_items(id,listener,novel_id,kind) SELECT lower(hex(randomblob(16))),?,novel_id,kind FROM reader_items WHERE listener=? AND collection_id IS NULL").bind(actor,guest),
  ]);
  const lists=await db.prepare('SELECT id,name,name_key FROM collections WHERE listener=? ORDER BY created_at,id LIMIT 50').bind(guest).all<{id:string;name:string;name_key:string}>();
  for(const list of lists.results){
-  const existing=await db.prepare('SELECT id FROM collections WHERE listener=? AND name_key=?').bind(actor,list.name_key).first<{id:string}>();
-  if(existing){await db.prepare('INSERT OR IGNORE INTO collection_items(collection_id,novel_id) SELECT ?,novel_id FROM collection_items WHERE collection_id=? AND novel_id NOT IN (SELECT novel_id FROM collection_items WHERE collection_id=?) LIMIT max(0,200-(SELECT COUNT(*) FROM collection_items WHERE collection_id=?))').bind(existing.id,list.id,existing.id,existing.id).run();}
-  else await db.prepare('INSERT OR IGNORE INTO collections(id,listener,name,name_key,created_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM collections WHERE listener=?)<50').bind(crypto.randomUUID(),actor,list.name,list.name_key,new Date().toISOString(),actor).run();
-  const target=await db.prepare('SELECT id FROM collections WHERE listener=? AND name_key=?').bind(actor,list.name_key).first<{id:string}>();
-  if(target&&!existing)await db.prepare('INSERT OR IGNORE INTO collection_items(collection_id,novel_id) SELECT ?,novel_id FROM collection_items WHERE collection_id=? LIMIT 200').bind(target.id,list.id).run();
+  let target=await db.prepare('SELECT id FROM collections WHERE listener=? AND name_key=?').bind(actor,list.name_key).first<{id:string}>();
+  if(!target){await db.prepare('INSERT OR IGNORE INTO collections(id,listener,name,name_key,created_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM collections WHERE listener=?)<50').bind(crypto.randomUUID(),actor,list.name,list.name_key,new Date().toISOString(),actor).run();target=await db.prepare('SELECT id FROM collections WHERE listener=? AND name_key=?').bind(actor,list.name_key).first<{id:string}>();}
+  if(target)await db.prepare("INSERT OR IGNORE INTO reader_items(id,listener,novel_id,kind,collection_id) SELECT lower(hex(randomblob(16))),?,novel_id,'collection',? FROM reader_items WHERE collection_id=? AND novel_id NOT IN(SELECT novel_id FROM reader_items WHERE collection_id=?) LIMIT max(0,200-(SELECT COUNT(*) FROM reader_items WHERE collection_id=?))").bind(actor,target.id,list.id,target.id,target.id).run();
  }
+ await db.prepare("UPDATE novels SET data=json_set(data,'$.listeningCount',(SELECT COUNT(DISTINCT p.listener) FROM listening_completions p JOIN chapters c ON c.id=p.chapter_id WHERE c.novel_id=novels.id AND json_extract(c.data,'$.status')='PUBLISHED'))").run();
  jar.set('ghien_listener',token(),{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:31536000});
 }
 export async function authAction(db:D1Database,request:Request,path:string,raw?:unknown){
@@ -78,7 +77,7 @@ export async function authAction(db:D1Database,request:Request,path:string,raw?:
  }
  const jar=await cookies();
  if(path==='auth/logout'){
-  const value=jar.get(SESSION)?.value;if(value)await db.prepare('DELETE FROM user_sessions WHERE token_hash=?').bind(digest(value)).run();
+  const value=jar.get(SESSION)?.value;if(value)await db.prepare("DELETE FROM auth_state WHERE kind='SESSION' AND key=?").bind(digest(value)).run();
   jar.set(SESSION,'',{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:0});
   jar.set('ghien_listener',token(),{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:31536000});return {user:null};
  }
@@ -89,11 +88,11 @@ export async function authAction(db:D1Database,request:Request,path:string,raw?:
  let user:Account;
  if(path==='auth/register'){
   const encoded=await hashPassword(input.password),userId=crypto.randomUUID(),createdAt=new Date().toISOString();
-  const result=await db.prepare('INSERT OR IGNORE INTO users(id,email,name,password_hash,created_at) VALUES(?,?,?,?,?)').bind(userId,input.email,'name' in input&&typeof input.name==='string'?input.name:'Người nghe',encoded,createdAt).run();
+  const result=await db.prepare("INSERT OR IGNORE INTO users(id,email,name,password_hash,created_at) VALUES(?,?,?,?,?)").bind(userId,input.email,'name' in input&&typeof input.name==='string'?input.name:'Người nghe',encoded,createdAt).run();
   if(!result.meta.changes)throw new AuthError('Không thể tạo tài khoản với email này. Nếu đã đăng ký, hãy đăng nhập.',409);
   user={id:userId,email:input.email,name:'name' in input&&typeof input.name==='string'?input.name:'Người nghe',createdAt,role:'LISTENER'};
  }else{
-  const row=await db.prepare('SELECT id,email,name,password_hash,created_at,role FROM users WHERE email=?').bind(input.email).first<{id:string;email:string;name:string;password_hash:string;created_at:string;role:'ADMIN'|'LISTENER';avatar_key:string|null;banner_key:string|null;bio:string}>();
+  const row=await db.prepare("SELECT id,email,name,password_hash,created_at,role FROM users WHERE email=?").bind(input.email).first<{id:string;email:string;name:string;password_hash:string;created_at:string;role:'ADMIN'|'LISTENER';avatar_key:string|null;banner_key:string|null;bio:string}>();
   // Equal KDF cost even for unknown emails avoids an account-existence timing shortcut.
   const dummy='scrypt$16384$8$5$00000000000000000000000000000000$'+ '00'.repeat(32);
   const valid=await verifyPassword(input.password,row?.password_hash||dummy);
@@ -104,9 +103,9 @@ export async function authAction(db:D1Database,request:Request,path:string,raw?:
  const value=token(),maxAge=(input.remember?30:7)*86400;
  const previous=jar.get(SESSION)?.value;
  await db.batch([
-  db.prepare('DELETE FROM user_sessions WHERE expires_at<?').bind(new Date().toISOString()),
-  ...(previous?[db.prepare('DELETE FROM user_sessions WHERE token_hash=?').bind(digest(previous))]:[]),
-  db.prepare('INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').bind(digest(value),user.id,new Date(Date.now()+maxAge*1000).toISOString()),
+  db.prepare("DELETE FROM auth_state WHERE kind='SESSION' AND expires_at<?").bind(new Date().toISOString()),
+  ...(previous?[db.prepare("DELETE FROM auth_state WHERE kind='SESSION' AND key=?").bind(digest(previous))]:[]),
+  db.prepare("INSERT INTO auth_state(kind,key,user_id,expires_at) VALUES('SESSION',?,?,?)").bind(digest(value),user.id,new Date(Date.now()+maxAge*1000).toISOString()),
  ]);
  jar.set(SESSION,value,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge});
  return {user};

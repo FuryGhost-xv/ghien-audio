@@ -69,7 +69,7 @@ export function HistoryView() {
       <header className="page-heading">
         <span className="eyebrow">NHỮNG CHUYẾN ĐI ĐÃ QUA</span>
         <h1>Lịch sử nghe</h1>
-        <p>Câu chuyện vẫn ở đây, ngay tại nơi bạn đã dừng.</p>
+        <p>Tiến độ đang nghe lưu trên thiết bị này. Chỉ chương đã nghe xong được ghi nhận trên cloud.</p>
       </header>
       {error && <Notice kind="info">{error}</Notice>}
       {items.length ? (
@@ -89,7 +89,7 @@ export function HistoryView() {
             </Link>
           }
         >
-          Những chương đã nghe và tiến độ của bạn sẽ được lưu tại đây.
+          Tiến độ và lịch sử nghe được lưu trên trình duyệt của thiết bị này. Lượt nghe chỉ được ghi nhận khi hoàn tất chương.
         </EmptyState>
       )}
     </div>

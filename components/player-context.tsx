@@ -9,7 +9,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, errorMessage, type Chapter, type Novel, type Progress } from './api';
+import { errorMessage, type Chapter, type Novel, type Progress } from './api';
+import {scopedDeviceKey} from '../lib/device-identity';
+import {flushCompletions,recordDeviceCompletion} from './completion-sync';
+export {scopedDeviceKey} from '../lib/device-identity';
 
 type Track = { novel: Novel; chapter: Chapter; queue: Chapter[] };
 type SavedPlayer = Track & { position: number; speed: number; volume: number; autoNext: boolean };
@@ -39,9 +42,6 @@ type PlayerContextType = {
 const PlayerContext = createContext<PlayerContextType | null>(null);
 const STORAGE_KEY = 'ghien-audio:player:v1';
 export const PROGRESS_KEY = 'ghien-audio:progress:v1';
-export function scopedDeviceKey(key:string){
- try{const identity=localStorage.getItem('ghien-audio:identity:v1');return identity&&identity!=='guest'?key+':'+identity:key;}catch{return key;}
-}
 
 export function readLocalProgress(): Progress[] {
   try {
@@ -83,7 +83,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const current = useRef({ track, position, duration, speed, volume, autoNext });
   current.current = { track, position, duration, speed, volume, autoNext };
 
-  const save = useCallback((sync = true) => {
+  const save = useCallback(() => {
     const value = current.current;
     if (!value.track) return;
     const entry: Progress = {
@@ -115,18 +115,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           ].slice(0, 100),
         ),
       );
+      window.dispatchEvent(new Event('ghien:progress'));
     } catch {
       setSyncNote('Trình duyệt không cho lưu tiến độ trên thiết bị này.');
     }
-    if (sync)
-      void api('/api/progress', {
-        novelId: entry.novel.id,
-        chapterId: entry.chapter.id,
-        positionSeconds: entry.positionSeconds,
-        durationSeconds: entry.durationSeconds,
-      })
-        .then(() => setSyncNote('Đã lưu tiến độ'))
-        .catch(() => setSyncNote('Tiến độ đang được giữ trên thiết bị; chưa đồng bộ với máy chủ.'));
   }, []);
 
   useEffect(() => {
@@ -149,11 +141,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const interval = window.setInterval(() => {
       if (audio.current && !audio.current.paused) save();
     }, 10000);
-    const flush = () => save(false);
+    const flush = () => save();
+    const complete = () => { void flushCompletions().catch(() => {}); };
+    complete();
     window.addEventListener('pagehide', flush);
+    window.addEventListener('online', complete);
+    window.addEventListener('focus', complete);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener('pagehide', flush);
+      window.removeEventListener('online', complete);
+      window.removeEventListener('focus', complete);
     };
   }, [save]);
 
@@ -293,6 +291,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         onPause={() => setPlaying(false)}
         onEnded={() => {
           save();
+          const finished=current.current.track;
+          if(finished)void recordDeviceCompletion(finished.novel.id,finished.chapter.id).catch(()=>setSyncNote('Đã nghe xong; lượt nghe sẽ cập nhật khi có kết nối.'));
           setPlaying(false);
           if (autoNext) skip(1);
         }}

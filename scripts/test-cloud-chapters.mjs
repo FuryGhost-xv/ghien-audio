@@ -55,13 +55,14 @@ await request(admin,path,{...zero,revision:state.novel.revision,published:true})
 let publicStory=await request(guest,'novels/'+novelId);
 assert.deepEqual(publicStory.chapters.map(c=>c.number),[0,1]); assert.equal(publicStory.novel.chapterCount,2); assert.equal(publicStory.novel.totalDurationSeconds,54);
 const range=await fetch(base+'/api/media/'+uploaded.audioKey,{headers:{Range:'bytes=0-99'}});assert.equal(range.status,206);assert.equal((await range.arrayBuffer()).byteLength,100);
-await request(guest,'progress',{novelId,chapterId:zero.id,positionSeconds:5});
+await request(guest,'progress',{novelId,chapterId:zero.id,positionSeconds:5},410);
+await request(guest,'listening/completed',{novelId,chapterId:zero.id});
 state=await request(admin,path);await request(admin,path,{...zero,revision:state.novel.revision,published:false});
 assert.equal((await fetch(base+'/api/media/'+uploaded.audioKey)).status,404);
 assert.ok(!(await request(guest,'progress')).items.some(p=>p.chapter.id===zero.id));
-await request(guest,'progress',{novelId,chapterId:zero.id,positionSeconds:5},404);
+await request(guest,'listening/completed',{novelId,chapterId:zero.id},404);
 state=await request(admin,path);await request(admin,path,{...zero,revision:state.novel.revision,published:true});
-assert.ok((await request(guest,'progress')).items.some(p=>p.chapter.id===zero.id));
+assert.equal((await request(guest,'novels/'+novelId)).novel.listeningCount,1);
 state=await request(admin,path);
 await request(admin,path,{id:publisherId,revision:state.novel.revision,number:1,title:'Tên chỉnh trên web',published:true});
 await sync([publisherChapter]);
@@ -78,4 +79,4 @@ await request(admin,'admin/novels/'+novelId,{revision:state.novel.revision,visib
 await request(admin,'admin/novels/'+novelId,{revision:state.novel.revision,visible:true,fields});
 assert.deepEqual((await request(guest,'novels/'+novelId)).novel.genres,fields.genres);
 writeFileSync('outputs/cloud-chapter-ui.json',JSON.stringify({novelId,title:novel.title,audioFile:'C:/Users/phuc/source/ghien-audio-site/outputs/cloud-chapter-test.mp3'}));
-console.log('PASS cloud chapters: authorization, CSRF, chapter zero, drafts, MP3 upload, media privacy/ranges, publication/counts, unpublish/progress restore, duplicate/concurrent writes, local sync preservation, delete guard, multi-genres. Local test story retained for browser QA.');
+console.log('PASS cloud chapters: authorization, CSRF, chapter zero, drafts, MP3 upload, media privacy/ranges, publication/counts, unpublish/completion retention, duplicate/concurrent writes, local sync preservation, delete guard, multi-genres. Local test story retained for browser QA.');

@@ -10,7 +10,7 @@ import {Table,TableHeader,TableBody,TableRow,TableHead,TableCell} from './ui/tab
 import {selectRecent} from '../lib/home-recent';
 import type {AdminNovel} from '../lib/admin';
 type Home={config:{mode:'auto'|'priority'|'manual';ids:string[]};revision:number};
-type Dashboard={novels:AdminNovel[];totals:{total:number;visible:number};home:Home;audit:{action:string;target:string;createdAt:string}[]};
+type Dashboard={novels:AdminNovel[];totals:{total:number;visible:number};home:Home;audit:{action:string;target:string;createdAt:string}[];storage?:{ready:boolean;tableCount:number}};
 const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 import {novelStatusLabel} from '../lib/novel-status';
 export function AdminView(){
@@ -39,7 +39,8 @@ function AdminWorkspace(){
  async function save(){setBusy(true);setFailure('');setMessage('');try{await api('/api/admin/home',home);setDirty(false);setMessage('Đã lưu cấu hình trang chủ.');reload();}catch(cause){setFailure(errorMessage(cause));}finally{setBusy(false);}}
  return <div className="cloud-admin page-stack">
   <header className="cloud-admin-heading"><div><span className="eyebrow">QUẢN TRỊ NỘI DUNG</span><h1>Ghiền Audio</h1><p>Quản lý truyện đã xuất bản và nội dung trang chủ.</p></div><Link className="button button-secondary" href="/" target="_blank">Xem website</Link></header>
-  <div className="cloud-admin-stats"><span><strong>{data.totals.total}</strong> truyện đã xuất bản</span><span><strong>{data.totals.visible||0}</strong> đang hiển thị</span><span><strong>{data.totals.total-(data.totals.visible||0)}</strong> đang ẩn</span></div>
+  <div className="cloud-admin-stats"><span><strong>{data.totals.total}</strong> truyện đã xuất bản</span><span><strong>{data.totals.visible||0}</strong> đang hiển thị</span><span><strong>{data.totals.total-(data.totals.visible||0)}</strong> đang ẩn</span>{data.storage&&<span><strong>{data.storage.tableCount}</strong> bảng dữ liệu · {data.storage.ready?'Đã chuyển dữ liệu':'Đang chuyển dữ liệu'}</span>}</div>
+  <p className="small muted">Tiến độ đang nghe lưu trên thiết bị. Cloud chỉ ghi nhận lượt nghe khi hoàn tất chương; tài khoản và thư viện vẫn được đồng bộ.</p>
   {message&&<Notice kind="success">{message}</Notice>}{failure&&<Notice>{failure} <button className="text-button" onClick={()=>{setDirty(false);reload();}}>Tải lại dữ liệu</button></Notice>}
   <section className="panel cloud-admin-panel"><h2>Bộ truyện xem trước</h2><p>Thêm 18 truyện mẫu có bìa và thay ba truyện minh họa cũ bằng ba truyện mới. Chưa có audio; ba truyện cũ được ẩn để có thể khôi phục.</p><button className="button button-secondary" disabled={busy||dirty} onClick={()=>void addPreview('import')}>{busy?'Đang thêm…':'Hiển thị bộ truyện xem trước'}</button>{data.novels.some(n=>n.isPreview&&n.visible)&&<button className="button button-secondary" disabled={busy||dirty} onClick={()=>void addPreview('restore')}>Hoàn tác bộ truyện xem trước</button>}</section>
   <Tabs value={tab} onValueChange={setTab} className="cloud-admin-tabs"><TabsList aria-label="Các phần quản trị"><TabsTrigger value="home">Truyện mới cập nhật</TabsTrigger><TabsTrigger value="novels">Truyện đã xuất bản</TabsTrigger><TabsTrigger value="history">Lịch sử chỉnh sửa</TabsTrigger></TabsList>

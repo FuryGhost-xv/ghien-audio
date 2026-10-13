@@ -10,31 +10,17 @@ import { Cover } from './ui';
 export function useListening() {
   const [items, setItems] = useState<Progress[]>([]);
   const [error, setError] = useState('');
-  const reload = useCallback(async () => {
-    const local = readLocalProgress();
-    setItems(local);
-    try {
-      const remote = await api<{ items: Progress[] }>('/api/progress');
-      const merged = [...remote.items, ...local].sort((a, b) =>
-        b.updatedAt.localeCompare(a.updatedAt),
-      );
-      setItems(
-        merged.filter(
-          (item, index) =>
-            merged.findIndex((entry) => entry.chapter.id === item.chapter.id) === index,
-        ),
-      );
-      setError('');
-    } catch {
-      if (local.length)
-        setError('Đang hiển thị tiến độ trên thiết bị này. Máy chủ chưa đồng bộ được.');
-    }
+  const reload = useCallback(() => {
+    setItems(readLocalProgress());
+    setError('');
   }, []);
   useEffect(() => {
     void reload();
     const focus = () => void reload();
     window.addEventListener('focus', focus);
-    return () => window.removeEventListener('focus', focus);
+    window.addEventListener('storage', focus);
+    window.addEventListener('ghien:progress', focus);
+    return () => { window.removeEventListener('focus', focus); window.removeEventListener('storage', focus); window.removeEventListener('ghien:progress', focus); };
   }, [reload]);
   return { items, error, reload };
 }
@@ -50,7 +36,7 @@ export function ProgressRow({ item }: { item: Progress }) {
       const detail = await api<NovelDetail>(`/api/novels/${item.novel.id}`);
       const chapter = detail.chapters.find((entry) => entry.id === item.chapter.id);
       if (!chapter?.audioUrl) throw new Error('Audio này hiện chưa sẵn sàng để phát.');
-      player.play(detail.novel, chapter, detail.chapters, item.positionSeconds);
+      player.play(detail.novel, chapter, detail.chapters, item.positionSeconds >= item.durationSeconds - 0.5 ? 0 : item.positionSeconds);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {

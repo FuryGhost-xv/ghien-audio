@@ -12,16 +12,17 @@ async function req(client,path,input,status=200,origin=base){
 }
 let userA,userB;
 const catalog=(await req(a,'catalog')).data;assert.ok(catalog.novels.length);
-const novelId=catalog.novels[0].id;const chapter=(await req(a,'novels/'+novelId)).data.chapters[0];
+let novelId,chapter;for(const n of catalog.novels){const d=(await req(a,'novels/'+n.id)).data;if(d.chapters[0]?.audioUrl){novelId=n.id;chapter=d.chapters[0];break;}}assert.ok(chapter);
 assert.equal((await req(a,'auth/session')).data.user,null);
-await req(a,'progress',{chapterId:chapter.id,novelId,positionSeconds:8});
+await req(a,'progress',{chapterId:chapter.id,novelId,positionSeconds:8},410);
+await req(a,'listening/completed',{chapterId:chapter.id,novelId});
 const list=(await req(a,'collections',{action:'create',name:'Danh sách khách',novelId})).data;
 await req(a,'library',{novelId,kind:'favorite',active:true});
 await req(a,'auth/register',{name:'A',email:'invalid',password:'short'},400);
 const registered=await req(a,'auth/register',{name:'Người nghe A',email:a.email.toUpperCase(),password:pass,importGuest:true,remember:true});userA=registered.data.user;
 assert.equal(userA.email,a.email);assert.ok(a.jar.get('ghien_session'));assert.ok(registered.r.headers.getSetCookie().some(v=>v.includes('ghien_session')&&/HttpOnly/i.test(v)&&/SameSite=Lax/i.test(v)&&/Secure/i.test(v)));
 assert.equal((await req(a,'auth/session')).data.user.id,userA.id);
-assert.equal((await req(a,'progress')).data.items[0].positionSeconds,8);
+assert.deepEqual((await req(a,'progress')).data.items,[]);assert.equal((await req(a,'profile')).data.stats.listened,1);
 assert.equal((await req(a,'collections')).data.collections[0].name,'Danh sách khách');
 assert.equal((await req(a,'library')).data.favorites[0].id,novelId);
 await req(b,'auth/register',{name:'Người nghe B',email:b.email,password:pass});userB=(await req(b,'auth/session')).data.user;

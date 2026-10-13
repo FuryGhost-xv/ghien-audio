@@ -1,3 +1,5 @@
+import {ensureCompactData} from '../../../lib/compact-data';
+import {recordListeningCompletion} from '../../../lib/listening-completions';
 import { uploadChapterAudio, readAdminChapterAudio, refreshNovelAudio } from '../../../lib/admin-chapters';
 import { commentsAction, profileAction, memberBadgeAction, uploadProfileImage, readProfileImage } from '../../../lib/community';
 import { adminAction, bootstrapAdmin, readHome, saveHome, requireAdmin } from '../../../lib/admin';
@@ -27,19 +29,19 @@ async function authorizePublisher(request:Request){
 const novel=(row:{data:string}):Novel=>JSON.parse(row.data);
 const chapter=(row:{data:string;audio_key:string}):Chapter=>({...JSON.parse(row.data),audioUrl:'/api/media/'+row.audio_key});
 async function handle(request:Request):Promise<Response>{try{
- const {db,audio}=catalogStore(),url=new URL(request.url),path=url.pathname.slice(5),method=request.method;
+ const {db,audio}=catalogStore(),url=new URL(request.url),path=url.pathname.slice(5),method=request.method;await ensureCompactData(db);
  if(path.startsWith('sync')){
   await authorizePublisher(request);
   if(path==='sync/admin-bootstrap'&&method==='POST')return Response.json(await bootstrapAdmin(db,await body(request)),{headers:{'Cache-Control':'private, no-store'}});
   if(path==='sync/home' && method==='GET'){
    const {config,revision}=await readHome(db,audio);
-   const rows=await db.prepare('SELECT data FROM novels ORDER BY rowid DESC LIMIT 200').all<{data:string}>();
+   const rows=await db.prepare("SELECT data FROM novels ORDER BY rowid DESC LIMIT 200").all<{data:string}>();
    return Response.json({config,revision,novels:rows.results.map(novel)},{headers:{'Cache-Control':'no-store'}});
   }
   if(path==='sync/home' && method==='POST'){
    const config=z.object({mode:z.enum(['auto','manual','priority']),ids:z.array(id).max(200)}).parse(await body(request));
    if(new Set(config.ids).size!==config.ids.length)throw new HttpError('Không được chọn trùng truyện.');
-   for(const novelId of config.ids)if(!(await db.prepare('SELECT id FROM novels WHERE id=?').bind(novelId).first()))throw new HttpError('Truyện chưa được xuất bản.');
+   for(const novelId of config.ids)if(!(await db.prepare("SELECT id FROM novels WHERE id=?").bind(novelId).first()))throw new HttpError('Truyện chưa được xuất bản.');
    const current=await readHome(db,audio);
    await saveHome(db,config,current.revision,'publisher');
    return Response.json({config,message:'Đã cập nhật mục Truyện mới cập nhật trên website.'});
@@ -78,7 +80,7 @@ async function handle(request:Request):Promise<Response>{try{
     refreshNovelAudio(db,input.novel.id),
    ]);return Response.json({ok:true,chapters:publishable.length,preservedCloudChapters:managed.results.length});
   }
-  if(method==='DELETE'&&path.startsWith('sync/novels/')){const novelId=id.parse(path.slice(12));const deleted=await db.prepare("DELETE FROM novels WHERE id=? AND NOT EXISTS(SELECT 1 FROM chapters WHERE novel_id=? AND managed_by='cloud')").bind(novelId,novelId).run();if(!deleted.meta.changes&&await db.prepare('SELECT id FROM novels WHERE id=?').bind(novelId).first())throw new HttpError('Truyện có chương quản lý trên web. Hãy ẩn truyện trong admin.',409);return Response.json({ok:true});}
+  if(method==='DELETE'&&path.startsWith('sync/novels/')){const novelId=id.parse(path.slice(12));const deleted=await db.prepare("DELETE FROM novels WHERE id=? AND NOT EXISTS(SELECT 1 FROM chapters WHERE novel_id=? AND managed_by='cloud')").bind(novelId,novelId).run();if(!deleted.meta.changes&&await db.prepare("SELECT id FROM novels WHERE id=?").bind(novelId).first())throw new HttpError('Truyện có chương quản lý trên web. Hãy ẩn truyện trong admin.',409);return Response.json({ok:true});}
   throw new HttpError('Không tìm thấy endpoint.',404);
  }
  const uploadPath=path.match(/^admin\/novels\/([a-f0-9-]+)\/chapters\/([a-f0-9-]+)\/audio$/);
@@ -108,41 +110,36 @@ async function handle(request:Request):Promise<Response>{try{
   headers.set('Content-Length',String(size));return new Response('body' in object?(object as R2ObjectBody).body:null,{status,headers});
  }
  if(path.startsWith('auth/'))return Response.json(await authAction(db,request,path,request.method==='POST'?await body(request):undefined),{headers:{'Cache-Control':'private, no-store'}});
+
  if(path==='health')return Response.json({status:'ok'});
  if(path==='rankings' && method==='GET'){
   const period=z.enum(['day','week','month']).parse(url.searchParams.get('period')||'month');
   const days={day:1,week:7,month:30}[period];
   const since=new Date(Date.now()-days*86400000).toISOString();
-  const rows=await db.prepare("SELECT n.data,COUNT(DISTINCT p.listener) AS listeners FROM novels n LEFT JOIN chapters c ON c.novel_id=n.id AND json_extract(c.data,'$.status')='PUBLISHED' LEFT JOIN progress p ON p.chapter_id=c.id AND p.updated_at>=? AND p.position>0 WHERE n.visible=1 GROUP BY n.id ORDER BY listeners DESC,json_extract(n.data,'$.updatedAt') DESC,n.id ASC LIMIT 7").bind(since).all<{data:string;listeners:number}>();
+  const rows=await db.prepare("SELECT n.data,COUNT(DISTINCT p.listener) AS listeners FROM novels n LEFT JOIN chapters c ON c.novel_id=n.id AND json_extract(c.data,'$.status')='PUBLISHED' LEFT JOIN listening_completions p ON p.chapter_id=c.id AND p.completed_at>=? WHERE n.visible=1 GROUP BY n.id ORDER BY listeners DESC,json_extract(n.data,'$.updatedAt') DESC,n.id ASC LIMIT 7").bind(since).all<{data:string;listeners:number}>();
   return Response.json({period,days,items:rows.results.map(r=>({novel:novel(r),listeners:r.listeners}))},{headers:{'Cache-Control':'no-store'}});
  }
  if(path==='catalog/all' && method==='GET'){
-  const count=await db.prepare('SELECT COUNT(*) AS total FROM novels WHERE visible=1').first<{total:number}>();
+  const count=await db.prepare("SELECT COUNT(*) AS total FROM novels WHERE visible=1").first<{total:number}>();
   const paging=catalogPage(count?.total||0,Number(url.searchParams.get('page')||1));
   const rows=await db.prepare("SELECT data FROM novels WHERE visible=1 ORDER BY json_extract(data,'$.updatedAt') DESC, id ASC LIMIT ? OFFSET ?").bind(paging.pageSize,paging.offset).all<{data:string}>();
   return Response.json({...paging,novels:rows.results.map(novel)},{headers:{'Cache-Control':'no-store'}});
  }
  if(path==='catalog'&&method==='GET'){
-  const rows=await db.prepare('SELECT data FROM novels WHERE visible=1 ORDER BY rowid DESC LIMIT 200').all<{data:string}>();
+  const rows=await db.prepare("SELECT data FROM novels WHERE visible=1 ORDER BY rowid DESC LIMIT 200").all<{data:string}>();
   const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d'),query=normalize(url.searchParams.get('q')||'');
   const {config}=await readHome(db,audio);
   return Response.json({homeRecent:config,novels:rows.results.map(novel).filter(n=>normalize([n.title,n.alternativeTitle,n.author,...n.genres,...n.tags].join(' ')).includes(query))},{headers:{'Cache-Control':'no-store'}});
  }
  if(path.startsWith('novels/')&&method==='GET'){
-  const novelId=id.parse(path.slice(7)),row=await db.prepare('SELECT data FROM novels WHERE id=? AND visible=1').bind(novelId).first<{data:string}>();if(!row)throw new HttpError('Không tìm thấy truyện.',404);
+  const novelId=id.parse(path.slice(7)),row=await db.prepare("SELECT data FROM novels WHERE id=? AND visible=1").bind(novelId).first<{data:string}>();if(!row)throw new HttpError('Không tìm thấy truyện.',404);
   const rows=await db.prepare("SELECT data,audio_key FROM chapters WHERE novel_id=? AND json_extract(data,'$.status')='PUBLISHED' AND audio_key<>''").bind(novelId).all<{data:string;audio_key:string}>();return Response.json({novel:novel(row),chapters:rows.results.map(chapter).sort((a,b)=>a.number-b.number)});
  }
+ if(path==='listening/completed'&&method==='POST'){requireSameOrigin(request);const actor=await listenerIdentity(db);return Response.json(await recordListeningCompletion(db,actor,await body(request)),{headers:{'Cache-Control':'private, no-store'}});}
  if(path==='progress'){
-  const actor=await listenerIdentity(db);
-  if(method==='POST')requireSameOrigin(request);
-  if(method==='POST'){
-   const input=z.object({chapterId:id,novelId:id,positionSeconds:z.number().finite().nonnegative()}).parse(await body(request));
-   const row=await db.prepare("SELECT c.data FROM chapters c JOIN novels n ON n.id=c.novel_id WHERE c.id=? AND c.novel_id=? AND n.visible=1 AND json_extract(c.data,'$.status')='PUBLISHED' AND c.audio_key<>''").bind(input.chapterId,input.novelId).first<{data:string}>();if(!row)throw new HttpError('Chương không còn được xuất bản.',404);
-   const position=Math.min(input.positionSeconds,JSON.parse(row.data).durationSeconds);
-   await db.prepare('INSERT INTO progress(listener,chapter_id,position,updated_at) VALUES(?,?,?,?) ON CONFLICT(listener,chapter_id) DO UPDATE SET position=excluded.position,updated_at=excluded.updated_at').bind(actor,input.chapterId,position,new Date().toISOString()).run();return Response.json({ok:true});
-  }
-  const rows=await db.prepare("SELECT n.data AS novel,c.data,c.audio_key,p.position,p.updated_at FROM progress p JOIN chapters c ON c.id=p.chapter_id JOIN novels n ON n.id=c.novel_id WHERE p.listener=? AND n.visible=1 AND json_extract(c.data,'$.status')='PUBLISHED' ORDER BY p.updated_at DESC LIMIT 100").bind(actor).all<{novel:string;data:string;audio_key:string;position:number;updated_at:string}>();
-  return Response.json({items:rows.results.map(r=>({novel:JSON.parse(r.novel),chapter:chapter(r),positionSeconds:r.position,durationSeconds:JSON.parse(r.data).durationSeconds,updatedAt:r.updated_at}))},{headers:{'Cache-Control':'private, no-store'}});
+  if(method==='POST'){requireSameOrigin(request);throw new HttpError('Tiến độ đang nghe chỉ được lưu trên thiết bị. Hãy tải lại trang.',410);}
+  if(method!=='GET')throw new HttpError('Phương thức không được hỗ trợ.',405);
+  return Response.json({items:[],storage:'device'},{headers:{'Cache-Control':'private, no-store'}});
  }
  if(path==='collections'){
   const actor=await listenerIdentity(db);
@@ -155,10 +152,10 @@ async function handle(request:Request):Promise<Response>{try{
   if(method==='POST')requireSameOrigin(request);
   if(method==='POST'){
    const input=z.object({novelId:id,kind:z.enum(['favorite','follow']).default('follow'),active:z.boolean()}).parse(await body(request));
-   if(!(await db.prepare('SELECT id FROM novels WHERE id=? AND visible=1').bind(input.novelId).first()))throw new HttpError('Không tìm thấy truyện.',404);
-   await(input.active?db.prepare('INSERT OR IGNORE INTO library(listener,novel_id,kind) VALUES(?,?,?)'):db.prepare('DELETE FROM library WHERE listener=? AND novel_id=? AND kind=?')).bind(actor,input.novelId,input.kind).run();return Response.json({ok:true});
+   if(!(await db.prepare("SELECT id FROM novels WHERE id=? AND visible=1").bind(input.novelId).first()))throw new HttpError('Không tìm thấy truyện.',404);
+   await(input.active?db.prepare("INSERT OR IGNORE INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)"):db.prepare("DELETE FROM reader_items WHERE listener=? AND novel_id=? AND kind=? AND collection_id IS NULL")).bind(actor,input.novelId,input.kind).run();return Response.json({ok:true});
   }
-  const rows=await db.prepare('SELECT n.data,l.kind FROM library l JOIN novels n ON n.id=l.novel_id WHERE l.listener=? AND n.visible=1').bind(actor).all<{data:string;kind:string}>();return Response.json({following:rows.results.filter(r=>r.kind==='follow').map(novel),favorites:rows.results.filter(r=>r.kind==='favorite').map(novel)},{headers:{'Cache-Control':'private, no-store'}});
+  const rows=await db.prepare("SELECT n.data,l.kind FROM reader_items l JOIN novels n ON n.id=l.novel_id WHERE l.listener=? AND l.collection_id IS NULL AND n.visible=1").bind(actor).all<{data:string;kind:string}>();return Response.json({following:rows.results.filter(r=>r.kind==='follow').map(novel),favorites:rows.results.filter(r=>r.kind==='favorite').map(novel)},{headers:{'Cache-Control':'private, no-store'}});
  }
  throw new HttpError('Không tìm thấy API.',404);
 }catch(error){if(request.body&&!request.bodyUsed){const rejected=request.body.getReader();let discarded=0;try{while(true){const part=await rejected.read();if(part.done)break;discarded+=part.value.byteLength;if(discarded>2*1024*1024){await rejected.cancel();break;}}}catch{}finally{rejected.releaseLock();}}const status=error instanceof HttpError || error instanceof CollectionError || error instanceof AuthError?error.status:error instanceof z.ZodError?400:503;if(status===503)console.error('catalog.request_failed',error instanceof Error?error.message:'Unknown');return Response.json({error:{message:status===503&&!(error instanceof AuthError)?'Thư viện tạm thời chưa sẵn sàng. Vui lòng thử lại.':error instanceof Error?error.message:'Yêu cầu không hợp lệ.'}},{status,headers:{'Cache-Control':'no-store'}});}}
