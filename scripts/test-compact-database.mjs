@@ -55,7 +55,8 @@ await recordListeningCompletion(db,'account:'+user,{novelId:novel,chapterId:part
 assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM listening_completions').get().n,2);
 assert.equal(JSON.parse(sql.prepare('SELECT data FROM novels WHERE id=?').get(novel).data).listeningCount,1);
 sql.prepare("DELETE FROM auth_state WHERE kind='SESSION'").run();await ensureCompactData(db);assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM auth_state WHERE kind='SESSION'").get().n,0);
-for(const table of ['progress','library','collection_items','password_reset_tokens','user_sessions','auth_attempts'])sql.exec('DROP TABLE '+table);
+for(const file of files.filter(f=>Number(f.slice(0,4))===10))sql.exec(readFileSync('drizzle/'+file,'utf8'));
+assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('progress','library','collection_items','password_reset_tokens','user_sessions','auth_attempts')").get().n,0);
 assert.equal((await compactStorageSummary(db)).tableCount,10);
 await ensureCompactData(db);
 sql.prepare('DELETE FROM collections WHERE id=?').run(list);assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM reader_items WHERE kind='collection'").get().n,0);assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM reader_items WHERE kind='favorite'").get().n,1);

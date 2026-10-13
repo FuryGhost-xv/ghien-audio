@@ -8,6 +8,8 @@ Nhánh main chứa ứng dụng quản trị/backend local. Nhánh codex/site-ui
 
 | Bản | Nội dung | Commit | ID phiên bản Sites |
 | --- | --- | --- | --- |
+| 85 | Chuyển dữ liệu sang auth_state/reader_items/completions; vị trí nghe chỉ ở thiết bị, cloud chỉ khi hoàn tất | 602dffd51189dfb0bbc7df3aee2ff715f39ca85e | appgprj_6abd46ead8d08191b5b8579454042a96~appgver_b708e3e481d08191958c1fd2365342be |
+| 84 | Các cải thiện rubric, health, accessibility, dependency và kiểm thử được giữ khi gộp bản compact | df8b5231d5f710c2cacd658084a7ff34ebf34511 | appgprj_6abd46ead8d08191b5b8579454042a96~appgver_1058572a92348191aec816225b07e753 |
 | 83 | Đưa hàng nút nghe PC xuống gần tab danh sách, khoảng cách 150→30px (mốc trước đợt rubric) | 6a25074f2765f6e0640089125b4cedc41bc1752c | appgprj_6abd46ead8d08191b5b8579454042a96~appgver_6dce2263d4bc8191889e1331cfc6b985 |
 | 82 | Hoàn thiện chi tiết PC theo ảnh Vieflix; chương thường không xuống dòng, mobile giữ nguyên | 11081dbde01a1477eac1419db8dea0e3f4ff1518 | appgprj_6abd46ead8d08191b5b8579454042a96~appgver_d298d6b587608191b4cc90ea41a640c3 |
 | 81 | Trang chi tiết PC theo ảnh Vieflix: nền cao, cột thông tin 1/3, tab có biểu tượng, chương dạng nút 7 cột; bản trung gian trước sửa xuống dòng nút đầu tiên | bd41cc136c79b03900b11d433ba5e547e4a77762 | appgprj_6abd46ead8d08191b5b8579454042a96~appgver_2a31a6ed97988191a9d4d444b62ab0fa |
@@ -266,3 +268,11 @@ Hoàn tác dữ liệu bằng nút Hoàn tác bộ truyện xem trước trong a
 - Chỉ PC: padding trên story-main 18→138px, margin trước các tab 150→30px. Hàng nút xuống 120px; các tab/danh sách và bìa giữ vị trí.
 - Build và diff check thành công. Đo DOM production xác nhận khoảng cách hàng nút với tab là 30px. Mobile không thay đổi.
 - Ảnh kiểm chứng: work/detail-actions-spacing/actions-gap-v83.png. Có thể hoàn tác giao diện về bản 82.
+
+## Database thu gọn — schema 0010, 13/10/2026
+
+- Giảm 13→10 bảng nghiệp vụ. Gộp phiên/reset/rate-limit vào auth_state; theo dõi/yêu thích/thành viên danh sách vào reader_items. Không đổi PostgreSQL local hoặc R2.
+- Vị trí đang nghe chỉ localStorage trên thiết bị. Cloud chỉ ghi hoàn tất chương; xếp hạng và số người nghe dựa trên hoàn tất. Thư viện, tài khoản, bình luận, cấu hình và quản trị cloud giữ nguyên.
+- Bản 85 chuyển dữ liệu rồi production admin xác nhận 16 bảng/Đã chuyển dữ liệu, tài khoản còn đăng nhập, 28 truyện/25 hiện/3 ẩn và 5 ưu tiên. Sau đó mới tạo migration 0010 bỏ sáu bảng cũ. Không đưa audio/email kiểm thử lên production.
+- TypeScript, lint, 115 tests/8 files, coverage đạt, chuyển dữ liệu/FK/cascade/idempotence đạt, secret scan không leak và build thành công. Browser xác nhận pause/reload tiếp tục khoảng 17 giây chỉ local; cloud tăng khi ended.
+- Sau 0010 không rollback backend <=84; hoàn tác giao diện bằng commit giữ compact API. Bản 85 chạy được với schema final. Chi tiết: docs/COMPACT_DATABASE.md.
