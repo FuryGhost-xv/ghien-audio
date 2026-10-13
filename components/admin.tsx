@@ -1,6 +1,7 @@
 'use client';
+import {AdminNovelEditor} from './admin-novel-editor';
 import Link from 'next/link';
-import {useEffect,useState,type FormEvent} from 'react';
+import {useEffect,useState} from 'react';
 import {api,useResource,errorMessage} from './api';
 import {Cover,Loading,Notice,EmptyState} from './ui';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from './ui/tabs';
@@ -11,7 +12,7 @@ import type {AdminNovel} from '../lib/admin';
 type Home={config:{mode:'auto'|'priority'|'manual';ids:string[]};revision:number};
 type Dashboard={novels:AdminNovel[];totals:{total:number;visible:number};home:Home;audit:{action:string;target:string;createdAt:string}[]};
 const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
-import {audioReleaseStatus,hasNovelAudio,novelStatusLabel} from '../lib/novel-status';
+import {novelStatusLabel} from '../lib/novel-status';
 export function AdminView(){
  const session=useResource<{user:{name:string;role:string}|null}>('/api/auth/session');
  if(session.loading)return <Loading/>;
@@ -54,25 +55,8 @@ function AdminWorkspace(){
     {!matches.length&&<EmptyState title="Không tìm thấy truyện">Thử tên truyện khác hoặc đổi bộ lọc.</EmptyState>}
     <p className="cloud-admin-help">Ẩn truyện giữ nguyên chương, audio và thư viện đã lưu. Các chỉnh sửa ở đây được giữ khi đồng bộ lại nội dung từ máy local.</p>
    </section></TabsContent>
-   <TabsContent value="history"><section className="panel cloud-admin-panel"><h2>Thao tác gần đây</h2><ul className="cloud-admin-history">{data.audit.map((a,i)=><li key={a.createdAt+i}><strong>{a.action==='home.save'?'Cập nhật trang chủ':a.action==='novel.save'?'Chỉnh sửa truyện':a.action==='admin.bootstrap'?'Thiết lập quản trị viên':a.action==='preview.import'?'Hiển thị bộ truyện xem trước':a.action==='preview.restore'?'Hoàn tác bộ truyện xem trước':a.action}</strong><span>{a.action==='novel.save'?data.novels.find(n=>n.id===a.target)?.title||'Truyện đã gỡ':''}</span><time dateTime={a.createdAt}>{new Date(a.createdAt).toLocaleString('vi-VN')}</time></li>)}</ul>{!data.audit.length&&<p>Chưa có chỉnh sửa nào.</p>}</section></TabsContent>
+   <TabsContent value="history"><section className="panel cloud-admin-panel"><h2>Thao tác gần đây</h2><ul className="cloud-admin-history">{data.audit.map((a,i)=><li key={a.createdAt+i}><strong>{a.action==='home.save'?'Cập nhật trang chủ':a.action==='novel.save'?'Chỉnh sửa truyện':a.action==='chapter.save'?'Cập nhật chương audio':a.action==='admin.bootstrap'?'Thiết lập quản trị viên':a.action==='preview.import'?'Hiển thị bộ truyện xem trước':a.action==='preview.restore'?'Hoàn tác bộ truyện xem trước':a.action}</strong><span>{['novel.save','chapter.save'].includes(a.action)?data.novels.find(n=>n.id===a.target)?.title||'Truyện đã gỡ':''}</span><time dateTime={a.createdAt}>{new Date(a.createdAt).toLocaleString('vi-VN')}</time></li>)}</ul>{!data.audit.length&&<p>Chưa có chỉnh sửa nào.</p>}</section></TabsContent>
   </Tabs>
-  <Dialog open={Boolean(editing)} onOpenChange={open=>{if(!open)setEditing(null);}}><DialogContent className="cloud-admin-editor" showCloseButton={false}><DialogHeader><DialogTitle>Chỉnh sửa truyện</DialogTitle><DialogDescription>Thay đổi thông tin đang hiển thị trên website.</DialogDescription></DialogHeader>{editing&&<NovelEditor key={editing.id} novel={editing} onCancel={()=>setEditing(null)} onSaved={()=>{setEditing(null);setMessage('Đã lưu thông tin truyện.');reload();}}/>}</DialogContent></Dialog>
+  <Dialog open={Boolean(editing)} onOpenChange={open=>{if(!open)setEditing(null);}}><DialogContent className="cloud-admin-editor cloud-admin-editor-wide" showCloseButton={false}><DialogHeader><DialogTitle>Chỉnh sửa truyện</DialogTitle><DialogDescription>Quản lý thông tin, thể loại và các chương nghe trực tiếp trên website.</DialogDescription></DialogHeader>{editing&&<AdminNovelEditor key={editing.id} novel={editing} genres={[...new Set(data.novels.flatMap(n=>n.genres))]} onCancel={()=>setEditing(null)} onSaved={updated=>{setEditing(updated);reload();}}/>}</DialogContent></Dialog>
  </div>;
-}
-function NovelEditor({novel,onCancel,onSaved}:{novel:AdminNovel;onCancel:()=>void;onSaved:()=>void}){
- const [draft,setDraft]=useState({title:novel.title,author:novel.author,alternativeTitle:novel.alternativeTitle||'',description:novel.description,genres:novel.genres.join(', '),tags:novel.tags.join(', '),status:novel.status,audioReleaseStatus:audioReleaseStatus(novel)});
- const [visible,setVisible]=useState(novel.visible),[markUpdated,setMarkUpdated]=useState(false),[busy,setBusy]=useState(false),[failure,setFailure]=useState('');
- const split=(s:string)=>[...new Set(s.split(',').map(v=>v.trim()).filter(Boolean))];
- async function submit(e:FormEvent){e.preventDefault();setBusy(true);setFailure('');try{await api('/api/admin/novels/'+novel.id,{revision:novel.revision,visible,markUpdated,fields:{...draft,alternativeTitle:draft.alternativeTitle||null,genres:split(draft.genres),tags:split(draft.tags)}});onSaved();}catch(cause){setFailure(errorMessage(cause));}finally{setBusy(false);}}
- function change(key:keyof typeof draft,value:string){setDraft({...draft,[key]:value});}
- return <form className="cloud-admin-form" onSubmit={submit}><fieldset disabled={busy}>
-  <label>Tên truyện<input required maxLength={300} value={draft.title} onChange={e=>change('title',e.target.value)}/></label><div className="cloud-admin-form-columns"><label>Tác giả<input maxLength={300} value={draft.author} onChange={e=>change('author',e.target.value)}/></label><label>Tên khác<input maxLength={300} value={draft.alternativeTitle} onChange={e=>change('alternativeTitle',e.target.value)}/></label></div>
-  <label>Mô tả<textarea maxLength={10000} rows={4} value={draft.description} onChange={e=>change('description',e.target.value)}/></label>
-  <div className="cloud-admin-form-columns"><label>Thể loại<input value={draft.genres} onChange={e=>change('genres',e.target.value)}/></label><label>Thẻ truyện<input value={draft.tags} onChange={e=>change('tags',e.target.value)}/></label></div><p className="cloud-admin-help">Ngăn cách các thể loại và thẻ bằng dấu phẩy.</p>
-  {!hasNovelAudio(novel)&&<><label>Trạng thái khi chưa có audio<select value={draft.audioReleaseStatus} onChange={e=>change('audioReleaseStatus',e.target.value)}><option value="UPCOMING">Sắp ra mắt</option><option value="UPDATING">Đang cập nhật</option></select></label><p className="cloud-admin-help">Hiển thị trên bìa và trang chi tiết. Khi có chương audio, truyện sẽ dùng trạng thái phát hành bên dưới.</p></>}
-  <label>Trạng thái phát hành<select value={draft.status} onChange={e=>change('status',e.target.value)}><option value="ONGOING">Đang ra</option><option value="COMPLETED">Trọn bộ</option><option value="PAUSED">Tạm dừng</option></select></label>
-  <label className="cloud-admin-check"><input type="checkbox" checked={visible} onChange={e=>setVisible(e.target.checked)}/>Hiển thị truyện trên website</label><label className="cloud-admin-check"><input type="checkbox" checked={markUpdated} onChange={e=>setMarkUpdated(e.target.checked)}/>Đánh dấu là mới cập nhật</label>
-  {!visible&&<p className="cloud-admin-help">Truyện sẽ tạm ẩn khỏi danh mục và không mở nghe được. Dữ liệu được giữ để hiện lại sau.</p>}
-  {failure&&<Notice>{failure}</Notice>}<div className="cloud-admin-form-actions"><button type="button" className="button button-secondary" onClick={onCancel}>Hủy</button><button type="submit" className="button button-primary">{busy?'Đang lưu…':'Lưu thay đổi'}</button></div>
- </fieldset></form>;
 }

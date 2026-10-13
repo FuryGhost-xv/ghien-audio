@@ -1,3 +1,5 @@
+import { chapterManagement } from './admin-chapters';
+import { standardGenres } from './genres';
 import { importPreviewNovels, restorePreviewNovels } from './preview-import';
 import { currentAccount, AuthError, requireSameOrigin, type Account } from './auth';
 import { z } from 'zod';
@@ -51,12 +53,18 @@ export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,p
  if(path==='admin/home'&&request.method==='POST'){
   const input=z.object({config:homeSchema,revision:z.number().int().nonnegative()}).strict().parse(raw);return saveHome(db,input.config,input.revision,user.id);
  }
+ const chaptersPath=path.match(/^admin\/novels\/([a-f0-9-]+)\/chapters$/);
+ if(chaptersPath)return chapterManagement(db,audio,user,chaptersPath[1],request.method,raw);
  if(path.startsWith('admin/novels/')&&request.method==='POST'){
   const novelId=z.string().uuid().parse(path.slice(13));
   const input=z.object({revision:z.number().int().nonnegative(),visible:z.boolean(),fields,markUpdated:z.boolean().default(false)}).strict().parse(raw);
   const row=await db.prepare('SELECT data,admin_overrides,revision FROM novels WHERE id=?').bind(novelId).first<{data:string;admin_overrides:string;revision:number}>();if(!row)throw new AuthError('Không tìm thấy truyện.',404);
   if(row.revision!==input.revision)throw new AuthError('Truyện vừa được thay đổi. Hãy tải lại trước khi lưu.',409);
   const before=JSON.parse(row.data),overrides=JSON.parse(row.admin_overrides),patch:Record<string,unknown>={};
+  const genreRows=await db.prepare('SELECT data FROM novels').all<{data:string}>();
+  const allowedGenres=new Set([...standardGenres,...genreRows.results.flatMap(r=>(JSON.parse(r.data).genres||[]) as string[])]);
+  if(input.fields.genres.some(g=>!allowedGenres.has(g)))throw new AuthError('Hãy chọn thể loại trong danh sách.');
+  input.fields.genres=[...new Set(input.fields.genres)];
   for(const [key,value] of Object.entries(input.fields))if(JSON.stringify(value)!==JSON.stringify(before[key]??(key==='alternativeTitle'?null:undefined)))patch[key]=value;
   const now=new Date().toISOString();if(input.markUpdated)patch.updatedAt=now;
   const after={...before,...patch},merged={...overrides,...patch};

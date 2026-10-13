@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm';
 import { sqliteTable, text, real, integer, index, primaryKey, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 export const novels = sqliteTable('novels', { id: text('id').primaryKey(), data: text('data').notNull(),visible:integer('visible').notNull().default(1),adminOverrides:text('admin_overrides').notNull().default('{}'),revision:integer('revision').notNull().default(0) });
 export const chapters = sqliteTable('chapters', {
   id: text('id').primaryKey(), novelId: text('novel_id').notNull().references(() => novels.id, { onDelete: 'cascade' }),
   data: text('data').notNull(), audioKey: text('audio_key').notNull(),
-});
+  managedBy: text('managed_by').notNull().default('publisher'), revision: integer('revision').notNull().default(0),
+}, table => [uniqueIndex('chapters_novel_number').on(table.novelId, sql`json_extract(${table.data}, '$.number')`)]);
 export const progress = sqliteTable('progress', {
   listener: text('listener').notNull(), chapterId: text('chapter_id').notNull().references(() => chapters.id, { onDelete: 'cascade' }),
   position: real('position').notNull(), updatedAt: text('updated_at').notNull(),

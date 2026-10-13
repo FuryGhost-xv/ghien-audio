@@ -110,7 +110,7 @@ export function NovelDetailView({ novelId }: { novelId: string }) {
               const current = player.track?.chapter.id === chapter.id;
               const playing = current && player.playing;
               return <button key={chapter.id} className={`story-chapter ${current ? 'is-current' : ''}`} disabled={!chapter.audioUrl} aria-label={`${playing ? 'Tạm dừng' : 'Phát'} chương ${chapter.number}: ${chapter.title}`} onClick={() => current ? player.toggle() : player.play(novel, chapter, chapters, chapterProgress?.positionSeconds || 0)}>
-                <span className="story-chapter-top"><span>Chương {String(chapter.number).padStart(2, '0')}</span><Icon name={playing ? 'pause' : 'play'} size={18}/></span>
+                <span className="story-chapter-top"><span>{chapter.number === 0 ? 'Chương 0 · Nghe thử' : 'Chương ' + String(chapter.number).padStart(2, '0')}</span><Icon name={playing ? 'pause' : 'play'} size={18}/></span>
                 <strong>{chapter.title}</strong>
                 <span className="story-chapter-meta"><span>{chapter.audioUrl ? clock(chapter.durationSeconds) : 'Đang chuẩn bị'}</span>{chapter.publishedAt && <span>{dateLabel(chapter.publishedAt)}</span>}</span>
                 {chapterProgress && <span className="story-chapter-progress"><span>Đã nghe {clock(chapterProgress.positionSeconds)}</span><i><b style={{width:`${Math.min(100, chapterProgress.positionSeconds / Math.max(chapterProgress.durationSeconds, 1) * 100)}%`}}/></i></span>}
