@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { commentsAction, profileAction, memberBadgeAction, uploadProfileImage, readProfileImage } from '../../lib/community';
+import { commentsAction } from '../../features/comments/server/comments';
+import { profileAction, memberBadgeAction, uploadProfileImage, readProfileImage } from '../../features/accounts/server/profile';
 import { createDatabase, createBucket, seedNovel, seedChapter, seedUser, signIn, NOVEL, OTHER_NOVEL, CHAPTER, USER_A, USER_B } from '../support/storage';
 import { request, runtime, ORIGIN } from '../support/runtime';
 let store:ReturnType<typeof createDatabase>,storage:ReturnType<typeof createBucket>;

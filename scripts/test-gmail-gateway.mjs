@@ -4,7 +4,7 @@ import {readFileSync,mkdirSync} from 'node:fs';
 import vm from 'node:vm';
 import {build} from 'esbuild';
 mkdirSync('outputs',{recursive:true});
-await build({entryPoints:['lib/reset-mail.ts'],outfile:'outputs/gateway-test.mjs',bundle:true,platform:'node',format:'esm'});
+await build({entryPoints:['features/accounts/server/reset-mail.ts'],outfile:'outputs/gateway-test.mjs',bundle:true,platform:'node',format:'esm'});
 const {sendPasswordResetEmail,validGatewayUrl}=await import('../outputs/gateway-test.mjs');
 const secret='a'.repeat(64),origin='https://ghien-audio.daithien-long-tanlon.chatgpt.site';
 let now=Date.now(),quota=100,sent=[],locked=false,failSend=false;

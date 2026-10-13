@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { authAction, currentAccount, listenerIdentity, requireSameOrigin } from '../../lib/auth';
-import { readCollections, writeCollection } from '../../lib/collections';
-import { hashPassword } from '../../lib/password-crypto';
+import { authAction, currentAccount, listenerIdentity, requireSameOrigin } from '../../features/accounts/server/auth';
+import { readCollections, writeCollection } from '../../features/library/server/collections';
+import { hashPassword } from '../../features/accounts/server/password-crypto';
 import { runtime, request, ORIGIN, digest } from '../support/runtime';
 import { createDatabase, seedNovel, seedChapter, seedUser, signIn, NOVEL, OTHER_NOVEL, CHAPTER, USER_A, USER_B } from '../support/storage';
 

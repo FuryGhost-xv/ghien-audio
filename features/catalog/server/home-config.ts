@@ -1,0 +1,22 @@
+import { z } from 'zod';
+import { AuthError } from '../../accounts/server/auth-error';
+
+export const homeSchema=z.object({mode:z.enum(['auto','priority','manual']),ids:z.array(z.string().uuid()).max(200)}).strict();
+
+export async function readHome(db:D1Database,audio:R2Bucket){
+ const saved=await db.prepare("SELECT value,revision FROM site_settings WHERE key='home_recent'").first<{value:string;revision:number}>();
+ if(saved)return {config:homeSchema.parse(JSON.parse(saved.value)),revision:saved.revision};
+ const legacy=await audio.get('settings/home-recent.json');return {config:homeSchema.parse(legacy?await legacy.json():{mode:'auto',ids:[]}),revision:0};
+}
+
+export async function saveHome(db:D1Database,raw:unknown,revision:number,actor:string){
+ const config=homeSchema.parse(raw);if(new Set(config.ids).size!==config.ids.length)throw new AuthError('Không được chọn trùng truyện.');
+ if(config.ids.length){const existing=await db.batch(config.ids.map(id=>db.prepare('SELECT id FROM novels WHERE id=?').bind(id)));if(existing.some(result=>!result.results.length))throw new AuthError('Một truyện đã bị gỡ. Hãy tải lại danh sách.');}
+ const now=new Date().toISOString();
+ const saved=await db.batch([
+ db.prepare("INSERT INTO site_settings(key,value,revision,updated_at) SELECT 'home_recent',?,1,? WHERE (?=0 OR EXISTS (SELECT 1 FROM site_settings WHERE key='home_recent')) ON CONFLICT(key) DO UPDATE SET value=?,revision=site_settings.revision+1,updated_at=? WHERE site_settings.revision=?").bind(JSON.stringify(config),now,revision,JSON.stringify(config),now,revision),
+ db.prepare("INSERT INTO admin_audit(id,actor,action,target,details,created_at) SELECT ?,?,'home.save','home_recent',?,? WHERE changes()=1").bind(crypto.randomUUID(),actor,JSON.stringify(config),now)
+ ]);
+ if(!saved[0].meta.changes)throw new AuthError('Có người vừa thay đổi cấu hình. Hãy tải lại trước khi lưu.',409);
+ return {config,revision:revision+1,message:'Đã cập nhật trang chủ.'};
+}

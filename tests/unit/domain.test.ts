@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeDisplayName, displayNameLength, displayNameError } from '../../lib/display-name';
-import { catalogPage } from '../../lib/catalog-pagination';
-import { recentPriorities, selectRecent } from '../../lib/home-recent';
-import { audioReleaseStatus, hasNovelAudio, novelStatusLabel } from '../../lib/novel-status';
-import { memberBadge, MEMBER_BADGES } from '../../lib/member-badges';
-import { standardGenres } from '../../lib/genres';
+import { normalizeDisplayName, displayNameLength, displayNameError } from '../../features/accounts/domain/display-name';
+import { catalogPage } from '../../features/catalog/domain/catalog-pagination';
+import { recentPriorities, selectRecent } from '../../features/catalog/domain/home-recent';
+import { audioReleaseStatus, hasNovelAudio, novelStatusLabel } from '../../features/novels/domain/novel-status';
+import { memberBadge, MEMBER_BADGES } from '../../features/accounts/domain/member-badges';
+import { standardGenres } from '../../features/catalog/domain/genres';
 import { cn } from '../../lib/utils';
-import { profileImageUrl } from '../../lib/community';
-import { hashPassword, verifyPassword } from '../../lib/password-crypto';
+import { profileImageUrl } from '../../features/accounts/domain/profile-image';
+import { hashPassword, verifyPassword } from '../../features/accounts/server/password-crypto';
 
 describe('U-NAME: Vietnamese names and visible character rules', () => {
   it('normalizes decomposed Vietnamese to NFC and trims boundaries', () => {

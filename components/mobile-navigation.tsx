@@ -5,7 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Menu, SlidersHorizontal, X } from 'lucide-react';
 import { BrandMark, Icon, type IconName } from './icons';
-import { useResource, type Novel } from './api';
+import { useResource } from '../shared/hooks/use-resource';
+import { type Novel } from '../features/novels/types';
 import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogClose } from './ui/dialog';
 
 export function MobileHeaderMenu({ isAdmin }: { isAdmin: boolean }) {

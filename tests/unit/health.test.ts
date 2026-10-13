@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { healthResponse } from '../../lib/health';
+import { healthResponse } from '../../server/health';
 import { createDatabase, createBucket } from '../support/storage';
 describe('U-HEALTH: dependency readiness with bounded response',()=>{
   it('requires migrated tables and available R2; missing probe object is healthy',async()=>{

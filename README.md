@@ -1,8 +1,21 @@
 # Ghiền Audio
 
-Website truyện audio: React/App Router qua Vinext, Cloudflare Worker, D1 và R2. Tài khoản, thư viện/tiến độ, bình luận/hồ sơ và quản trị truyện/chương MP3.
+Website truyện audio: React/App Router qua Vinext, Cloudflare Worker, D1 và R2. Tài khoản, thư viện, tiến độ nghe trên thiết bị, bình luận/hồ sơ và quản trị truyện/chương MP3.
 
 Hồ sơ và các kiểm tra theo rubric CNPM: [docs/rubric/README.md](docs/rubric/README.md). Cài Node 24, chạy npm ci, npm run check; browser E2E cần build, npx playwright install chromium và npm run test:e2e. Gitleaks8.30.1 cần trên PATH hoặc GITLEAKS_BIN. Kết quả và giới hạn hiện tại xem VERIFICATION.md, không tự xác nhận đạt toàn rubric.
+
+## Tìm và sửa mã nguồn
+
+Xem [bản đồ mã nguồn và quy tắc kiến trúc](docs/ARCHITECTURE.md).
+
+- `app/`: trang theo URL, layout, CSS và điểm vào API.
+- `features/`: tài khoản, danh mục, truyện, nghe audio, bình luận, thư viện, quản trị và đồng bộ từ local.
+- `components/`: giao diện dùng chung, bao gồm `components/ui/`.
+- `shared/`: HTTP client, hook tải dữ liệu và định dạng.
+- `server/`: điều phối API, lỗi HTTP và health.
+- `db/`: binding D1/R2, schema và chuyển đổi dữ liệu; `drizzle/` giữ các migration đã phát hành.
+
+Kiểm tra nhanh: `npm run typecheck`, `npm test`, `npm run build`. Quy tắc ESLint chặn import server/database vào phần chạy trên trình duyệt. Không đổi URL trang/API khi di chuyển tệp.
 
 ## Prerequisites
 
@@ -40,12 +53,12 @@ Local tool usage metrics are disabled by default. Set `WRANGLER_SEND_METRICS=tru
 
 ## Included Shape
 
-- edit site code under `app/`
+- pages and API entrypoints live in `app/`; feature implementations live in `features/`
 - `app/chatgpt-auth.ts` provides optional dispatch-owned ChatGPT sign-in helpers
 - `.openai/hosting.json` declares optional Sites D1 and R2 bindings
 - `vite.config.ts` simulates declared bindings for local development
 - `db/index.ts` reads the D1 binding from the Cloudflare Worker environment
-- `db/schema.ts` starts intentionally empty
+- `db/schema.ts` defines the 10 application tables; migrations are tracked under `drizzle/`
 - `@cloudflare/workers-types` provides Worker types; `cloudflare-env.d.ts` declares optional `DB`/`BUCKET` bindings—update these declarations if binding names change
 - `examples/d1/` contains an optional D1 example surface
 - `drizzle.config.ts` supports local migration generation when needed

@@ -4,7 +4,7 @@ import {readFileSync,readdirSync,mkdirSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {build} from 'esbuild';
 mkdirSync('outputs',{recursive:true});
-await build({entryPoints:['lib/compact-data.ts','lib/listening-completions.ts','lib/collections.ts'],outdir:'outputs/compact-tests',bundle:true,platform:'node',format:'esm'});
+await build({entryPoints:['db/compact-data.ts','features/listening/server/listening-completions.ts','features/library/server/collections.ts'],outdir:'outputs/compact-tests',bundle:true,platform:'node',format:'esm'});
 const {ensureCompactData,compactStorageSummary}=await import('../outputs/compact-tests/compact-data.js');
 const {recordListeningCompletion}=await import('../outputs/compact-tests/listening-completions.js');
 const {readCollections,writeCollection}=await import('../outputs/compact-tests/collections.js');

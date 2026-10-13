@@ -276,3 +276,8 @@ Hoàn tác dữ liệu bằng nút Hoàn tác bộ truyện xem trước trong a
 - Bản 85 chuyển dữ liệu rồi production admin xác nhận 16 bảng/Đã chuyển dữ liệu, tài khoản còn đăng nhập, 28 truyện/25 hiện/3 ẩn và 5 ưu tiên. Sau đó mới tạo migration 0010 bỏ sáu bảng cũ. Không đưa audio/email kiểm thử lên production.
 - TypeScript, lint, 115 tests/8 files, coverage đạt, chuyển dữ liệu/FK/cascade/idempotence đạt, secret scan không leak và build thành công. Browser xác nhận pause/reload tiếp tục khoảng 17 giây chỉ local; cloud tăng khi ended.
 - Sau 0010 không rollback backend <=84; hoàn tác giao diện bằng commit giữ compact API. Bản 85 chạy được với schema final. Chi tiết: docs/COMPACT_DATABASE.md.
+
+
+## 2026-10-14 — Tổ chức mã nguồn theo tính năng
+
+Gom code vào accounts, catalog, novels, listening, comments, library, admin và publishing; tách kiểu dữ liệu, helper browser, API handlers và binding D1/R2. Thêm bản đồ mã nguồn, quy tắc phụ thuộc ESLint và hướng dẫn contributor. Không đổi giao diện, URL, schema/migration hoặc behavior lưu tiến độ nghe. TypeScript/lint/build, 115 tests, 10 browser tests, compact DB, duplication và secret scan đạt. Chủ dự án yêu cầu cập nhật GitHub và triển khai bản này; các lần cập nhật GitHub sau vẫn chỉ thực hiện khi có yêu cầu.

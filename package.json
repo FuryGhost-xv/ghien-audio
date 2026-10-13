@@ -18,7 +18,7 @@
     "test:e2e": "playwright test",
     "security:secrets": "node scripts/scan-secrets.mjs",
     "check": "npm run typecheck && npm run lint && npm run test:coverage && npm run security:secrets && npm run build",
-    "quality:duplication": "jscpd app components lib --ignore **/ui/** --reporters json --output outputs/duplication --threshold 3"
+    "quality:duplication": "jscpd app features components shared server db lib --ignore **/ui/** --reporters json --output outputs/duplication --threshold 3"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

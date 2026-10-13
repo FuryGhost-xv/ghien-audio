@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as routes from '../../app/api/[...path]/route';
-import type { Novel, Chapter } from '../../components/api';
+import type { Novel, Chapter } from '../../features/novels/types';
 import { runtime, request, ORIGIN } from '../support/runtime';
 import { createDatabase, createBucket, seedNovel, seedChapter, seedUser, signIn, novelData, NOVEL, OTHER_NOVEL, CHAPTER, DRAFT, USER_A, USER_B, AUDIO_KEY, DRAFT_KEY } from '../support/storage';
 let store:ReturnType<typeof createDatabase>,storage:ReturnType<typeof createBucket>;

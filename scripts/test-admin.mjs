@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
-import {selectRecent} from '../lib/home-recent.ts';
+import { selectRecent } from '../features/catalog/domain/home-recent.ts';
 const previous=existsSync('outputs/admin-ui-test.json')?JSON.parse(readFileSync('outputs/admin-ui-test.json','utf8')):null;
 const base='http://127.0.0.1:3011',token=readFileSync('outputs/admin-test-token.txt','utf8').trim(),pass=previous?.password||'Test-'+randomBytes(18).toString('hex');
 const admin={jar:new Map(),email:previous?.email||'admin-test-'+randomUUID()+'@example.invalid'},reader={jar:new Map(),email:'reader-test-'+randomUUID()+'@example.invalid'},guest={jar:new Map()};

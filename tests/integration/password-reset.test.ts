@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { preparePasswordReset, deliverPasswordReset, resetPassword } from '../../lib/password-reset';
-import { verifyPassword, hashPassword } from '../../lib/password-crypto';
+import { preparePasswordReset, deliverPasswordReset, resetPassword } from '../../features/accounts/server/password-reset';
+import { verifyPassword, hashPassword } from '../../features/accounts/server/password-crypto';
 import { createDatabase, seedUser, signIn, USER_A, USER_B } from '../support/storage';
 import { digest, request } from '../support/runtime';
-import type { MailConfiguration } from '../../lib/reset-mail';
+import type { MailConfiguration } from '../../features/accounts/server/reset-mail';
 let store:ReturnType<typeof createDatabase>;
 const config:MailConfiguration={provider:'smtp2go',apiKey:'api-'+ 'x'.repeat(32),sender:'sender@example.invalid',siteOrigin:'https://example.invalid'};
 const password='Reset-QA-password-2026';

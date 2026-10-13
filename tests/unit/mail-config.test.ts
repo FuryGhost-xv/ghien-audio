@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { catalogStore, mailConfiguration, publisherToken } from '../../lib/catalog-store';
-import { validGatewayUrl, sendPasswordResetEmail } from '../../lib/reset-mail';
+import { catalogStore } from '../../db/storage';
+import { mailConfiguration } from '../../features/accounts/server/mail-configuration';
+import { publisherToken } from '../../features/publishing/server/token';
+import { validGatewayUrl, sendPasswordResetEmail } from '../../features/accounts/server/reset-mail';
 import { runtime } from '../support/runtime';
 
 const smtp = {apiKey:'api-'+ 'x'.repeat(32),sender:'sender@example.invalid',siteOrigin:'https://example.invalid'};

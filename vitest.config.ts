@@ -15,8 +15,8 @@ export default defineConfig({
       reporter: ['text', 'json-summary', 'html', 'lcov'],
       reportsDirectory: 'coverage',
       // All owned business modules remain in the denominator, including untested code.
-      include: ['lib/*.ts'],
-      exclude: ['lib/*.d.ts', 'lib/connectors.ts', 'lib/connector-context.ts', 'lib/preview-novels.ts'],
+      include: ['features/*/server/*.ts', 'features/*/domain/*.ts', 'db/compact-data.ts', 'db/storage.ts', 'server/*.ts', 'lib/utils.ts'],
+      exclude: ['lib/*.d.ts', 'lib/connectors.ts', 'lib/connector-context.ts', 'features/admin/data/preview-novels.ts'],
       thresholds: { lines: 70, statements: 70, functions: 70, branches: 70 },
     },
   },

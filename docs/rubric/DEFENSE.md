@@ -77,14 +77,14 @@ Các vị trí dưới đây là gợi ý ôn tập, không phải bộ câu h�
 | --- | --- | --- |
 | `components/shell.tsx`, `player-context.tsx` | Provider nằm ở đâu? Vì sao audio có thể sống qua client navigation? localStorage key tách identity thế nào? | Luồng render/refs/save/restore, test navigation và reload. |
 | `app/api/[...path]/route.ts` — catalog/catalog-all/novels | Catalog visible và 45 truyện/trang khác nhau ra sao? Chương nháp bị lọc ở đâu? | Query/filter/sort; test trang 0/45/46/90/91 và chapter status. |
-| `lib/novel-status.ts` | Có audio dựa vào gì? Preview/default label và trạng thái Đang ra/Trọn bộ/Tạm dừng áp dụng khi nào? | `hasNovelAudio`, `audioReleaseStatus`, `novelStatusLabel`; AC 0 chương/chương publish. |
-| `lib/auth.ts`, `password-crypto.ts` | Session token và password có vai trò khác nhau thế nào? Same-origin bảo vệ thao tác nào? Rate limit tính theo gì? | Hàm thật + schema/cookie/rateLimit và test; không đoán thuật toán nếu chưa đọc. |
-| `lib/admin.ts`, `admin-chapters.ts` | Quyền admin được kiểm tra trước mutation ở đâu? Revision tránh lost update thế nào? Trùng số chương bị chặn ra sao? | `requireAdmin`, input schema, revision/batch/unique migration, 401/403/409 tests. |
-| `lib/admin-chapters.ts` — upload | Vì sao có giới hạn 50 MB, kiểm tra kiểu/byte đầu, dung lượng stream và ownership? Khi upload thất bại dọn gì? | `MAX_AUDIO_BYTES`, `uploadChapterAudio`, negative/partial upload tests. |
+| `features/novels/domain/novel-status.ts` | Có audio dựa vào gì? Preview/default label và trạng thái Đang ra/Trọn bộ/Tạm dừng áp dụng khi nào? | `hasNovelAudio`, `audioReleaseStatus`, `novelStatusLabel`; AC 0 chương/chương publish. |
+| `features/accounts/server/auth.ts`, `password-crypto.ts` | Session token và password có vai trò khác nhau thế nào? Same-origin bảo vệ thao tác nào? Rate limit tính theo gì? | Hàm thật + schema/cookie/rateLimit và test; không đoán thuật toán nếu chưa đọc. |
+| `features/admin/server/admin.ts`, `admin-chapters.ts` | Quyền admin được kiểm tra trước mutation ở đâu? Revision tránh lost update thế nào? Trùng số chương bị chặn ra sao? | `requireAdmin`, input schema, revision/batch/unique migration, 401/403/409 tests. |
+| `features/admin/server/admin-chapters.ts` — upload | Vì sao có giới hạn 50 MB, kiểm tra kiểu/byte đầu, dung lượng stream và ownership? Khi upload thất bại dọn gì? | `MAX_AUDIO_BYTES`, `uploadChapterAudio`, negative/partial upload tests. |
 | API public media và admin media | Ai được đọc nháp? Vì sao Range cần 206/Content-Range? Audio hidden/published được lọc thế nào? | Query guards/R2 range/headers và HTTP test. |
 | API sync, `managed_by` migration | Local publisher sync có thể ghi đè chương cloud không? metadata admin được giữ ở đâu? | Guards cloudIds/number/delete, `admin_overrides`, regression test. |
-| `lib/collections.ts`, `auth.ts` mergeGuest | Guest data nhập vào tài khoản thế nào? Tránh đọc dữ liệu tài khoản khác ra sao? | actor identity, query bindings, limits, timestamps, multi-account test. |
-| `lib/community.ts`, profile/comments UI | Chủ bình luận có sửa/gỡ được gì? Nhãn/ảnh hồ sơ lấy nguồn nào? | Quyền/validation/ownership, media MIME/key, tests. |
+| `features/library/server/collections.ts`, `auth.ts` mergeGuest | Guest data nhập vào tài khoản thế nào? Tránh đọc dữ liệu tài khoản khác ra sao? | actor identity, query bindings, limits, timestamps, multi-account test. |
+| `features/comments/server/comments.ts`, profile/comments UI | Chủ bình luận có sửa/gỡ được gì? Nhãn/ảnh hồ sơ lấy nguồn nào? | Quyền/validation/ownership, media MIME/key, tests. |
 | `.openai/hosting.json`, scripts, build artifact | D1/R2 binding, secret, runtime/local profile nằm ở đâu? Sites deploy khác build thế nào? | Hosting config, env schema, build/run/deploy logs và rollback record. |
 | `app/globals.css`, detail UI | Breakpoint PC/mobile và container query đảm bảo gì? Vì sao v83 chỉ đổi khoảng cách nút PC? | Rule cụ thể, screenshot/DOM measurements từng viewport, keyboard/overflow check. |
 

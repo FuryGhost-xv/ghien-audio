@@ -6,9 +6,24 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   // Preserve the validated native-audio frontend's lint policy when porting it.
-  { files: ["components/*.{ts,tsx}"], rules: {
+  { files: ["components/*.{ts,tsx}", "features/**/components/*.{ts,tsx}", "shared/hooks/*.ts"], rules: {
     "react-hooks/set-state-in-effect": "off", "react-hooks/refs": "off", "@next/next/no-img-element": "off",
   } },
+  // Keep browser code independent of secrets, D1 and server handlers.
+  {
+    files: ["components/**/*.{ts,tsx}", "features/**/components/**/*.{ts,tsx}", "features/**/client/**/*.ts", "features/**/domain/**/*.ts", "shared/**/*.{ts,tsx}"],
+    rules: { "no-restricted-imports": ["error", { patterns: [{
+      group: ["**/server/**", "@/server/**", "**/db/**", "@/db/**", "cloudflare:workers", "node:*", "next/headers", "next/server"],
+      message: "Browser/domain code uses feature types and HTTP APIs; server and database code stay on the Worker.",
+    }] }] },
+  },
+  {
+    files: ["features/**/server/**/*.ts", "server/**/*.ts", "db/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: [{
+      group: ["**/components/**", "@/components/**", "**/client/**", "**/shared/hooks/**", "**/shared/api/client"],
+      message: "Server handlers use feature models; do not depend on React components or browser helpers.",
+    }] }] },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

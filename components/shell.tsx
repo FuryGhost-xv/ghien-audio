@@ -6,12 +6,12 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { MobileHeaderMenu, MobileNavigation } from './mobile-navigation';
 import { ChevronLeft } from 'lucide-react';
 import { BrandMark, Icon, type IconName } from './icons';
-import { HeaderGenres } from './header-genres';
-import { AccountMenu } from './account-menu';
-import { SearchSuggestions } from './search-suggestions';
-import { GlobalPlayer } from './player';
-import { useResource } from './api';
-import { PlayerProvider } from './player-context';
+import { HeaderGenres } from '../features/catalog/components/header-genres';
+import { AccountMenu } from '../features/accounts/components/account-menu';
+import { SearchSuggestions } from '../features/catalog/components/search-suggestions';
+import { GlobalPlayer } from '../features/listening/components/player';
+import { useResource } from '../shared/hooks/use-resource';
+import { PlayerProvider } from '../features/listening/components/player-context';
 
 const nav: { href: string; label: string; icon: IconName }[] = [
   { href: '/', label: 'Trang chủ', icon: 'home' },

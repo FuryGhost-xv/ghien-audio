@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync,mkdirSync} from 'node:fs';
 import {build} from 'esbuild';
 mkdirSync('outputs',{recursive:true});
-await build({entryPoints:['lib/password-reset.ts','lib/password-crypto.ts','lib/reset-mail.ts'],outdir:'outputs/reset-tests',bundle:true,platform:'node',format:'esm'});
+await build({entryPoints:['features/accounts/server/password-reset.ts','features/accounts/server/password-crypto.ts','features/accounts/server/reset-mail.ts'],outdir:'outputs/reset-tests',bundle:true,platform:'node',format:'esm'});
 const {preparePasswordReset,deliverPasswordReset,resetPassword}=await import('../outputs/reset-tests/password-reset.js');
 const {hashPassword,verifyPassword}=await import('../outputs/reset-tests/password-crypto.js');
 const {sendPasswordResetEmail}=await import('../outputs/reset-tests/reset-mail.js');

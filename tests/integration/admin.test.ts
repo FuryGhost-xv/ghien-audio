@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { adminAction, bootstrapAdmin, readHome, saveHome, requireAdmin } from '../../lib/admin';
-import { chapterManagement, uploadChapterAudio, readAdminChapterAudio } from '../../lib/admin-chapters';
-import { importPreviewNovels, restorePreviewNovels } from '../../lib/preview-import';
-import { previewNovels, replacedPreviewIds } from '../../lib/preview-novels';
+import { adminAction, bootstrapAdmin, requireAdmin } from '../../features/admin/server/admin';
+import { readHome, saveHome } from '../../features/catalog/server/home-config';
+import { chapterManagement, uploadChapterAudio, readAdminChapterAudio } from '../../features/admin/server/admin-chapters';
+import { importPreviewNovels, restorePreviewNovels } from '../../features/admin/server/preview-import';
+import { previewNovels, replacedPreviewIds } from '../../features/admin/data/preview-novels';
 import { createDatabase, createBucket, seedNovel, seedChapter, seedUser, signIn, novelData, NOVEL, OTHER_NOVEL, CHAPTER, DRAFT, USER_A, USER_B, AUDIO_KEY } from '../support/storage';
 import { request, runtime, ORIGIN } from '../support/runtime';
 let store:ReturnType<typeof createDatabase>,storage:ReturnType<typeof createBucket>;

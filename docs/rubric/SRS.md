@@ -42,7 +42,7 @@ Khách nhập tên truyện/alias/tác giả/thể loại/tag, chọn thể lo�
 - AC3: lọc trạng thái/thể loại trên trang search; sắp xếp tên dùng locale `vi`, nghe nhiều dùng `listeningCount` từ metadata. Catalog endpoint hiện chỉ lấy 200 dòng mới nhất trước khi lọc; đây là giới hạn được công bố, không phải tìm toàn DB.
 - AC4: `/api/catalog/all` chia trang 45 truyện, tổng/trang nhất quán; trang sai định dạng hoặc ngoài biên được clamp.
 
-Truy vết: `P:app/api/[...path]/route.ts` nhánh `catalog`, `catalog/all`; `P:lib/catalog-pagination.ts`; `P:components/search.tsx`, `all-novels.tsx`, `search-suggestions.tsx`. Lưu ý sort `recent` ở search giữ thứ tự API rowid, chưa bảo đảm `updatedAt` mới nhất — nợ TD-02.
+Truy vết: `P:app/api/[...path]/route.ts` nhánh `catalog`, `catalog/all`; `P:features/catalog/domain/catalog-pagination.ts`; `P:features/catalog/components/search.tsx`, `all-novels.tsx`, `search-suggestions.tsx`. Lưu ý sort `recent` ở search giữ thứ tự API rowid, chưa bảo đảm `updatedAt` mới nhất — nợ TD-02.
 
 ### P-02 — Chi tiết truyện và phân biệt truyện xem trước
 
@@ -50,7 +50,7 @@ Truy vết: `P:app/api/[...path]/route.ts` nhánh `catalog`, `catalog/all`; `P:l
 - AC2: truyện không có audio hiện “Sắp ra mắt” hoặc “Đang cập nhật” theo `audioReleaseStatus/isPreview`; không hiển thị nút phát như có MP3.
 - AC3: truyện có audio dùng nhãn trạng thái ONGOING/COMPLETED/PAUSED; `chapterCount` phản ánh chương đã publish có key.
 
-Truy vết: `P:app/novels/[id]/page.tsx`; `P:components/novel-detail.tsx`; `P:lib/novel-status.ts`; API nhánh `novels/`.
+Truy vết: `P:app/novels/[id]/page.tsx`; `P:features/novels/components/novel-detail.tsx`; `P:features/novels/domain/novel-status.ts`; API nhánh `novels/`.
 
 ### P-03 — Phát audio liên tục và điều khiển
 
@@ -68,7 +68,7 @@ Truy vết: `P:components/shell.tsx`, `player-context.tsx` (`play`, `seek`, `sav
 - AC3: GET chỉ trả progress của listener hiện tại, tối đa 100 item gần đây. Local storage giới hạn 100 chapter; lỗi storage hoặc network có thông báo đồng bộ rõ ràng.
 - AC4: tiếp tục chapter gần kết thúc (còn dưới 5 giây) có thể bắt đầu lại từ 0 theo player; thời lượng đang nghe lấy loadedmetadata. Reset/xóa storage làm mất fallback trên thiết bị.
 
-Truy vết: `P:components/player-context.tsx`, `listening.tsx`; API nhánh `progress`; `P:lib/auth.ts:listenerIdentity`.
+Truy vết: `P:features/listening/components/player-context.tsx`, `listening.tsx`; API nhánh `progress`; `P:features/accounts/server/auth.ts:listenerIdentity`.
 
 ### P-05 — Theo dõi và yêu thích
 
@@ -76,7 +76,7 @@ Truy vết: `P:components/player-context.tsx`, `listening.tsx`; API nhánh `prog
 - AC2: truyện không tồn tại/ẩn bị từ chối khi thay đổi; GET chỉ trả dữ liệu của listener hiện tại và truyện visible.
 - AC3: POST khác Origin bị từ chối; không nhận listener do client chọn.
 
-Truy vết: API nhánh `library`; `P:components/collection.tsx`, `novel-detail.tsx`; `P:db/schema.ts:library`.
+Truy vết: API nhánh `library`; `P:features/library/components/collection.tsx`, `novel-detail.tsx`; `P:db/schema.ts:library`.
 
 ### P-06 — Tạo và quản lý danh sách riêng
 
@@ -84,7 +84,7 @@ Truy vết: API nhánh `library`; `P:components/collection.tsx`, `novel-detail.t
 - AC2: tối đa 50 danh sách/listener và 200 truyện/danh sách. Thêm lại một truyện đã có không nhân đôi; batch items loại ID trùng và kiểm tra truyện visible.
 - AC3: danh sách không thuộc listener trả 404; xóa cascade item; truyện bị ẩn không hiện trong kết quả đọc.
 
-Truy vết: `P:lib/collections.ts:readCollections/writeCollection`; `P:components/reading-lists.tsx`; API `collections`.
+Truy vết: `P:features/library/server/collections.ts:readCollections/writeCollection`; `P:features/library/components/reading-lists.tsx`; API `collections`.
 
 ### P-07 — Đăng ký, đăng nhập, đăng xuất và nhập dữ liệu khách
 
@@ -93,7 +93,7 @@ Truy vết: `P:lib/collections.ts:readCollections/writeCollection`; `P:component
 - AC3: giới hạn cửa sổ 15 phút: 10 lần/email; IP 10 đăng ký hoặc 50 đăng nhập; vượt trả 429. POST thiếu/khác Origin bị từ chối.
 - AC4: khi `importGuest=true`, chỉ merge progress/library/collections của cookie khách trên browser hiện tại; progress mới hơn được giữ, tên list trùng được hợp nhất trong giới hạn. Sau merge xoay cookie khách; logout thu hồi session hiện tại và tạo danh tính khách mới.
 
-Truy vết: `P:lib/auth.ts`, `password-crypto.ts`, `display-name.ts`; `P:components/account.tsx`, `account-menu.tsx`; API `auth/*`.
+Truy vết: `P:features/accounts/server/auth.ts`, `password-crypto.ts`, `display-name.ts`; `P:features/accounts/components/account.tsx`, `account-menu.tsx`; API `auth/*`.
 
 ### P-08 — Khôi phục mật khẩu qua email
 
@@ -102,7 +102,7 @@ Truy vết: `P:lib/auth.ts`, `password-crypto.ts`, `display-name.ts`; `P:compone
 - AC3: reset hợp lệ đổi hash password 12–128 ký tự, thu hồi mọi session và reset token của user trong D1 batch; yêu cầu đăng nhập lại.
 - AC4: rate limit request IP 10/15 phút, email 3/giờ và 1/phút; redeem IP 20/15 phút. Email delivery lỗi xóa token của lần gửi và log không chứa token/email. Không lấy phản hồi API chung làm bằng chứng thư đã tới inbox.
 
-Truy vết: `P:lib/password-reset.ts`, `reset-mail.ts`, `catalog-store.ts:mailConfiguration`; `P:components/password-recovery.tsx`; `/forgot-password`, `/reset-password`.
+Truy vết: `P:features/accounts/server/password-reset.ts`, `reset-mail.ts`, `catalog-store.ts:mailConfiguration`; `P:features/accounts/components/password-recovery.tsx`; `/forgot-password`, `/reset-password`.
 
 ### P-09 — Hồ sơ cá nhân và nhãn thành viên
 
@@ -111,7 +111,7 @@ Truy vết: `P:lib/password-reset.ts`, `reset-mail.ts`, `catalog-store.ts:mailCo
 - AC3: avatar WebP tĩnh ≤1 MiB, kích thước tối đa 512×512; banner ≤2 MiB, tối đa 1600×1600; đọc đủ stream, kiểm tra header/dimension, tối đa 20 upload/user/giờ; lỗi trả 400/413/429.
 - AC4: ảnh chỉ phục vụ nếu key hiện còn được user tham chiếu. Thống kê profile được tính từ library/comments/progress thực, không nhập client.
 
-Truy vết: `P:lib/community.ts:profileAction/memberBadgeAction/uploadProfileImage/readProfileImage`; `P:lib/member-badges.ts`; `P:components/profile.tsx`, `member-badge-picker.tsx`.
+Truy vết: `P:features/comments/server/comments.ts:profileAction/memberBadgeAction/uploadProfileImage/readProfileImage`; `P:features/accounts/domain/member-badges.ts`; `P:features/accounts/components/profile.tsx`, `member-badge-picker.tsx`.
 
 ### P-10 — Bình luận, trả lời, chỉnh sửa và kiểm duyệt
 
@@ -120,7 +120,7 @@ Truy vết: `P:lib/community.ts:profileAction/memberBadgeAction/uploadProfileIma
 - AC3: tác giả sửa bài với `updatedAt` hiện tại; stale trả 409; tác giả gỡ của mình hoặc ADMIN gỡ bài người khác. Truy cập trái quyền trả 404.
 - AC4: tác giả hoàn tác việc tự gỡ trong 5 phút; không hoàn tác bài ADMIN gỡ. Bài gốc gỡ vẫn hiện placeholder khi còn reply sống. `/comments?mine=1` chỉ trả bài còn sống của người đăng nhập.
 
-Truy vết: `P:lib/community.ts:commentsAction`; `P:components/comments.tsx`; `P:app/comments/page.tsx`.
+Truy vết: `P:features/comments/server/comments.ts:commentsAction`; `P:features/comments/components/comments.tsx`; `P:app/comments/page.tsx`.
 
 ### P-11 — Bảng xếp hạng
 
@@ -128,7 +128,7 @@ Truy vết: `P:lib/community.ts:commentsAction`; `P:components/comments.tsx`; `P
 - AC2: top tối đa 7 truyện visible; điểm = số listener DISTINCT có progress >0 trên chapter PUBLISHED trong cửa sổ. Đồng điểm sắp `updatedAt` giảm dần rồi novel ID.
 - AC3: không trình bày số này như số lần nghe, nghe hoàn tất hoặc tổng user thật; cookie guest khác nhau có thể là cùng một người.
 
-Truy vết: API nhánh `rankings`; `P:components/story-ranking.tsx`.
+Truy vết: API nhánh `rankings`; `P:features/catalog/components/story-ranking.tsx`.
 
 ### P-12 — Quản trị metadata và trang chủ
 
@@ -137,7 +137,7 @@ Truy vết: API nhánh `rankings`; `P:components/story-ranking.tsx`.
 - AC3: lưu `home_recent` với mode auto/priority/manual và tối đa 200 UUID tồn tại, không trùng; revision stale trả 409; ghi audit thành công cùng batch.
 - AC4: public chọn tối đa 8 truyện recent. Code hiện coi priority/manual cùng tập ưu tiên rồi sort updatedAt; chưa có cơ chế manual giữ đúng thứ tự IDs — nợ TD-03.
 
-Truy vết: `P:lib/admin.ts:requireAdmin/adminAction/saveHome`; `P:lib/home-recent.ts`; `P:components/admin.tsx`, `admin-novel-editor.tsx`, `recent-carousel.tsx`.
+Truy vết: `P:features/admin/server/admin.ts:requireAdmin/adminAction/saveHome`; `P:features/catalog/domain/home-recent.ts`; `P:features/admin/components/admin.tsx`, `admin-novel-editor.tsx`, `recent-carousel.tsx`.
 
 ### P-13 — Quản trị chương MP3 trên public
 
@@ -146,7 +146,7 @@ Truy vết: `P:lib/admin.ts:requireAdmin/adminAction/saveHome`; `P:lib/home-rece
 - AC3: MP3 mới phải thuộc novel/chapter và metadata `uploadedBy` của ADMIN hiện tại; publish yêu cầu key và duration >0 (≤86400 giây khi nhập mới); draft không xuất hiện public.
 - AC4: save chuyển `managed_by='cloud'`; refresh tổng chapter/duration từ chapter PUBLISHED có key và audit trong batch. Preview audio admin phải qua `requireAdmin`.
 
-Truy vết: `P:lib/admin-chapters.ts`; API regex upload/admin audio; `P:components/admin-novel-editor.tsx`.
+Truy vết: `P:features/admin/server/admin-chapters.ts`; API regex upload/admin audio; `P:features/admin/components/admin-novel-editor.tsx`.
 
 ### P-14 — Publisher đồng bộ catalog, cover và audio
 
@@ -155,7 +155,7 @@ Truy vết: `P:lib/admin-chapters.ts`; API regex upload/admin audio; `P:componen
 - AC3: sync giữ chapter `managed_by='cloud'`; xung đột số với cloud trả 409; chỉ xóa chapter publisher vắng trong snapshot gửi. Xóa truyện có chapter cloud bị từ chối 409.
 - AC4: cập nhật novel giữ admin override; cover chỉ được trỏ tới key đã tồn tại đúng novel. Admin bootstrap chỉ nâng role cho user đã đăng ký khi chưa có ADMIN nào; luôn audit.
 
-Truy vết: API nhánh `sync`; `P:lib/admin.ts:bootstrapAdmin`; `P:lib/admin-chapters.ts:refreshNovelAudio`. Đây là API máy-máy; không phải worker AI đang chạy trên cloud.
+Truy vết: API nhánh `sync`; `P:features/admin/server/admin.ts:bootstrapAdmin`; `P:features/admin/server/admin-chapters.ts:refreshNovelAudio`. Đây là API máy-máy; không phải worker AI đang chạy trên cloud.
 
 ### P-15 — Nhập và hoàn tác bộ catalog xem trước
 
@@ -163,7 +163,7 @@ Truy vết: API nhánh `sync`; `P:lib/admin.ts:bootstrapAdmin`; `P:lib/admin-cha
 - AC2: preview không sinh audio chapter; thông báo nêu chưa có audio. Restore ẩn preview và khôi phục visible từ backup của truyện cũ.
 - AC3: restore khi chưa backup trả thông báo không có việc cần hoàn tác; không lấy bộ preview làm minh chứng full catalog có audio.
 
-Truy vết: `P:lib/preview-import.ts`, `preview-novels.ts`; `P:lib/admin.ts` nhánh `admin/preview-import`.
+Truy vết: `P:features/admin/server/preview-import.ts`, `preview-novels.ts`; `P:features/admin/server/admin.ts` nhánh `admin/preview-import`.
 
 ### P-16 — Trạng thái lỗi và health
 
@@ -171,7 +171,7 @@ Truy vết: `P:lib/preview-import.ts`, `preview-novels.ts`; `P:lib/admin.ts` nh�
 - AC2: validation trả 400, không có quyền 401/403, không thấy 404, conflict 409; lỗi ngoài các nhóm được xử lý trả 503 với lời nhắn chung và `Cache-Control:no-store`.
 - AC3: UI resource có loading/empty/error; thông tin private trả cache private/no-store theo các API cá nhân, không đưa exception/raw secret ra public.
 
-Truy vết: API `handle` và catch; `P:lib/health.ts`; `P:components/api.ts:useResource/api`; `P:app/error.tsx`, `not-found.tsx`; `tests/unit/health.test.ts`, `tests/api/routes.test.ts`.
+Truy vết: API `handle` và catch; `P:server/health.ts`; `P:shared/api/client.ts:useResource/api`; `P:app/error.tsx`, `not-found.tsx`; `tests/unit/health.test.ts`, `tests/api/routes.test.ts`.
 
 ## 4. Use case local — có mã, cần nghiệm thu tích hợp riêng
 
@@ -191,17 +191,17 @@ Truy vết: API `handle` và catch; `P:lib/health.ts`; `P:components/api.ts:useR
 | Mã | Quy tắc | Mã nguồn |
 |---|---|---|
 | BR-01 | Public chỉ trả novel visible; audio chỉ từ chapter PUBLISHED thuộc novel visible | P API catalog/detail/media/progress |
-| BR-02 | Khách dùng cookie random; account dùng `account:<uuid>`; client không chọn owner | P `lib/auth.ts:listenerIdentity` |
-| BR-03 | Session/token reset DB chỉ giữ hash; logout/reset có thu hồi session theo use case | P `lib/auth.ts`, `password-reset.ts` |
-| BR-04 | LISTENER không gọi được admin; role server kiểm tra từng mutation | P `lib/admin.ts:requireAdmin` |
-| BR-05 | Collection riêng, tên normalized unique, tối đa 50×200 | P `lib/collections.ts` và schema |
-| BR-06 | Bình luận một tầng, edit optimistic updatedAt, undo tự gỡ 5 phút | P `lib/community.ts` |
-| BR-07 | Novel/home/chapter cloud save kiểm tra revision; audit chỉ khi change xảy ra | P `lib/admin.ts`, `admin-chapters.ts` |
+| BR-02 | Khách dùng cookie random; account dùng `account:<uuid>`; client không chọn owner | P `features/accounts/server/auth.ts:listenerIdentity` |
+| BR-03 | Session/token reset DB chỉ giữ hash; logout/reset có thu hồi session theo use case | P `features/accounts/server/auth.ts`, `password-reset.ts` |
+| BR-04 | LISTENER không gọi được admin; role server kiểm tra từng mutation | P `features/admin/server/admin.ts:requireAdmin` |
+| BR-05 | Collection riêng, tên normalized unique, tối đa 50×200 | P `features/library/server/collections.ts` và schema |
+| BR-06 | Bình luận một tầng, edit optimistic updatedAt, undo tự gỡ 5 phút | P `features/comments/server/comments.ts` |
+| BR-07 | Novel/home/chapter cloud save kiểm tra revision; audit chỉ khi change xảy ra | P `features/admin/server/admin.ts`, `admin-chapters.ts` |
 | BR-08 | Cloud chapter ownership thắng sync publisher; number unique trong novel | P API sync và `db/schema.ts:chapters_novel_number` |
 | BR-09 | Local publish phải qua quyền nội dung và QC phiên bản; public cloud hiện kiểm tra publish/audio/visible, **chưa có quyền/QC workflow tương đương trong schema D1** | L `production.ts:publish`; P `admin-chapters.ts` |
 | BR-10 | Local không gọi paid/cloud provider qua adapter hiện tại; URL loopback, provider local; không kết luận từ URL rằng operator không forward request | L `apps/worker/src/providers.ts`, `packages/core/src/config.ts` |
 | BR-11 | Local output chỉ commit với lease còn sống và audio version đúng; không hứa inference exactly-once | L `packages/database/src/jobs.ts:ownedJob/completeJob` |
-| BR-12 | Ranking public là distinct listener progress, metadata `listeningCount/followers` không mặc định là phép đếm trực tiếp hiện thời | P API `rankings`, `library`; `components/api.ts:Novel` |
+| BR-12 | Ranking public là distinct listener progress, metadata `listeningCount/followers` không mặc định là phép đếm trực tiếp hiện thời | P API `rankings`, `library`; `shared/api/client.ts:Novel` |
 
 ## 6. Từ điển dữ liệu public D1
 

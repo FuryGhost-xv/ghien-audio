@@ -5,7 +5,7 @@ import {build} from 'esbuild';
 import {Miniflare} from 'miniflare';
 const secret='a'.repeat(64),url='https://script.google.com/macros/s/test/exec';
 const config={provider:'apps-script',gatewayUrl:url,gatewaySecret:secret,siteOrigin:'https://example.invalid'};
-await build({stdin:{contents:`import {sendPasswordResetEmail} from './lib/reset-mail';export default {async fetch(){try{await sendPasswordResetEmail(${JSON.stringify(config)},'test@example.invalid','https://example.invalid/reset-password#token='+ 'b'.repeat(64));return Response.json({ok:true});}catch(e){return Response.json({ok:false,error:e.message});}}}`,resolveDir:process.cwd(),sourcefile:'mail-runtime-test.ts'},outfile:'outputs/mail-runtime-test.js',bundle:true,format:'esm',platform:'neutral',external:['node:crypto']});
+await build({stdin:{contents:`import {sendPasswordResetEmail} from './features/accounts/server/reset-mail';export default {async fetch(){try{await sendPasswordResetEmail(${JSON.stringify(config)},'test@example.invalid','https://example.invalid/reset-password#token='+ 'b'.repeat(64));return Response.json({ok:true});}catch(e){return Response.json({ok:false,error:e.message});}}}`,resolveDir:process.cwd(),sourcefile:'mail-runtime-test.ts'},outfile:'outputs/mail-runtime-test.js',bundle:true,format:'esm',platform:'neutral',external:['node:crypto']});
 let calls=0,secondRedirect=false;
 const mf=new Miniflare({modules:true,script:readFileSync('outputs/mail-runtime-test.js','utf8'),compatibilityDate:'2026-05-01',compatibilityFlags:['nodejs_compat'],outboundService:async request=>{
  calls++;

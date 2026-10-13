@@ -11,7 +11,7 @@ Ngày 13/10/2026, Asia/Bangkok; baseline v83 `6a25074f2765f6e0640089125b4cedc41b
 | Chromium E2E | 10/10 PASS; desktop và mobile, không skipped/flaky | `outputs/e2e-results.json`, `playwright-report/`; có MP3 playback/seek/reload thật |
 | Sites/Vinext production build | PASS | build helper, 12 routes; unknown static classifications là giới hạn analyzer, không tự xác nhận mọi route static |
 | Gitleaks8.30.1 | 0 finding; working tree và 83 commit baseline | `outputs/secrets-working-tree.json`, `outputs/secrets-history.json`; binary/checksum từ official release |
-| jscpd4.0.5 | 0,35% dòng trùng, 2 clone/21 dòng trong99 files | `outputs/duplication/jscpd-report.json`; app/components/lib, exclude `components/ui` vendor |
+| jscpd4.0.5 | 0,35% dòng trùng, 2 clone/21 dòng trong99 files | `outputs/duplication/jscpd-report.json`; app/components/lib, exclude `features/novels/components/novel-card` vendor |
 | npm audit production | 0 advisory | `outputs/dependency-production-audit.json` |
 | npm audit cả dev tools | 22 advisory: 7 moderate, 15 high, 0 critical | `outputs/dependency-tools-audit.json`; không gọi kết quả production0 là toàn repository0 |
 

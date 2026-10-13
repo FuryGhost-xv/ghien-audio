@@ -8,7 +8,7 @@ Public là ứng dụng Vinext chạy App Router/React trên Cloudflare Worker, 
 
 Hình 1 thể hiện bối cảnh public và API publisher thực tế. Publisher là client được cấu hình token; mũi tên này không khẳng định worker local tự đồng bộ.
 
-**Hình 1 — Context diagram public.** Nguồn: P `app/api/[...path]/route.ts`, `lib/auth.ts`, `lib/admin.ts`, `lib/catalog-store.ts`, `lib/reset-mail.ts`.
+**Hình 1 — Context diagram public.** Nguồn: P `app/api/[...path]/route.ts`, `features/accounts/server/auth.ts`, `features/admin/server/admin.ts`, `db/storage.ts`, `features/accounts/server/reset-mail.ts`.
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
 
 Hình 2 chỉ vẽ luồng public đang có: catalog có thể chứa preview không có chapter. Upload MP3 chưa có nghĩa published; admin phải lưu chapter published với metadata hợp lệ. Quyền QC/text phiên bản local không tồn tại dưới dạng workflow tương đương trong D1.
 
-**Hình 2 — Activity/business process public.** Nguồn: P `lib/novel-status.ts`, `lib/admin-chapters.ts`, API `novels/`, `media/`, `progress`.
+**Hình 2 — Activity/business process public.** Nguồn: P `features/novels/domain/novel-status.ts`, `features/admin/server/admin-chapters.ts`, API `novels/`, `media/`, `progress`.
 
 ```mermaid
 flowchart TD
@@ -53,7 +53,7 @@ Local dùng trạng thái dài trong `L:packages/core/src/state.ts`; transitions
 
 Hình 3 cho thấy ranh giới React/UI và service phía server. Public route dùng raw SQL `db.prepare().bind()`, còn Drizzle schema là nguồn migration; không vẽ runtime truy vấn đều đi qua Drizzle ORM.
 
-**Hình 3 — Component diagram public.** Nguồn: P `app/layout.tsx`, `components/shell.tsx`, `components/api.ts`, `lib/*.ts`, API catch-all.
+**Hình 3 — Component diagram public.** Nguồn: P `app/layout.tsx`, `components/shell.tsx`, `shared/api/client.ts`, `lib/*.ts`, API catch-all.
 
 ```mermaid
 flowchart TB
@@ -220,7 +220,7 @@ Unique thêm ngoài ERD: chapter `(novel_id,json_extract(data,'$.number'))`; col
 
 Hình 5 liên kết SRS P-02/P-03/P-04. Cookie identity được quyết định server; URL media kiểm tra quyền xuất bản mỗi lần. GET media dùng R2 range, không gửi URL raw R2 public cho browser.
 
-**Hình 5 — Sequence phát và lưu tiến độ public.** Nguồn: P `components/player-context.tsx`, `lib/auth.ts:listenerIdentity`, API `novels/`, `media/`, `progress`.
+**Hình 5 — Sequence phát và lưu tiến độ public.** Nguồn: P `features/listening/components/player-context.tsx`, `features/accounts/server/auth.ts:listenerIdentity`, API `novels/`, `media/`, `progress`.
 
 ```mermaid
 sequenceDiagram
@@ -263,7 +263,7 @@ sequenceDiagram
 
 Hình 6 phân biệt cấu hình chạy hiện có và thành phần cần người vận hành cung cấp. `.openai/hosting.json` khai báo DB/BUCKET; presence của tệp không phải log deployment. Node/npm và Vinext build là công cụ tạo artifact, không chạy LLM trong HTTP Worker.
 
-**Hình 6 — Deployment diagram và ranh giới local/public.** Nguồn: P `.openai/hosting.json`, `vite.config.ts`, `scripts/run-framework.mjs`, `lib/catalog-store.ts`; L `package.json`, `apps/worker/src/index.ts`, `packages/storage/src/index.ts`.
+**Hình 6 — Deployment diagram và ranh giới local/public.** Nguồn: P `.openai/hosting.json`, `vite.config.ts`, `scripts/run-framework.mjs`, `db/storage.ts`; L `package.json`, `apps/worker/src/index.ts`, `packages/storage/src/index.ts`.
 
 ```mermaid
 flowchart LR
@@ -368,7 +368,7 @@ Public: POST kiểm tra Origin; session cookie HttpOnly/Lax/Secure ở productio
 
 Local: transaction lock chapter, FK version và segment text_version chống stale narration; lease token chống worker cũ commit. HTTP provider không nhận arbitrary URL từ public input. Work directory theo job/lease và FFmpeg argv; adapter local không có signed URL bảo vệ riêng, route media kiểm tra staff/public rights trước delivery. S3 signed URL sau redirect có TTL 3600 giây; takedown chưa có bằng chứng purge/revoke URL đã cấp ngay lập tức.
 
-Public mail gửi `after()` khi đã trả lời request; nhận response chung không chứng minh thư tới nơi. Adapter có timeout và kiểm tra trạng thái provider; log delivery failure không kèm email/token. Readiness mới `lib/health.ts` kiểm tra D1 sqlite_master đủ bốn bảng novels/chapters/users/progress và R2 HEAD, deadline2500ms; GET/HEAD trả200/503 chung/no-store, HEAD không body. Chưa có minh chứng alert/uptime dài hạn; health không thay drill.
+Public mail gửi `after()` khi đã trả lời request; nhận response chung không chứng minh thư tới nơi. Adapter có timeout và kiểm tra trạng thái provider; log delivery failure không kèm email/token. Readiness mới `server/health.ts` kiểm tra D1 sqlite_master đủ bốn bảng novels/chapters/users/progress và R2 HEAD, deadline2500ms; GET/HEAD trả200/503 chung/no-store, HEAD không body. Chưa có minh chứng alert/uptime dài hạn; health không thay drill.
 
 Runbook cần lưu version artifact/migrations, secrets phía hosting, rollback, backup restore, health/DB/media probes và cảnh báo. CI/CD và số lần deploy phải lấy log thực; không suy từ `package.json`, workflow YAML hoặc Dockerfile. Xem hồ sơ kiểm thử/vận hành được bổ sung cùng rubric; tài liệu này không tự chấm điểm TC2.6.
 

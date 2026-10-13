@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
-import {previewNovels,replacedPreviewIds} from '../lib/preview-novels.ts';
+import { previewNovels, replacedPreviewIds } from '../features/admin/data/preview-novels.ts';
 const base='http://127.0.0.1:3011';
 const fixture=JSON.parse(readFileSync('outputs/admin-ui-test.json','utf8'));
 const admin={jar:new Map()},reader={jar:new Map()},guest={jar:new Map()};

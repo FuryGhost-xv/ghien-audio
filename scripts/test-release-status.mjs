@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {hasNovelAudio,novelStatusLabel} from '../lib/novel-status.ts';
+import { hasNovelAudio, novelStatusLabel } from '../features/novels/domain/novel-status.ts';
 const base='http://127.0.0.1:3011';
 const fixture=JSON.parse(readFileSync('outputs/admin-ui-test.json','utf8'));
 const jar=new Map();
