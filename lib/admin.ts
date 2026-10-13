@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Novel } from '../components/api';
 export type AdminNovel=Novel&{visible:boolean;revision:number};
 const homeSchema=z.object({mode:z.enum(['auto','priority','manual']),ids:z.array(z.string().uuid()).max(200)}).strict();
-const fields=z.object({title:z.string().trim().min(1).max(300),author:z.string().trim().max(300),alternativeTitle:z.string().trim().max(300).nullable(),description:z.string().max(10000),genres:z.array(z.string().trim().min(1).max(100)).max(30),tags:z.array(z.string().trim().min(1).max(100)).max(50),status:z.enum(['ONGOING','COMPLETED','PAUSED'])}).strict();
+const fields=z.object({title:z.string().trim().min(1).max(300),author:z.string().trim().max(300),alternativeTitle:z.string().trim().max(300).nullable(),description:z.string().max(10000),genres:z.array(z.string().trim().min(1).max(100)).max(30),tags:z.array(z.string().trim().min(1).max(100)).max(50),status:z.enum(['ONGOING','COMPLETED','PAUSED']),audioReleaseStatus:z.enum(['UPCOMING','UPDATING']).optional()}).strict();
 export async function requireAdmin(db:D1Database):Promise<Account>{
  const user=await currentAccount(db);if(!user)throw new AuthError('Hãy đăng nhập để tiếp tục.',401);
  if(user.role!=='ADMIN')throw new AuthError('Tài khoản này chưa có quyền quản trị.',403);return user;

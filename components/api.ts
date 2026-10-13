@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type Novel = {
   isPreview?: boolean;
+  audioReleaseStatus?: 'UPCOMING' | 'UPDATING';
   id: string;
   title: string;
   alternativeTitle?: string | null;

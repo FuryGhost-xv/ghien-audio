@@ -22,6 +22,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:00.000Z"
   },
   {
@@ -44,6 +45,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:01.000Z"
   },
   {
@@ -66,6 +68,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:02.000Z"
   },
   {
@@ -88,6 +91,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:03.000Z"
   },
   {
@@ -110,6 +114,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:04.000Z"
   },
   {
@@ -132,6 +137,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:05.000Z"
   },
   {
@@ -154,6 +160,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:06.000Z"
   },
   {
@@ -176,6 +183,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:07.000Z"
   },
   {
@@ -198,6 +206,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:08.000Z"
   },
   {
@@ -220,6 +229,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:09.000Z"
   },
   {
@@ -242,6 +252,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:10.000Z"
   },
   {
@@ -264,6 +275,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:11.000Z"
   },
   {
@@ -286,6 +298,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:12.000Z"
   },
   {
@@ -308,6 +321,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:13.000Z"
   },
   {
@@ -330,6 +344,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:14.000Z"
   },
   {
@@ -352,6 +367,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:15.000Z"
   },
   {
@@ -374,6 +390,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:16.000Z"
   },
   {
@@ -396,6 +413,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:17.000Z"
   },
   {
@@ -418,6 +436,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:18.000Z"
   },
   {
@@ -440,6 +459,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:19.000Z"
   },
   {
@@ -462,6 +482,7 @@ export const previewNovels: Novel[] = [
     "listeningCount": 0,
     "followers": 0,
     "isPreview": true,
+    "audioReleaseStatus": "UPCOMING",
     "updatedAt": "2026-10-13T00:00:20.000Z"
   }
 ];

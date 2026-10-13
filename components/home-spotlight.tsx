@@ -7,6 +7,7 @@ import { api, errorMessage, type Novel, type NovelDetail } from './api';
 import { Icon } from './icons';
 import { usePlayer } from './player-context';
 import { Cover } from './ui';
+import {hasNovelAudio,novelStatusLabel} from '../lib/novel-status';
 
 export function HomeSpotlight({ novels, loading }: { novels: Novel[]; loading: boolean }) {
   const player = usePlayer();
@@ -45,7 +46,7 @@ export function HomeSpotlight({ novels, loading }: { novels: Novel[]; loading: b
     setError('');
   }
   async function listen() {
-    if (!novel || busy || novel.isPreview) return;
+    if (!novel || busy || !hasNovelAudio(novel)) return;
     setBusy(true); setError('');
     try {
       const detail = await api<NovelDetail>(`/api/novels/${novel.id}`);
@@ -71,11 +72,11 @@ export function HomeSpotlight({ novels, loading }: { novels: Novel[]; loading: b
     <div className="spotlight-copy" key={novel?.id || 'empty'}>
       <span className="spotlight-eyebrow"><Headphones size={15} aria-hidden="true" /> MỘT THẾ GIỚI ĐỂ LẮNG NGHE</span>
       <h1>{novel?.title || 'Nhắm mắt lại. Mở một thế giới.'}</h1>
-      {novel && <div className="spotlight-facts"><span>{novel.isPreview ? 'Xem trước' : novel.status === 'COMPLETED' ? 'Trọn bộ' : novel.status === 'PAUSED' ? 'Tạm dừng' : 'Đang ra'}</span><span>{novel.chapterCount} chương</span><span>{novel.author || 'Ghiền Audio'}</span></div>}
+      {novel && <div className="spotlight-facts"><span>{novelStatusLabel(novel)}</span><span>{novel.chapterCount} chương</span><span>{novel.author || 'Ghiền Audio'}</span></div>}
       {novel && <div className="spotlight-genres">{novel.genres.slice(0, 3).map(genre => <Link key={genre} href={`/search?genre=${encodeURIComponent(genre)}`}>{genre}</Link>)}</div>}
       <p>{novel?.description || (loading ? 'Đang tìm câu chuyện dành cho bạn…' : 'Tìm một góc thật êm, để trí tưởng tượng cất lời.')}</p>
       <div className="spotlight-actions">
-        {novel ? <button type="button" className="button button-primary spotlight-listen" disabled={busy || novel.isPreview} onClick={() => void listen()}><Icon name="play" size={19} />{novel.isPreview ? 'Chưa có audio' : busy ? 'Đang mở audio…' : 'Nghe ngay'}</button> : <Link href="/search" className="button button-primary">Khám phá truyện</Link>}
+        {novel ? <button type="button" className="button button-primary spotlight-listen" disabled={busy || !hasNovelAudio(novel)} onClick={() => void listen()}><Icon name="play" size={19} />{!hasNovelAudio(novel) ? novelStatusLabel(novel) : busy ? 'Đang mở audio…' : 'Nghe ngay'}</button> : <Link href="/search" className="button button-primary">Khám phá truyện</Link>}
       </div>
       {error && <div className="spotlight-error" role="alert">{error}</div>}
     </div>

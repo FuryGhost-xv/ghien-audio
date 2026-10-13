@@ -6,6 +6,7 @@ import { api, errorMessage, type Novel, type NovelDetail } from './api';
 import { Eye } from 'lucide-react';
 import { Icon, type IconName } from './icons';
 import { usePlayer } from './player-context';
+import {hasNovelAudio,novelStatusLabel} from '../lib/novel-status';
 
 export function Cover({
   novel,
@@ -68,14 +69,14 @@ export function NovelCard({ novel, index = 0, featured = false, catalog = false 
         </Link>
         <button
           className="card-play"
-          aria-label={novel.isPreview ? `Chưa có audio: ${novel.title}` : `Nghe ${novel.title}`}
-          disabled={busy || novel.isPreview}
-          title={novel.isPreview ? 'Truyện xem trước, chưa có audio' : undefined} onClick={() => void play()}
+          aria-label={!hasNovelAudio(novel) ? `Chưa có audio: ${novel.title}` : `Nghe ${novel.title}`}
+          disabled={busy || !hasNovelAudio(novel)}
+          title={!hasNovelAudio(novel) ? novelStatusLabel(novel) + ' · Chưa có audio' : undefined} onClick={() => void play()}
         >
           <Icon name="play" size={21} />
         </button>
-        {novel.isPreview && <span className="cover-badge">Xem trước</span>}
-        {!novel.isPreview && novel.status === 'COMPLETED' && <span className="cover-badge">Trọn bộ</span>}
+        {!hasNovelAudio(novel) && <span className="cover-badge">{novelStatusLabel(novel)}</span>}
+        {hasNovelAudio(novel) && novel.status === 'COMPLETED' && <span className="cover-badge">Trọn bộ</span>}
         {catalog && <span className="catalog-chapters">{novel.chapterCount} chương</span>}
       </div>
       <div className="novel-card-copy">
@@ -90,8 +91,8 @@ export function NovelCard({ novel, index = 0, featured = false, catalog = false 
       </span>
       {featured && <p className="discovery-description">{novel.description}</p>}
       {featured && <div className="discovery-actions">
-        <button className="button button-primary" disabled={busy || novel.isPreview} title={novel.isPreview ? 'Truyện xem trước, chưa có audio' : undefined} onClick={() => void play()}>
-          <Icon name="play" size={18} />{busy ? 'Đang mở audio…' : 'Nghe ngay'}
+        <button className="button button-primary" disabled={busy || !hasNovelAudio(novel)} title={!hasNovelAudio(novel) ? 'Truyện xem trước, chưa có audio' : undefined} onClick={() => void play()}>
+          <Icon name="play" size={18} />{!hasNovelAudio(novel) ? novelStatusLabel(novel) : busy ? 'Đang mở audio…' : 'Nghe ngay'}
         </button>
         <Link className="text-link" href={`/novels/${novel.id}`}>Xem truyện <Icon name="arrow" size={17} /></Link>
       </div>}
