@@ -4573,7 +4573,7 @@ html { scroll-padding-top: 84px; }
     .story-chapter-top { justify-content:center; gap:7px; width:100%; font-size:12px; font-weight:600; color:var(--text-secondary); }
     .story-chapter-top > span { white-space:nowrap; }
     .story-chapter-top svg { order:-1; width:14px; height:14px; flex:0 0 14px; fill:none; }
-    .story-chapter:has(.story-chapter-top > span):first-child .story-chapter-top > span { white-space:normal; }
+    .story-chapter[aria-label*='chương 0:'] .story-chapter-top > span { white-space:normal; font-size:11px; }
     .story-chapter > strong, .story-chapter-meta, .story-chapter-progress > span { display:none; }
     .story-chapter-progress { position:absolute; bottom:0; left:0; right:0; }
     .story-chapter-progress i { height:2px; margin:0; border-radius:0; }
