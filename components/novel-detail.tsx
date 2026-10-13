@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { CommentsSection } from './comments';
 import { useEffect, useState, type KeyboardEvent } from 'react';
-import { Share2 } from 'lucide-react';
+import { Share2, Headphones, BookOpen, Sparkles } from 'lucide-react';
 import { ListPicker } from './reading-lists';
 import { api, clock, dateLabel, durationLabel, errorMessage, useResource, type Novel, type NovelDetail } from './api';
 import { Icon } from './icons';
@@ -97,10 +97,12 @@ export function NovelDetailView({ novelId }: { novelId: string }) {
         </div>
         {actionError && <Notice>{actionError}</Notice>}
         <p className="story-share-feedback" role="status">{shareMessage}</p>
-        <div className="story-tabs" role="tablist" aria-label="Nội dung truyện">{tabs.map((item, index) => <button key={item.id} role="tab" id={`story-tab-${item.id}`} aria-controls="story-panel" aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onKeyDown={event => changeTab(event, index)} onClick={() => setTab(item.id)}>{item.label}{item.id === 'chapters' && <span>{chapters.length}</span>}</button>)}</div>
+        <div className="story-tabs" role="tablist" aria-label="Nội dung truyện">{tabs.map((item, index) => <button key={item.id} role="tab" id={`story-tab-${item.id}`} aria-controls="story-panel" aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onKeyDown={event => changeTab(event, index)} onClick={() => setTab(item.id)}><i className="story-pc-tab-icon" aria-hidden="true">{item.id === 'chapters' ? <Headphones size={16}/> : item.id === 'about' ? <BookOpen size={16}/> : <Sparkles size={16}/>}</i>{item.label}{item.id === 'chapters' && <span>{chapters.length}</span>}</button>)}</div>
         <section id="story-panel" className="story-panel" role="tabpanel" tabIndex={0} aria-labelledby={`story-tab-${tab}`}>
           {tab === 'chapters' ? <>
-            <div className="story-chapter-heading"><h2>Chọn chương để nghe</h2><span>{playable.length}/{chapters.length} chương có audio</span></div>
+            <div className="story-pc-audio-note"><span aria-hidden="true"/>{playable.length ? 'Chọn một chương để nghe. Tiến độ của bạn được lưu tự động khi đăng nhập.' : 'Audio đang được chuẩn bị. Theo dõi truyện để tìm lại khi chương mới được phát hành.'}</div>
+            <div className="story-pc-recording"><Headphones size={16}/><strong>GIỌNG ĐỌC</strong><span>{novel.voiceName || 'Theo từng chương'}</span></div>
+            <div className="story-chapter-heading"><h2><span className="story-chapter-heading-mobile">Chọn chương để nghe</span><span className="story-chapter-heading-pc"><Icon name="list" size={16}/>Danh sách chương</span></h2><span>{playable.length}/{chapters.length} chương có audio</span></div>
             <div className="story-chapter-tools">
               <label className="story-chapter-search"><Icon name="search" size={18}/><input type="search" aria-label="Tìm chương" placeholder="Tìm tên hoặc số chương…" value={query} onChange={event => setQuery(event.target.value)}/></label>
               <select aria-label="Thứ tự chương" value={descending ? 'desc' : 'asc'} onChange={event => setDescending(event.target.value === 'desc')}><option value="asc">Cũ nhất trước</option><option value="desc">Mới nhất trước</option></select>
@@ -109,7 +111,7 @@ export function NovelDetailView({ novelId }: { novelId: string }) {
               const chapterProgress = listening.items.find(entry => entry.chapter.id === chapter.id);
               const current = player.track?.chapter.id === chapter.id;
               const playing = current && player.playing;
-              return <button key={chapter.id} className={`story-chapter ${current ? 'is-current' : ''}`} disabled={!chapter.audioUrl} aria-label={`${playing ? 'Tạm dừng' : 'Phát'} chương ${chapter.number}: ${chapter.title}`} onClick={() => current ? player.toggle() : player.play(novel, chapter, chapters, chapterProgress?.positionSeconds || 0)}>
+              return <button key={chapter.id} title={`Chương ${chapter.number}: ${chapter.title} · ${clock(chapter.durationSeconds)}`} className={`story-chapter ${current ? 'is-current' : ''}`} disabled={!chapter.audioUrl} aria-label={`${playing ? 'Tạm dừng' : 'Phát'} chương ${chapter.number}: ${chapter.title}`} onClick={() => current ? player.toggle() : player.play(novel, chapter, chapters, chapterProgress?.positionSeconds || 0)}>
                 <span className="story-chapter-top"><span>{chapter.number === 0 ? 'Chương 0 · Nghe thử' : 'Chương ' + String(chapter.number).padStart(2, '0')}</span><Icon name={playing ? 'pause' : 'play'} size={18}/></span>
                 <strong>{chapter.title}</strong>
                 <span className="story-chapter-meta"><span>{chapter.audioUrl ? clock(chapter.durationSeconds) : 'Đang chuẩn bị'}</span>{chapter.publishedAt && <span>{dateLabel(chapter.publishedAt)}</span>}</span>
