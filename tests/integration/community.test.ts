@@ -25,7 +25,7 @@ describe('I-PROFILE: authenticated changes and referenced media',()=>{
     await expect(memberBadgeAction(store.db,request('profile/badge','POST'),{badge:'invented'})).rejects.toThrow();
   });
   it('computes stats from actual storage and not supplied profile counts',async()=>{
-    store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run('account:'+USER_A,NOVEL,'follow');store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run('account:'+USER_A,NOVEL,'favorite');store.sql.prepare("INSERT INTO progress VALUES(?,?,?,?)").run('account:'+USER_A,CHAPTER,new Date().toISOString());
+    store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run('account:'+USER_A,NOVEL,'follow');store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run('account:'+USER_A,NOVEL,'favorite');store.sql.prepare("INSERT INTO listening_completions VALUES(?,?,?)").run('account:'+USER_A,CHAPTER,new Date().toISOString());
     await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,body:'Một bình luận'});
     expect((await profileAction(store.db,request('profile'))).stats).toEqual({following:1,saved:1,listened:1,comments:1});
   });

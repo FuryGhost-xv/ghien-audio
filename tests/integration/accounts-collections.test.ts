@@ -42,14 +42,14 @@ describe('I-AUTH: SQLite transactions and real account logic', () => {
   it('rotates session on login and imports only guest completions/library/collections', async () => {
     seedUser(store.sql,USER_A,'LISTENER',await hashPassword('QA-password-2026')); seedUser(store.sql,USER_B);
     const previous=signIn(store.sql),guest='e'.repeat(64); runtime.cookies.set('ghien_listener',guest);
-    store.sql.prepare("INSERT INTO progress VALUES(?,?,?,?)").run(guest,CHAPTER,'2026-02-01T00:00:00.000Z');
-    store.sql.prepare("INSERT INTO progress VALUES(?,?,?,?)").run('account:'+USER_A,CHAPTER,'2026-03-01T00:00:00.000Z');
+    store.sql.prepare("INSERT INTO listening_completions VALUES(?,?,?)").run(guest,CHAPTER,'2026-02-01T00:00:00.000Z');
+    store.sql.prepare("INSERT INTO listening_completions VALUES(?,?,?)").run('account:'+USER_A,CHAPTER,'2026-03-01T00:00:00.000Z');
     store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run(guest,NOVEL,'follow');
     const list=await writeCollection(store.db,guest,{action:'create',name:'Nghe sau',novelId:NOVEL});
     await authAction(store.db,request('auth/login','POST'),'auth/login',{email:'a@example.invalid',password:'QA-password-2026',importGuest:true});
     expect(runtime.cookies.get('ghien_session')).not.toBe(previous); expect(runtime.cookies.get('ghien_listener')).not.toBe(guest);
     expect(store.sql.prepare("SELECT key AS token_hash FROM auth_state WHERE kind='SESSION' AND key=?").get(digest(previous))).toBeUndefined();
-    expect(store.sql.prepare("SELECT position FROM progress WHERE listener=?").get('account:'+USER_A)?.completed_at).toBe('2026-03-01T00:00:00.000Z');
+    expect(store.sql.prepare("SELECT completed_at FROM listening_completions WHERE listener=?").get('account:'+USER_A)?.completed_at).toBe('2026-03-01T00:00:00.000Z');
     expect((await readCollections(store.db,'account:'+USER_A)).collections[0].novels).toHaveLength(1);
     expect((await readCollections(store.db,'account:'+USER_B)).collections).toEqual([]);
     expect((await readCollections(store.db,guest)).collections[0].id).toBe(list.id);

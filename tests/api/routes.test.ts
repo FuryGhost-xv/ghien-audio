@@ -116,7 +116,7 @@ describe('A-STATUS: readiness, ranking and normalized failures',()=>{
     delete runtime.env.DB;expect((await GET(request('health'))).status).toBe(503);expect((await POST(request('health','POST',{}))).status).toBe(405);
   });
   it('counts distinct completed listeners and ignores hidden/draft/old completions',async()=>{
-    const insert=store.sql.prepare("INSERT INTO progress VALUES(?,?,?,?)");
+    const insert=store.sql.prepare("INSERT INTO listening_completions VALUES(?,?,?)");
     insert.run('account:'+USER_A,CHAPTER,new Date().toISOString());insert.run('draft-listener',DRAFT,new Date().toISOString());insert.run('old-listener',CHAPTER,new Date(0).toISOString());
     const response=await GET(request('rankings?period=week')),data=await response.json();expect(data.days).toBe(7);expect(data.items[0].listeners).toBe(1);expect(data.items).toHaveLength(1);
     expect((await GET(request('rankings?period=year'))).status).toBe(400);
