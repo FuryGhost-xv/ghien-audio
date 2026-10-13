@@ -15,7 +15,7 @@ const catalog=(await req(a,'catalog')).data;assert.ok(catalog.novels.length);
 const novelId=catalog.novels[0].id;const chapter=(await req(a,'novels/'+novelId)).data.chapters[0];
 assert.equal((await req(a,'auth/session')).data.user,null);
 await req(a,'progress',{chapterId:chapter.id,novelId,positionSeconds:8});
-const list=(await req(a,'collections',{action:'create',name:'Danh sách khách',novelId})).data;
+await req(a,'collections',{action:'create',name:'Danh sách khách',novelId});
 await req(a,'library',{novelId,kind:'favorite',active:true});
 await req(a,'auth/register',{name:'A',email:'invalid',password:'short'},400);
 const registered=await req(a,'auth/register',{name:'Người nghe A',email:a.email.toUpperCase(),password:pass,importGuest:true,remember:true});userA=registered.data.user;

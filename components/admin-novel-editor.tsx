@@ -69,7 +69,7 @@ type ChapterDraft = { id: string; number: number; title: string; published: bool
 function readDuration(file: File): Promise<number> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file), audio = new Audio();
-    const finish = (value?: number) => { clearTimeout(timer); audio.onloadedmetadata = null; audio.onerror = null; audio.removeAttribute('src'); audio.load(); URL.revokeObjectURL(url); value ? resolve(value) : reject(new Error('Không đọc được audio. Hãy chọn tệp MP3 hợp lệ.')); };
+    const finish = (value?: number) => { clearTimeout(timer); audio.onloadedmetadata = null; audio.onerror = null; audio.removeAttribute('src'); audio.load(); URL.revokeObjectURL(url); if (value) resolve(value); else reject(new Error('Không đọc được audio. Hãy chọn tệp MP3 hợp lệ.')); };
     const timer = setTimeout(() => finish(), 15000);
     audio.preload = 'metadata'; audio.onloadedmetadata = () => finish(Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : undefined); audio.onerror = () => finish(); audio.src = url;
   });

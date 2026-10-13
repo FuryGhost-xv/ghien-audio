@@ -40,7 +40,7 @@ export async function bootstrapAdmin(db:D1Database,raw:unknown){
  return {user:{...user,role:'ADMIN'},message:'Đã cấp quyền quản trị.'};
 }
 export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,path:string,raw?:unknown){
- const user=await requireAdmin(db),url=new URL(request.url);
+ const user=await requireAdmin(db);
  if(!['GET','POST'].includes(request.method))throw new AuthError('Phương thức không được hỗ trợ.',405);
  if(request.method==='POST')requireSameOrigin(request);
  if(path==='admin/preview-import'&&request.method==='POST'){const input=z.object({action:z.enum(['import','restore'])}).strict().parse(raw);return input.action==='import'?importPreviewNovels(db,user.id):restorePreviewNovels(db,user.id);}

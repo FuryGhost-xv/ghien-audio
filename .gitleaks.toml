@@ -1,0 +1,6 @@
+title = "Ghiền Audio secret checks"
+[extend]
+useDefault = true
+[[allowlists]]
+description = "Generated dependencies, local runtime and redacted reports; application and tests remain scanned"
+paths = ['''(^|/)(node_modules|dist|\.next|\.wrangler|\.sites-runtime|\.qa|outputs|coverage|playwright-report|test-results)/''']
