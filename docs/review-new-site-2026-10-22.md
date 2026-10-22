@@ -113,3 +113,35 @@ file.endsWith('.sql') && !file.includes('_seed_')
 Quy ước nhỏ này giữ các test độc lập với dữ liệu trình diễn, trong khi hệ thống migration production vẫn áp dụng toàn bộ tệp SQL. Lần chạy đầu đã phát hiện tám test sai số lượng vì seed bị trộn vào fixture; sau khi tách, bộ test phải trở lại kết quả gốc.
 
 Khi bỏ dữ liệu mẫu, tạo migration mới xóa đúng bảy ID trên; không sửa migration đã triển khai và không lọc theo tiêu đề hay thẻ có thể trùng với truyện thật.
+
+## Cập nhật: chuẩn hóa và thêm bìa mẫu
+
+Bảy ảnh riêng được tạo bằng ImageGen tích hợp, sau đó chạy qua `scripts/normalize-cover.mjs`. Script dùng Sharp đã có trong dự án để tạo một chuẩn duy nhất:
+
+```js
+await sharp(input)
+  .rotate()
+  .resize(1200, 1600, { fit: 'cover', position: 'attention' })
+  .toColourspace('srgb')
+  .webp({ quality: 90, effort: 5, smartSubsample: true })
+  .toFile(output);
+```
+
+Script kiểm tra lại định dạng, kích thước và giới hạn 1,5 MB sau khi xuất. Migration `drizzle/0013_sample_cover_urls.sql` chỉ gắn URL tĩnh vào đúng bảy ID mẫu:
+
+```sql
+UPDATE novels
+SET data = json_set(data, '$.coverUrl', '/covers/samples/vuong-quoc-sau-lan-may.webp'),
+    revision = revision + 1
+WHERE id = '41000000-0000-4000-8000-000000000001';
+```
+
+Không thêm thư viện mới, không lưu ảnh trong database và không tạo nhiều kích thước dẫn xuất. Trình duyệt tải WebP tĩnh; CSS hiện có chịu trách nhiệm cắt ảnh cho từng khung bằng `object-fit: cover`. Quy chuẩn đầy đủ nằm trong `docs/IMAGE-STANDARDS.md`; prompt tạo ảnh nằm trong `docs/sample-cover-prompts-2026-10-22.md`.
+
+Kiểm chứng cập nhật bìa:
+
+- Cả bảy tệp đều là WebP 1200 × 1600 px, sRGB; dung lượng từ 216 KB đến 586 KB.
+- Migration chạy từ database trống cho ra đúng bảy truyện và bảy `coverUrl`; mọi URL đều có tệp tương ứng trong `public/`.
+- TypeScript đạt; 17 tệp Vitest với 155 test đều đạt; build production đạt.
+- Đã xem contact sheet của bảy bìa và kiểm tra trực tiếp bố cục trung tâm. Không phát hiện chữ, watermark hoặc bìa sai chủ đề.
+- Tự review không phát hiện lỗi chặn triển khai. Giới hạn còn lại: một ảnh được dùng cho cả poster dọc, thẻ ngang và nền rộng nên CSS sẽ cắt khác nhau; vùng an toàn trung tâm giảm rủi ro nhưng không thay thế ảnh nền 16:9 riêng.
