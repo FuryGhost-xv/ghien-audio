@@ -10,7 +10,7 @@ const {hashPassword,verifyPassword}=await import('../outputs/reset-tests/passwor
 const {sendPasswordResetEmail}=await import('../outputs/reset-tests/reset-mail.js');
 const sql=new DatabaseSync(':memory:');
 sql.exec('PRAGMA foreign_keys=ON');
-for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync('drizzle/'+file,'utf8'));
+for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')&&!f.includes('_seed_')).sort())sql.exec(readFileSync('drizzle/'+file,'utf8'));
 class Statement{
  constructor(query,args=[]){this.query=query;this.args=args;}
  bind(...args){return new Statement(this.query,args);}

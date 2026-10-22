@@ -17,7 +17,7 @@ export function novelData(id = NOVEL, title = 'Đường đến bình minh') {
 export function createDatabase() {
   const sql = new DatabaseSync(':memory:'); sql.exec('PRAGMA foreign_keys=ON');
   const directory = fileURLToPath(new URL('../../drizzle/', import.meta.url));
-  for (const file of readdirSync(directory).filter(file => file.endsWith('.sql')).sort()) sql.exec(readFileSync(directory + '/' + file, 'utf8'));
+  for (const file of readdirSync(directory).filter(file => file.endsWith('.sql') && !file.includes('_seed_')).sort()) sql.exec(readFileSync(directory + '/' + file, 'utf8'));
   class Statement {
     constructor(readonly query: string, readonly args: SQLInputValue[] = []) {}
     bind(...args: SQLInputValue[]) { return new Statement(this.query, args); }

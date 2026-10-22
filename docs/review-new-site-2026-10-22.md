@@ -87,3 +87,29 @@ Không đổi dependency hoặc định dạng lại toàn bộ mã nguồn. Nh�
 - Chưa đo tốc độ tải production hoặc kiểm thử email thật. Site trống cần nội dung và tài khoản quản trị mới để sử dụng đầy đủ.
 
 Kết quả triển khai production được báo riêng theo phản hồi của Sites; báo cáo này không tự khẳng định đã triển khai thành công.
+
+## Cập nhật: thêm truyện mẫu
+
+Theo yêu cầu ngày 22/10/2026, migration `drizzle/0012_seed_sample_novels.sql` thêm bảy truyện mẫu bằng một câu lệnh `INSERT OR IGNORE`. Mỗi truyện có ID trong nhóm `41000000-0000-4000-8000-...`, thẻ `dữ liệu mẫu`, mô tả, thể loại và thời điểm cập nhật cố định.
+
+```sql
+INSERT OR IGNORE INTO novels(id, data, visible, revision) VALUES
+(
+  '41000000-0000-4000-8000-000000000001',
+  '{"id":"41000000-0000-4000-8000-000000000001","title":"Vương Quốc Sau Làn Mây",...}',
+  1,
+  1
+);
+```
+
+`OR IGNORE` làm migration chạy lại an toàn mà không tạo bản ghi trùng. Dữ liệu chỉ gồm metadata hiển thị; chưa có chương, audio, lượt nghe, lượt theo dõi hoặc ảnh tải lên. Thành phần `Cover` hiện có sẽ dùng bìa chữ mặc định khi `coverUrl` trống. Thiết kế này không thêm endpoint quản trị, trạng thái runtime hay dependency mới.
+
+Các bộ kiểm thử tạo database trống từ migration schema. Vì vậy `tests/support/storage.ts`, `scripts/prepare-e2e.mjs` và `scripts/test-password-reset.mjs` loại các tệp có `_seed_` khỏi bước dựng fixture:
+
+```ts
+file.endsWith('.sql') && !file.includes('_seed_')
+```
+
+Quy ước nhỏ này giữ các test độc lập với dữ liệu trình diễn, trong khi hệ thống migration production vẫn áp dụng toàn bộ tệp SQL. Lần chạy đầu đã phát hiện tám test sai số lượng vì seed bị trộn vào fixture; sau khi tách, bộ test phải trở lại kết quả gốc.
+
+Khi bỏ dữ liệu mẫu, tạo migration mới xóa đúng bảy ID trên; không sửa migration đã triển khai và không lọc theo tiêu đề hay thẻ có thể trùng với truyện thật.
