@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {createHmac,createHash,randomUUID} from 'node:crypto';
+import {readFileSync,mkdirSync} from 'node:fs';
+import vm from 'node:vm';
+import {build} from 'esbuild';
+mkdirSync('outputs',{recursive:true});
+await build({entryPoints:['features/accounts/server/reset-mail.ts'],outfile:'outputs/gateway-test.mjs',bundle:true,platform:'node',format:'esm'});
+const {sendPasswordResetEmail,validGatewayUrl}=await import('../outputs/gateway-test.mjs');
+const secret='a'.repeat(64),origin='https://ghien-audio.daithien-long-tanlon.chatgpt.site';
+let now=Date.now(),quota=100,sent=[],locked=false,failSend=false;
+const properties=new Map();
+const context=vm.createContext({Date:class extends Date{static now(){return now;}},PropertiesService:{getScriptProperties:()=>({getProperty:k=>properties.get(k)||null,setProperty:(k,v)=>properties.set(k,v)})},Utilities:{getUuid:randomUUID,DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(a,s)=>[...createHash(a).update(s).digest()],computeHmacSha256Signature:(s,k)=>[...createHmac('sha256',k).update(s).digest()]},MailApp:{getRemainingDailyQuota:()=>quota,sendEmail:msg=>{if(failSend)throw Error('delivery');sent.push(msg);}},LockService:{getScriptLock:()=>({tryLock:()=>{locked=true;return true;},hasLock:()=>locked,releaseLock:()=>{locked=false;}})},ContentService:{MimeType:{JSON:'json'},createTextOutput:body=>({setMimeType:()=>JSON.parse(body)})}});
+vm.runInContext(readFileSync('integrations/apps-script/Code.gs','utf8'),context);
+context.initializeGateway();assert.match(properties.get('GHIEN_MAIL_SECRET'),/^[a-f0-9]{64}$/);const first=properties.get('GHIEN_MAIL_SECRET');context.initializeGateway();assert.equal(properties.get('GHIEN_MAIL_SECRET'),first);assert.equal(sent.length,0);
+properties.set('GHIEN_MAIL_SECRET',secret);
+function payload(overrides={}){const p={timestamp:Math.floor(now/1000),nonce:randomUUID(),email:'owner@example.invalid',link:origin+'/reset-password#token='+'b'.repeat(64),...overrides};p.signature=createHmac('sha256',secret).update(JSON.stringify([p.timestamp,p.nonce,p.email,p.link])).digest('hex');return p;}
+const post=p=>context.doPost({postData:{contents:JSON.stringify(p)}});
+const good=payload();assert.equal(post(good).ok,true);assert.equal(sent.length,1);assert.equal(post(good).ok,false);assert.equal(sent.length,1);assert.equal(locked,false);
+for(const p of [payload({timestamp:Math.floor(now/1000)-121}),payload({timestamp:Math.floor(now/1000)+121}),payload({link:'https://evil.invalid/reset-password#token='+'b'.repeat(64)}),payload({email:'a@example.invalid,b@example.invalid'}),payload({email:'a@example.invalid\nBcc:x@example.invalid'}),payload({nonce:'no'}),{...payload(),signature:'0'.repeat(64)},{...payload(),extra:true},{...payload(),email:'tampered@example.invalid'}])assert.equal(post(p).ok,false);
+assert.equal(context.doPost({postData:{contents:'x'.repeat(4097)}}).ok,false);assert.equal(context.doPost().ok,false);assert.equal(context.doGet().ready,true);
+quota=10;assert.equal(post(payload()).ok,false);quota=100;
+for(let i=sent.length;i<20;i++)assert.equal(post(payload()).ok,true);assert.equal(post(payload()).ok,false);
+for(let hour=1;hour<=3;hour++){now+=3600001;for(let i=0;i<20;i++)assert.equal(post(payload()).ok,true);}
+assert.equal(sent.length,80);now+=3600001;assert.equal(post(payload()).ok,false);now+=86400001;assert.equal(post(payload()).ok,true);
+now+=3600001;failSend=true;const failed=payload();assert.equal(post(failed).ok,false);failSend=false;assert.equal(post(failed).ok,false);
+const config={provider:'apps-script',gatewayUrl:'https://script.google.com/macros/s/test/exec',gatewaySecret:secret,siteOrigin:origin};
+assert.equal(validGatewayUrl(config.gatewayUrl),true);for(const u of ['https://evil.invalid/macros/s/test/exec',config.gatewayUrl+'?secret=x','http://script.google.com/macros/s/test/exec'])assert.equal(validGatewayUrl(u),false);
+const calls=[];
+await sendPasswordResetEmail(config,'owner@example.invalid',good.link,async(url,init)=>{calls.push({url,init});return calls.length===1?new Response(null,{status:302,headers:{location:'https://script.googleusercontent.com/macros/result'}}):Response.json({ok:true});});
+const body=JSON.parse(calls[0].init.body);assert.equal(body.signature,createHmac('sha256',secret).update(JSON.stringify([body.timestamp,body.nonce,body.email,body.link])).digest('hex'));assert.equal(calls[0].init.body.includes(secret),false);assert.equal(calls[1].init.method,'GET');assert.equal(calls[1].init.redirect,'manual');assert.equal(calls[1].init.body,undefined);assert.equal(calls[1].init.headers,undefined);
+let badCalls=0;await assert.rejects(sendPasswordResetEmail(config,'owner@example.invalid',good.link,async()=>{badCalls++;return new Response(null,{status:302,headers:{location:'https://evil.invalid'}});}));assert.equal(badCalls,1);
+for(const response of [new Response(null,{status:302,headers:{location:'https://evil.invalid'}}),Response.json({ok:false}),new Response('<html>Login</html>'),new Response('failure',{status:500})])await assert.rejects(sendPasswordResetEmail(config,'owner@example.invalid',good.link,async()=>response));
+console.log('PASS Gmail gateway signatures, tampering, replay, expiry, recipient/link restrictions, quota guards, delivery failure and safe Google redirects. No real emails sent.');

@@ -1,0 +1,131 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as routes from '../../app/api/[...path]/route';
+import type { Novel, Chapter } from '../../features/novels/types';
+import { runtime, request, ORIGIN } from '../support/runtime';
+import { createDatabase, createBucket, seedNovel, seedChapter, seedUser, signIn, novelData, NOVEL, OTHER_NOVEL, CHAPTER, DRAFT, USER_A, USER_B, AUDIO_KEY, DRAFT_KEY } from '../support/storage';
+let store:ReturnType<typeof createDatabase>,storage:ReturnType<typeof createBucket>;
+type CheckedBody = { novels: Novel[]; chapters: Chapter[]; items: { positionSeconds: number; listeners: number }[]; favorites: Novel[]; collections: { id: string }[]; id: string; page: number; pages: number; total: number; days: number; preservedCloudChapters: number };
+type CheckedResponse = Omit<Response, 'json'> & { json(): Promise<CheckedBody> };
+// Test assertions validate the endpoint-specific fields; this annotation only
+// narrows Cloudflare's unknown JSON return type for TypeScript consumers.
+const typed = (handler: (request: Request) => Promise<Response>) => async (request: Request) => await handler(request) as CheckedResponse;
+const GET=typed(routes.GET), POST=typed(routes.POST), PUT=typed(routes.PUT), HEAD=typed(routes.HEAD), DELETE=typed(routes.DELETE);
+beforeEach(async()=>{
+  store=createDatabase();storage=createBucket();Object.assign(runtime.env,{DB:store.db,BUCKET:storage.bucket,PUBLISH_TOKEN:'qa-local-publisher'});
+  seedNovel(store.sql);seedNovel(store.sql,OTHER_NOVEL,0);seedChapter(store.sql);seedChapter(store.sql,DRAFT,NOVEL,'DRAFT',DRAFT_KEY,2);
+  seedUser(store.sql);seedUser(store.sql,USER_B);signIn(store.sql);
+  await storage.bucket.put(AUDIO_KEY,new Uint8Array([1,2,3,4,5,6,7,8]));await storage.bucket.put(DRAFT_KEY,new Uint8Array([9,9,9,9]));
+});
+afterEach(()=>store.close());
+const publisher=(path:string,method='GET',data?:unknown)=>request(path,method,data,{authorization:'Bearer qa-local-publisher'});
+describe('A-CATALOG: real route with SQLite/R2 adapters',()=>{
+  it('searches Vietnamese without accent/case/đ and never includes hidden novels',async()=>{
+    const response=await GET(request('catalog?q=DUONG'));expect(response.status).toBe(200);const data=await response.json();expect(data.novels.map((novel:{id:string})=>novel.id)).toEqual([NOVEL]);
+    expect(JSON.stringify(data)).not.toContain('password_hash');expect(response.headers.get('cache-control')).toBe('no-store');
+    expect((await(await GET(request('catalog?q=no-such-story'))).json()).novels).toEqual([]);
+  });
+  it('paginates all catalog at 45 with deterministic boundaries',async()=>{
+    for(let i=3;i<49;i++)seedNovel(store.sql,`10000000-0000-4000-8000-${String(i).padStart(12,'0')}`);
+    const first=await(await GET(request('catalog/all?page=1'))).json();expect(first.total).toBe(47);expect(first.novels).toHaveLength(45);expect(first.pages).toBe(2);
+    const last=await(await GET(request('catalog/all?page=999'))).json();expect(last.page).toBe(2);expect(last.novels).toHaveLength(2);
+    expect((await(await GET(request('catalog/all?page=NaN'))).json()).page).toBe(1);
+  });
+  it('returns only published chapters with audio; hidden/missing/invalid identifiers fail',async()=>{
+    const detail=await(await GET(request('novels/'+NOVEL))).json();expect(detail.chapters.map((chapter:{id:string})=>chapter.id)).toEqual([CHAPTER]);expect(detail.chapters[0].audioUrl).toBe('/api/media/'+AUDIO_KEY);
+    expect((await GET(request('novels/'+OTHER_NOVEL))).status).toBe(404);expect((await GET(request('novels/not-uuid'))).status).toBe(400);
+  });
+  it('serves range and HEAD for published media; denies draft/hidden/orphan audio',async()=>{
+    const range=await GET(request('media/'+AUDIO_KEY,'GET',undefined,{range:'bytes=1-3'}));expect(range.status).toBe(206);expect(range.headers.get('content-range')).toBe('bytes 1-3/8');expect(new Uint8Array(await range.arrayBuffer())).toEqual(new Uint8Array([2,3,4]));
+    const head=await HEAD(request('media/'+AUDIO_KEY,'HEAD'));expect(head.status).toBe(200);expect(head.headers.get('content-length')).toBe('8');expect(await head.text()).toBe('');
+    expect((await GET(request('media/'+DRAFT_KEY))).status).toBe(404);expect((await GET(request('media/orphan'))).status).toBe(404);
+    store.sql.prepare("UPDATE novels SET visible=0 WHERE id=?").run(NOVEL);expect((await GET(request('media/'+AUDIO_KEY))).status).toBe(404);
+  });
+  it('serves cover only when visible novel references that key',async()=>{
+    const cover=`covers/${NOVEL}/${'c'.repeat(64)}.webp`;await storage.bucket.put(cover,new Uint8Array([1,2]));
+    expect((await GET(request('media/'+cover))).status).toBe(404);
+    store.sql.prepare("UPDATE novels SET data=json_set(data,'$.coverUrl',?) WHERE id=?").run('/api/media/'+cover,NOVEL);
+    expect((await GET(request('media/'+cover))).status).toBe(200);expect(await(await HEAD(request('media/'+cover,'HEAD'))).text()).toBe('');
+  });
+});
+describe('A-PRIVATE: CSRF, account isolation, progress and library',()=>{
+  it('stores only completion, rejects partial progress, drafts, mismatches and duplicates',async()=>{
+    expect((await POST(request('progress','POST',{chapterId:CHAPTER,novelId:NOVEL,positionSeconds:30}))).status).toBe(410);
+    expect((await(await GET(request('progress'))).json()).items).toEqual([]);
+    expect((await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL}))).status).toBe(200);
+    expect((await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL}))).status).toBe(200);
+    expect(store.sql.prepare('SELECT COUNT(*) n FROM listening_completions').get()?.n).toBe(1);
+    expect((await POST(request('listening/completed','POST',{chapterId:DRAFT,novelId:NOVEL}))).status).toBe(404);
+    expect((await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:OTHER_NOVEL}))).status).toBe(404);
+    expect((await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL,positionSeconds:30}))).status).toBe(400);
+    expect((await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL},{origin:'https://evil.invalid'}))).status).toBe(403);
+    signIn(store.sql,USER_B);const response=await GET(request('progress'));expect((await response.json()).items).toEqual([]);expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+  it('rejects forged actor and cross-origin writes; does not alter existing records',async()=>{
+    const data={novelId:NOVEL,kind:'favorite',active:true,listener:'account:'+USER_B};
+    expect((await POST(request('library','POST',data,{origin:'https://evil.invalid'}))).status).toBe(403);
+    expect((await POST(request('library','POST',data,{'sec-fetch-site':'cross-site'}))).status).toBe(403);
+    expect((await POST(request('library','POST',data))).status).toBe(200);
+    expect(store.sql.prepare("SELECT listener FROM reader_items").get()?.listener).toBe('account:'+USER_A);
+    expect((await POST(request('library','POST',data))).status).toBe(200);expect(store.sql.prepare("SELECT COUNT(*) n FROM reader_items").get()?.n).toBe(1);
+    signIn(store.sql,USER_B);expect((await(await GET(request('library'))).json()).favorites).toEqual([]);
+    expect((await POST(request('library','POST',{novelId:OTHER_NOVEL,active:true}))).status).toBe(404);
+  });
+  it('routes collections to owner and protects another account at route boundary',async()=>{
+    const created=await(await POST(request('collections','POST',{action:'create',name:'API riêng',novelId:NOVEL}))).json();
+    signIn(store.sql,USER_B);expect((await POST(request('collections','POST',{action:'delete',id:created.id}))).status).toBe(404);
+    expect((await(await GET(request('collections'))).json()).collections).toEqual([]);
+  });
+  it('returns uniform forgot responses and only queues background delivery without network',async()=>{
+    Object.assign(runtime.env,{PUBLIC_SITE_URL:'https://example.invalid',SMTP2GO_API_KEY:'api-'+ 'x'.repeat(32),MAIL_FROM:'sender@example.invalid'});
+    const one=await(await POST(request('auth/forgot-password','POST',{email:'a@example.invalid'}))).json();
+    const two=await(await POST(request('auth/forgot-password','POST',{email:'unknown@example.invalid'}))).json();
+    expect(one).toEqual(two);expect(runtime.deferred).toHaveLength(2);expect(fetch).not.toHaveBeenCalled();
+  });
+});
+describe('A-PUBLISHER: token boundary and sync consistency',()=>{
+  it('requires correct publisher token independent of signed-in listener',async()=>{
+    expect((await GET(request('sync/home'))).status).toBe(401);expect((await GET(request('sync/home','GET',undefined,{authorization:'Bearer wrong'}))).status).toBe(401);
+    expect((await GET(publisher('sync/home'))).status).toBe(200);
+  });
+  it('checks object presence, chapter ownership and duplicate numbers',async()=>{
+    const chapter={id:CHAPTER,novelId:NOVEL,number:1,title:'One',status:'PUBLISHED',durationSeconds:120,publishedAt:null,audioKey:AUDIO_KEY};
+    expect((await POST(publisher('sync','POST',{novel:novelData(),chapters:[{...chapter,audioKey:AUDIO_KEY.replace('a'.repeat(64),'f'.repeat(64))}]}))).status).toBe(400);
+    expect((await POST(publisher('sync','POST',{novel:novelData(),chapters:[{...chapter,novelId:OTHER_NOVEL}]}))).status).toBe(400);
+    expect((await POST(publisher('sync','POST',{novel:novelData(),chapters:[chapter,chapter]}))).status).toBe(409);
+    expect((await POST(publisher('sync','POST',{novel:novelData(),chapters:[chapter]}))).status).toBe(200);
+  });
+  it('preserves cloud chapters/admin overrides and refuses destructive cloud deletion',async()=>{
+    store.sql.prepare("UPDATE chapters SET managed_by='cloud' WHERE id=?").run(DRAFT);
+    store.sql.prepare("UPDATE novels SET admin_overrides=? WHERE id=?").run(JSON.stringify({title:'Admin giữ tên'}),NOVEL);
+    const chapter={id:CHAPTER,novelId:NOVEL,number:1,title:'One',status:'PUBLISHED',durationSeconds:120,publishedAt:null,audioKey:AUDIO_KEY};
+    const synced=await POST(publisher('sync','POST',{novel:novelData(),chapters:[chapter]}));expect(synced.status).toBe(200);expect((await synced.json()).preservedCloudChapters).toBe(1);
+    expect(store.sql.prepare("SELECT json_extract(data,'$.title') AS title FROM novels WHERE id=?").get(NOVEL)?.title).toBe('Admin giữ tên');
+    expect((await DELETE(publisher('sync/novels/'+NOVEL,'DELETE'))).status).toBe(409);
+    expect((await POST(publisher('sync','POST',{novel:novelData(),chapters:[{...chapter,number:2}]}))).status).toBe(409);
+  });
+  it('validates upload limits, cover ownership and JSON payloads',async()=>{
+    expect((await PUT(publisher('sync/audio/'+AUDIO_KEY,'PUT'))).status).toBe(413);
+    expect((await POST(publisher('sync/cover','POST',{novelId:OTHER_NOVEL,key:`covers/${NOVEL}/${'a'.repeat(64)}.webp`}))).status).toBe(400);
+    expect((await POST(new Request(ORIGIN+'/api/sync',{method:'POST',headers:{authorization:'Bearer qa-local-publisher'},body:'{broken'}))).status).toBe(400);
+    expect((await POST(new Request(ORIGIN+'/api/sync',{method:'POST',headers:{authorization:'Bearer qa-local-publisher'},body:'a'.repeat(400001)}))).status).toBe(413);
+  });
+});
+describe('A-STATUS: readiness, ranking and normalized failures',()=>{
+  it('health checks real migrated storage; supports HEAD and rejects POST before bindings',async()=>{
+    expect((await GET(request('health'))).status).toBe(200);expect(await(await HEAD(request('health','HEAD'))).text()).toBe('');
+    delete runtime.env.DB;expect((await GET(request('health'))).status).toBe(503);expect((await POST(request('health','POST',{}))).status).toBe(405);
+  });
+  it('counts distinct completed listeners and ignores hidden/draft/old completions',async()=>{
+    const insert=store.sql.prepare("INSERT INTO listening_completions VALUES(?,?,?)");
+    insert.run('account:'+USER_A,CHAPTER,new Date().toISOString());insert.run('draft-listener',DRAFT,new Date().toISOString());insert.run('old-listener',CHAPTER,new Date(0).toISOString());
+    const response=await GET(request('rankings?period=week')),data=await response.json();expect(data.days).toBe(7);expect(data.items[0].listeners).toBe(1);expect(data.items).toHaveLength(1);
+    expect((await GET(request('rankings?period=year'))).status).toBe(400);
+  });
+  it('does not expose storage exception or cache errors',async()=>{
+    vi.spyOn(console,'error').mockImplementation(()=>{});runtime.env.DB={prepare(){throw new Error('SECRET_DATABASE_DETAIL');}};
+    const response=await GET(request('catalog'));expect(response.status).toBe(503);expect(await response.text()).not.toContain('SECRET');expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+  it('returns 404/405 for missing route/unsupported public method',async()=>{
+    expect((await GET(request('no-such'))).status).toBe(404);expect((await PUT(request('catalog','PUT'))).status).toBe(405);
+  });
+});
