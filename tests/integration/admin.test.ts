@@ -24,6 +24,17 @@ describe('I-ADMIN: role, revisions and audit atomicity',()=>{
     await expect(adminAction(store.db,storage.bucket,request('admin/novels/'+NOVEL,'POST'),'admin/novels/'+NOVEL,{revision:1,visible:true,fields})).rejects.toMatchObject({status:409});
     await expect(adminAction(store.db,storage.bucket,request('admin/novels/'+NOVEL,'POST'),'admin/novels/'+NOVEL,{revision:2,visible:true,fields:{...fields,genres:['Tự nghĩ ra']}})).rejects.toMatchObject({status:400});
   });
+  it('creates a hidden novel, then accepts its first draft chapter',async()=>{
+    const created=await adminAction(store.db,storage.bucket,request('admin/novels','POST'),'admin/novels',{title:' Truyện mới ',author:'Tác giả mới',sourceLanguage:'Tiếng Trung'});
+    if(!('novel' in created))throw new Error('Expected created novel response');
+    expect(created.novel).toMatchObject({title:'Truyện mới',visible:false,revision:0,chapterCount:0});
+    expect(store.sql.prepare('SELECT visible FROM novels WHERE id=?').get(created.novel.id)?.visible).toBe(0);
+    expect(store.sql.prepare('SELECT action FROM admin_audit WHERE target=?').get(created.novel.id)?.action).toBe('novel.create');
+    const user=await requireAdmin(store.db),chapterId=crypto.randomUUID();
+    const saved=await chapterManagement(store.db,storage.bucket,user,created.novel.id,'POST',{id:chapterId,revision:0,number:1,title:'Chương đầu',published:false});
+    expect(saved.novel).toMatchObject({id:created.novel.id,revision:1,chapterCount:0});
+    expect(store.sql.prepare('SELECT managed_by FROM chapters WHERE id=?').get(chapterId)?.managed_by).toBe('cloud');
+  });
   it('home uses revisions and rejects duplicate/missing IDs without an audit',async()=>{
     expect(await readHome(store.db,storage.bucket)).toEqual({config:{mode:'auto',ids:[]},revision:0});
     const saved=await saveHome(store.db,{mode:'priority',ids:[NOVEL]},0,USER_A);expect(saved.revision).toBe(1);

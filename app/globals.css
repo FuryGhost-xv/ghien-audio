@@ -2208,6 +2208,7 @@ html { scroll-padding-top: 84px; }
 .cloud-admin-panel h2 { font-size:20px; line-height:1.4; }
 .cloud-admin-panel p { font-size:14px; color:var(--text-secondary); line-height:1.6; margin-top:9px; }
 .cloud-admin-section-heading { display:flex; justify-content:space-between; gap:12px; align-items:center; margin-bottom:18px; }
+.cloud-admin-section-actions { display:flex; align-items:center; gap:12px; }
 .cloud-admin-modes { border:0; margin:20px 0; padding:0; display:grid; gap:10px; font-size:14px; }
 .cloud-admin-modes legend { font-weight:600; margin-bottom:10px; }
 .cloud-admin-modes label { display:flex; align-items:center; gap:9px; }

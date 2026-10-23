@@ -7,6 +7,7 @@ import { currentAccount, AuthError, requireSameOrigin } from '../../accounts/ser
 import { type Account } from '../../accounts/types';
 import { z } from 'zod';
 const fields=z.object({title:z.string().trim().min(1).max(300),author:z.string().trim().max(300),alternativeTitle:z.string().trim().max(300).nullable(),description:z.string().max(10000),genres:z.array(z.string().trim().min(1).max(100)).max(30),tags:z.array(z.string().trim().min(1).max(100)).max(50),status:z.enum(['ONGOING','COMPLETED','PAUSED']),audioReleaseStatus:z.enum(['UPCOMING','UPDATING']).optional()}).strict();
+const newNovel=z.object({title:z.string().trim().min(1).max(300),author:z.string().trim().max(300),sourceLanguage:z.string().trim().min(1).max(100)}).strict();
 export async function requireAdmin(db:D1Database):Promise<Account>{
  const user=await currentAccount(db);if(!user)throw new AuthError('Hãy đăng nhập để tiếp tục.',401);
  if(user.role!=='ADMIN')throw new AuthError('Tài khoản này chưa có quyền quản trị.',403);return user;
@@ -36,6 +37,15 @@ export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,p
  }
  if(path==='admin/home'&&request.method==='POST'){
   const input=z.object({config:homeSchema,revision:z.number().int().nonnegative()}).strict().parse(raw);return saveHome(db,input.config,input.revision,user.id);
+ }
+ if(path==='admin/novels'&&request.method==='POST'){
+  const input=newNovel.parse(raw),id=crypto.randomUUID(),now=new Date().toISOString();
+  const data={id,title:input.title,alternativeTitle:null,author:input.author,sourceLanguage:input.sourceLanguage,description:'',coverUrl:null,genres:[],tags:[],status:'ONGOING',audioReleaseStatus:'UPCOMING',chapterCount:0,audioChapterCount:0,totalDurationSeconds:0,listeningCount:0,followers:0,rightsStatus:'UNVERIFIED',voiceName:null,defaultVoiceId:null,updatedAt:now};
+  await db.batch([
+   db.prepare('INSERT INTO novels(id,data,visible,revision) VALUES(?,?,0,0)').bind(id,JSON.stringify(data)),
+   db.prepare("INSERT INTO admin_audit(id,actor,action,target,details,created_at) SELECT ?,?,'novel.create',?,?,? WHERE changes()=1").bind(crypto.randomUUID(),user.id,id,JSON.stringify({after:data,visible:false}),now)
+  ]);
+  return {novel:{...data,visible:false,revision:0},message:'Đã tạo truyện mới.'};
  }
  const chaptersPath=path.match(/^admin\/novels\/([a-f0-9-]+)\/chapters$/);
  if(chaptersPath)return chapterManagement(db,audio,user,chaptersPath[1],request.method,raw);

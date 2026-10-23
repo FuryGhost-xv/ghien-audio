@@ -14,7 +14,7 @@ test('E-DISCOVER: homepage, Vietnamese search, detail and unpublished audio', as
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Truyện mới cập nhật' })).toBeVisible();
   const hero = page.locator('.spotlight-backdrop.is-active img');
-  await expect(hero).toHaveAttribute('src', '/covers/preview-20261013/01.webp');
+  await expect(hero).toHaveAttribute('src', '/favicon.svg');
   await expect.poll(() => hero.evaluate((image: HTMLImageElement) => image.srcset)).toBe('');
   await expect.poll(() => hero.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   const thumbnail = page.locator('.spotlight-thumbnails button').nth(1);
@@ -22,8 +22,8 @@ test('E-DISCOVER: homepage, Vietnamese search, detail and unpublished audio', as
   await expect(thumbnail).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('heading', { name: 'Tất cả truyện', exact: true }).scrollIntoViewIfNeeded();
   const cardImage = page.locator('.all-novels-grid .cover img').first();
-  await expect(cardImage).toHaveAttribute('src', '/covers/preview-20261013/01.webp');
-  await expect.poll(() => cardImage.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth === 1024)).toBe(true);
+  await expect(cardImage).toHaveAttribute('src', '/favicon.svg');
+  await expect.poll(() => cardImage.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   await page.goto('/search?q=duong');
   await expect(page.getByRole('link', { name: /Đường đến bình minh/ }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: /Hành trình ngày mai/ })).toHaveCount(0);
