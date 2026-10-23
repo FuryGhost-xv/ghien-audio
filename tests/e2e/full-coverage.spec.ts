@@ -129,7 +129,7 @@ test('E-ADMIN: edit multi-genre metadata, upload MP3 and publish a chapter witho
   await shot(page, info, 'admin-home');
   await page.getByRole('tab', { name: 'Dịch & lồng giọng', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Tạo chương mới', exact: true })).toBeVisible();
-  await expect(page.getByText('Chưa có OpenAI API key trên Site.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Chưa cấu hình Alibaba Model Studio trên Site.', { exact: false })).toBeVisible();
   await page.getByRole('tab', { name: 'Truyện đã xuất bản', exact: true }).click();
   await page.getByRole('row').filter({ hasText: 'Truyện quản trị QA' }).getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
   const editor = page.locator('.cloud-admin-editor[role=dialog]');

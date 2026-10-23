@@ -14,20 +14,23 @@ export async function productionRoutes(context: ApiContext): Promise<Response | 
   }
   if (path !== 'admin/production') return;
   const user = await requireAdmin(db);
-  const configured = Boolean(env.OPENAI_API_KEY);
+  const configured = Boolean(env.DASHSCOPE_API_KEY && env.DASHSCOPE_BASE_URL);
+  const voiceConfigured = configured && Boolean(env.DASHSCOPE_TTS_VOICE);
   const headers = { 'Cache-Control': 'private, no-store' };
   if (method === 'GET') {
     const result = await listProduction(db, url.searchParams.get('id') || undefined);
-    return Response.json({ ...result, configured }, { headers });
+    return Response.json({ ...result, configured, voiceConfigured }, { headers });
   }
   if (method === 'POST') {
     requireSameOrigin(request);
     const result = await productionAction(db, audio, user, await readJsonBody(request), {
-      apiKey: env.OPENAI_API_KEY,
-      translationModel: env.OPENAI_TRANSLATION_MODEL,
-      ttsModel: env.OPENAI_TTS_MODEL,
+      apiKey: env.DASHSCOPE_API_KEY,
+      baseUrl: env.DASHSCOPE_BASE_URL,
+      translationModel: env.QWEN_TRANSLATION_MODEL,
+      ttsModel: env.COSYVOICE_TTS_MODEL,
+      ttsVoice: env.DASHSCOPE_TTS_VOICE,
     });
-    return Response.json({ ...result, configured }, { headers });
+    return Response.json({ ...result, configured, voiceConfigured }, { headers });
   }
   return Response.json({ error: { message: 'Phương thức không được hỗ trợ.' } }, { status: 405 });
 }

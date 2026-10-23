@@ -70,7 +70,7 @@ export const listeningCompletions = sqliteTable('listening_completions', {
 export const productionProjects = sqliteTable('production_projects', {
  id:text('id').primaryKey(),novelId:text('novel_id').notNull().references(()=>novels.id,{onDelete:'cascade'}),chapterId:text('chapter_id').notNull().unique(),
  chapterNumber:integer('chapter_number').notNull(),title:text('title').notNull(),sourceLanguage:text('source_language').notNull(),sourceText:text('source_text').notNull(),translatedText:text('translated_text').notNull().default(''),
- voice:text('voice').notNull().default('marin'),voiceInstructions:text('voice_instructions').notNull().default(''),status:text('status').notNull().default('DRAFT'),audioKey:text('audio_key').notNull().default(''),durationSeconds:integer('duration_seconds').notNull().default(0),
+ voice:text('voice').notNull().default('cosyvoice'),voiceInstructions:text('voice_instructions').notNull().default(''),status:text('status').notNull().default('DRAFT'),audioKey:text('audio_key').notNull().default(''),durationSeconds:integer('duration_seconds').notNull().default(0),
  createdBy:text('created_by').notNull().references(()=>users.id,{onDelete:'restrict'}),lastError:text('last_error').notNull().default(''),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),
 },table=>[
  index('production_projects_updated').on(table.updatedAt),uniqueIndex('production_project_chapter_number').on(table.novelId,table.chapterNumber),

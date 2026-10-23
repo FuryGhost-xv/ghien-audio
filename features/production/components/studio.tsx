@@ -5,9 +5,8 @@ import { useResource } from '../../../shared/hooks/use-resource';
 import { EmptyState, Loading, Notice, StatusBadge } from '../../../components/feedback';
 import type { AdminNovel } from '../../admin/types';
 import type { ProductionProject, ProductionResponse, ProductionSummary } from '../types';
-import { productionVoices } from '../types';
 
-type ListResponse = { configured: boolean; projects: ProductionSummary[] };
+type ListResponse = { configured: boolean; voiceConfigured: boolean; projects: ProductionSummary[] };
 
 export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
   const list = useResource<ListResponse>('/api/admin/production');
@@ -43,7 +42,12 @@ export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
     <div className="production-studio">
       {!list.data?.configured && (
         <Notice kind="info">
-          Chưa có OpenAI API key trên Site. Bạn vẫn có thể tạo bản sản xuất, nhưng cần cấu hình khóa trước khi dịch hoặc tạo giọng.
+          Chưa cấu hình Alibaba Model Studio trên Site. Bạn vẫn có thể tạo bản sản xuất, nhưng cần cấu hình Qwen trước khi dịch.
+        </Notice>
+      )}
+      {list.data?.configured && !list.data.voiceConfigured && (
+        <Notice kind="info">
+          Qwen đã sẵn sàng. Cần thêm ID giọng CosyVoice tiếng Việt trước khi tạo audio.
         </Notice>
       )}
       {failure && <Notice>{failure}</Notice>}
@@ -117,6 +121,7 @@ export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
           key={selected}
           projectId={selected}
           configured={Boolean(list.data?.configured)}
+          voiceConfigured={Boolean(list.data?.voiceConfigured)}
           onChanged={list.reload}
         />
       )}
@@ -125,16 +130,15 @@ export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
 }
 
 function ProductionEditor({
-  projectId, configured, onChanged,
+  projectId, configured, voiceConfigured, onChanged,
 }: {
-  projectId: string; configured: boolean; onChanged: () => void;
+  projectId: string; configured: boolean; voiceConfigured: boolean; onChanged: () => void;
 }) {
-  const resource = useResource<{ configured: boolean; project: ProductionProject }>(
+  const resource = useResource<{ configured: boolean; voiceConfigured: boolean; project: ProductionProject }>(
     '/api/admin/production?id=' + projectId,
   );
   const [project, setProject] = useState<ProductionProject | null>(null);
   const [translated, setTranslated] = useState('');
-  const [voice, setVoice] = useState('marin');
   const [instructions, setInstructions] = useState('Đọc truyện tự nhiên, rõ ràng, nhịp vừa phải.');
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
@@ -144,7 +148,6 @@ function ProductionEditor({
     if (!resource.data) return;
     setProject(resource.data.project);
     setTranslated(resource.data.project.translatedText);
-    setVoice(resource.data.project.voice);
     setInstructions(resource.data.project.voiceInstructions || 'Đọc truyện tự nhiên, rõ ràng, nhịp vừa phải.');
   }, [resource.data]);
 
@@ -174,7 +177,7 @@ function ProductionEditor({
     try {
       const result = await api<ProductionResponse>('/api/admin/production', {
         action: 'prepare_audio', projectId, translatedText: translated,
-        voice, voiceInstructions: instructions,
+        voice: 'cosyvoice', voiceInstructions: instructions,
       });
       setProject(result.project);
       setMessage(result.message || '');
@@ -248,17 +251,12 @@ function ProductionEditor({
             <small>Hãy đọc và sửa bản dịch trước khi tạo audio.</small>
           </label>
           <div className="production-voice">
-            <label>
-              Giọng đọc
-              <select value={voice} onChange={event => setVoice(event.target.value)}>
-                {productionVoices.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-              </select>
-            </label>
+            <p><strong>Giọng đọc:</strong> CosyVoice tiếng Việt đã cấu hình</p>
             <label>
               Cách đọc
               <input
                 value={instructions}
-                maxLength={500}
+                maxLength={100}
                 onChange={event => setInstructions(event.target.value)}
                 placeholder="Ví dụ: trầm, chậm và rõ…"
               />
@@ -266,7 +264,7 @@ function ProductionEditor({
           </div>
           <button
             className="button button-primary"
-            disabled={!configured || Boolean(busy) || !translated.trim()}
+            disabled={!voiceConfigured || Boolean(busy) || !translated.trim()}
             onClick={() => void prepare()}
           >
             {busy === 'prepare' ? 'Đang chuẩn bị…' : 'Lưu bản dịch và chuẩn bị tạo giọng'}
@@ -276,7 +274,7 @@ function ProductionEditor({
       {project.totalParts > 0 && !project.audioReady && project.status !== 'PUBLISHED' && (
         <button
           className="button button-primary"
-          disabled={!configured || Boolean(busy)}
+          disabled={!voiceConfigured || Boolean(busy)}
           onClick={() => void loop('voice_next')}
         >
           {voicing ? `Đang tạo giọng ${project.voicedParts}/${project.totalParts}…` : 'Tạo toàn bộ audio'}

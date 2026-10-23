@@ -1,5 +1,7 @@
 # Báo cáo code: dịch thuật và lồng giọng online
 
+> Bản ghi lịch sử của lần triển khai đầu. Phần OpenAI đã được thay bằng Qwen và CosyVoice trong `review-qwen-cosyvoice-2026-10-23.md`.
+
 Ngày: 23/10/2026  
 Phạm vi: Site `ghien-audio-fresh-20261022`  
 Trạng thái review: đã tự review toàn bộ diff của tính năng; không phát hiện lỗi nghiêm trọng còn mở.

@@ -5,7 +5,7 @@ import { chapterManagement } from '../../admin/server/admin-chapters';
 import { createWaveHeader, splitProductionText } from '../domain/text-chunks';
 import type { ProductionProject, ProductionSummary } from '../types';
 import { productionVoices } from '../types';
-import { createVoicePcm, translateToVietnamese, type OpenAiConfig } from './openai';
+import { createVoicePcm, translateToVietnamese, type AlibabaAiConfig } from './alibaba';
 
 type ProjectRow = {
   id: string; novel_id: string; novel_title: string; chapter_id: string; chapter_number: number;
@@ -94,10 +94,10 @@ async function createProject(db: D1Database, user: Account, raw: unknown) {
   const now = new Date().toISOString();
   await db.batch([
     db.prepare(`INSERT INTO production_projects(
-      id,novel_id,chapter_id,chapter_number,title,source_language,source_text,created_by,created_at,updated_at
-    ) VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(
+      id,novel_id,chapter_id,chapter_number,title,source_language,source_text,voice,created_by,created_at,updated_at
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?)`).bind(
       projectId, input.novelId, chapterId, input.chapterNumber, input.title,
-      input.sourceLanguage, input.sourceText, user.id, now, now,
+      input.sourceLanguage, input.sourceText, 'cosyvoice', user.id, now, now,
     ),
     ...chunks.map((chunk, position) => db.prepare(
       'INSERT INTO production_chunks(project_id,position,source_text) VALUES(?,?,?)',
@@ -112,7 +112,7 @@ async function createProject(db: D1Database, user: Account, raw: unknown) {
   return { project: await readProject(db, projectId), message: 'Đã tạo bản sản xuất. Bạn có thể bắt đầu dịch.' };
 }
 
-async function translateNext(db: D1Database, project: ProductionProject, projectId: string, config: OpenAiConfig) {
+async function translateNext(db: D1Database, project: ProductionProject, projectId: string, config: AlibabaAiConfig) {
   if (project.status === 'PUBLISHED') throw new AuthError('Chương này đã được phát hành.', 409);
   if (project.translatedText) throw new AuthError('Bản dịch đã hoàn tất. Hãy biên tập rồi tạo audio.', 409);
   const chunk = await db.prepare(
@@ -162,7 +162,7 @@ async function prepareAudio(
   const input = z.object({
     action: z.literal('prepare_audio'), projectId: idSchema,
     translatedText: z.string().trim().min(1).max(30_000),
-    voice: z.string(), voiceInstructions: z.string().trim().max(500),
+    voice: z.string(), voiceInstructions: z.string().trim().max(100),
   }).strict().parse(raw);
   if (!voices.has(input.voice as never)) throw new AuthError('Giọng đọc không hợp lệ.');
   const parts = splitProductionText(input.translatedText, 3_800);
@@ -223,7 +223,7 @@ async function finalizeAudio(
       httpMetadata: { contentType: 'audio/wav' },
       customMetadata: {
         uploadedBy: user.id, chapterId: project.chapterId, novelId: project.novelId,
-        generatedBy: 'openai', generatedAt: now,
+        generatedBy: 'qwen-cosyvoice', generatedAt: now,
       },
     }),
   ]);
@@ -239,7 +239,7 @@ async function finalizeAudio(
 
 async function voiceNext(
   db: D1Database, audio: R2Bucket, user: Account, project: ProductionProject,
-  projectId: string, config: OpenAiConfig,
+  projectId: string, config: AlibabaAiConfig,
 ) {
   if (!['VOICING', 'FAILED'].includes(project.status)) {
     throw new AuthError('Hãy lưu bản dịch và chuẩn bị audio trước.', 409);
@@ -299,7 +299,7 @@ async function publishProject(
 }
 
 export async function productionAction(
-  db: D1Database, audio: R2Bucket, user: Account, raw: unknown, config: OpenAiConfig,
+  db: D1Database, audio: R2Bucket, user: Account, raw: unknown, config: AlibabaAiConfig,
 ) {
   const base = z.object({ action: z.string(), projectId: idSchema.optional() }).passthrough().parse(raw);
   if (base.action === 'create') return createProject(db, user, raw);
