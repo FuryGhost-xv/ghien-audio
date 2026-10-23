@@ -66,3 +66,21 @@ export const chapterReports = sqliteTable('chapter_reports', {
 export const listeningCompletions = sqliteTable('listening_completions', {
  listener:text('listener').notNull(),chapterId:text('chapter_id').notNull().references(()=>chapters.id,{onDelete:'cascade'}),completedAt:text('completed_at').notNull(),
 },table=>[primaryKey({columns:[table.listener,table.chapterId]}),index('completions_chapter_time').on(table.chapterId,table.completedAt),index('completions_listener_time').on(table.listener,table.completedAt)]);
+
+export const productionProjects = sqliteTable('production_projects', {
+ id:text('id').primaryKey(),novelId:text('novel_id').notNull().references(()=>novels.id,{onDelete:'cascade'}),chapterId:text('chapter_id').notNull().unique(),
+ chapterNumber:integer('chapter_number').notNull(),title:text('title').notNull(),sourceLanguage:text('source_language').notNull(),sourceText:text('source_text').notNull(),translatedText:text('translated_text').notNull().default(''),
+ voice:text('voice').notNull().default('marin'),voiceInstructions:text('voice_instructions').notNull().default(''),status:text('status').notNull().default('DRAFT'),audioKey:text('audio_key').notNull().default(''),durationSeconds:integer('duration_seconds').notNull().default(0),
+ createdBy:text('created_by').notNull().references(()=>users.id,{onDelete:'restrict'}),lastError:text('last_error').notNull().default(''),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),
+},table=>[
+ index('production_projects_updated').on(table.updatedAt),uniqueIndex('production_project_chapter_number').on(table.novelId,table.chapterNumber),
+ check('production_project_status',sql`${table.status} IN ('DRAFT','TRANSLATING','TRANSLATED','VOICING','AUDIO_READY','PUBLISHED','FAILED')`),
+ check('production_project_chapter_bounds',sql`typeof(${table.chapterNumber})='integer' AND ${table.chapterNumber} BETWEEN 0 AND 1000000`),
+ check('production_project_duration',sql`typeof(${table.durationSeconds})='integer' AND ${table.durationSeconds}>=0`),
+]);
+export const productionChunks = sqliteTable('production_chunks', {
+ projectId:text('project_id').notNull().references(()=>productionProjects.id,{onDelete:'cascade'}),position:integer('position').notNull(),sourceText:text('source_text').notNull(),translatedText:text('translated_text').notNull().default(''),status:text('status').notNull().default('PENDING'),attempts:integer('attempts').notNull().default(0),
+},table=>[primaryKey({columns:[table.projectId,table.position]}),check('production_chunk_status',sql`${table.status} IN ('PENDING','DONE')`),check('production_chunk_attempts',sql`typeof(${table.attempts})='integer' AND ${table.attempts} BETWEEN 0 AND 3`)]);
+export const productionAudioParts = sqliteTable('production_audio_parts', {
+ projectId:text('project_id').notNull().references(()=>productionProjects.id,{onDelete:'cascade'}),position:integer('position').notNull(),text:text('text').notNull(),audioKey:text('audio_key').notNull().default(''),byteCount:integer('byte_count').notNull().default(0),status:text('status').notNull().default('PENDING'),attempts:integer('attempts').notNull().default(0),
+},table=>[primaryKey({columns:[table.projectId,table.position]}),check('production_audio_status',sql`${table.status} IN ('PENDING','DONE')`),check('production_audio_attempts',sql`typeof(${table.attempts})='integer' AND ${table.attempts} BETWEEN 0 AND 3`)]);

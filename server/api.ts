@@ -8,6 +8,7 @@ import { AuthError } from '../features/accounts/server/auth-error';
 import { CollectionError } from '../features/library/server/collections';
 import { publishingRoutes } from '../features/publishing/server/routes';
 import { adminRoutes } from '../features/admin/server/routes';
+import { productionRoutes } from '../features/production/server/routes';
 import { accountsRoutes } from '../features/accounts/server/routes';
 import { chapterReportRoutes } from '../features/chapter-reports/server/routes';
 import { commentsRoutes } from '../features/comments/server/routes';
@@ -28,7 +29,7 @@ export async function handleApiRequest(request: Request): Promise<Response> {
     const { db, audio } = catalogStore();
     await ensureCompactData(db);
     const context = { request, url, path, method, db, audio };
-    for (const handler of [publishingRoutes, adminRoutes]) {
+    for (const handler of [publishingRoutes, productionRoutes, adminRoutes]) {
       const response = await handler(context);
       if (response) {
         if (!['GET', 'HEAD'].includes(method) && response.ok && path !== 'chapter-reports' && path !== 'admin/chapter-reports') await invalidateHomeSnapshot();

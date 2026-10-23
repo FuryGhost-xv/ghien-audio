@@ -1,5 +1,6 @@
 'use client';
 import { AdminChapterReports } from '../../chapter-reports/components/admin-reports';
+import { ProductionStudio } from '../../production/components/studio';
 import { AdminNovelEditor } from './admin-novel-editor';
 import Link from 'next/link';
 import {useEffect,useState} from 'react';
@@ -44,7 +45,7 @@ function AdminWorkspace(){
   <div className="cloud-admin-stats"><span><strong>{data.totals.total}</strong> truyện đã xuất bản</span><span><strong>{data.totals.visible||0}</strong> đang hiển thị</span><span><strong>{data.totals.total-(data.totals.visible||0)}</strong> đang ẩn</span>{data.storage&&<span><strong>{data.storage.tableCount}</strong> bảng dữ liệu · {data.storage.ready?'Đã chuyển dữ liệu':'Đang chuyển dữ liệu'}</span>}</div>
   <p className="small muted">Tiến độ đang nghe lưu trên thiết bị. Cloud chỉ ghi nhận lượt nghe khi hoàn tất chương; tài khoản và thư viện vẫn được đồng bộ.</p>
   {message&&<Notice kind="success">{message}</Notice>}{failure&&<Notice>{failure} <button className="text-button" onClick={()=>{setDirty(false);reload();}}>Tải lại dữ liệu</button></Notice>}
-  <Tabs value={tab} onValueChange={setTab} className="cloud-admin-tabs"><TabsList aria-label="Các phần quản trị"><TabsTrigger value="home">Truyện mới cập nhật</TabsTrigger><TabsTrigger value="novels">Truyện đã xuất bản</TabsTrigger><TabsTrigger value="reports">Báo lỗi chương</TabsTrigger><TabsTrigger value="history">Lịch sử chỉnh sửa</TabsTrigger></TabsList>
+  <Tabs value={tab} onValueChange={setTab} className="cloud-admin-tabs"><TabsList aria-label="Các phần quản trị"><TabsTrigger value="home">Truyện mới cập nhật</TabsTrigger><TabsTrigger value="novels">Truyện đã xuất bản</TabsTrigger><TabsTrigger value="production">Dịch &amp; lồng giọng</TabsTrigger><TabsTrigger value="reports">Báo lỗi chương</TabsTrigger><TabsTrigger value="history">Lịch sử chỉnh sửa</TabsTrigger></TabsList>
    <TabsContent value="home"><div className="cloud-admin-home-layout"><section className="panel cloud-admin-panel">
     <h2>Chọn truyện ưu tiên</h2><p>Truyện ưu tiên đứng trước, sau đó là truyện mới cập nhật. Tối đa 8 truyện hiển thị; trong cùng nhóm, truyện cũ hơn nhường chỗ cho truyện mới.</p>
     <fieldset className="cloud-admin-modes" disabled={busy}><legend>Cách chọn truyện</legend><label><input type="radio" name="home-mode" checked={home.config.mode==='auto'} onChange={()=>changeHome({mode:'auto',ids:[]})}/>Tự động theo cập nhật mới nhất</label><label><input type="radio" name="home-mode" checked={home.config.mode!=='auto'} onChange={()=>changeHome({mode:'priority',ids:home.config.ids})}/>Ưu tiên truyện được chọn</label></fieldset>
@@ -57,6 +58,7 @@ function AdminWorkspace(){
     {!matches.length&&<EmptyState title="Không tìm thấy truyện">Thử tên truyện khác hoặc đổi bộ lọc.</EmptyState>}
     <p className="cloud-admin-help">Ẩn truyện giữ nguyên chương, audio và thư viện đã lưu. Các chỉnh sửa ở đây được giữ khi đồng bộ lại nội dung từ máy local.</p>
    </section></TabsContent>
+   <TabsContent value="production"><ProductionStudio novels={data.novels}/></TabsContent>
    <TabsContent value="reports"><AdminChapterReports/></TabsContent>
    <TabsContent value="history"><section className="panel cloud-admin-panel"><h2>Thao tác gần đây</h2><ul className="cloud-admin-history">{data.audit.map((a,i)=><li key={a.createdAt+i}><strong>{a.action==='home.save'?'Cập nhật trang chủ':a.action==='novel.save'?'Chỉnh sửa truyện':a.action==='chapter.save'?'Cập nhật chương audio':a.action==='admin.bootstrap'?'Thiết lập quản trị viên':a.action}</strong><span>{['novel.save','chapter.save'].includes(a.action)?data.novels.find(n=>n.id===a.target)?.title||'Truyện đã gỡ':''}</span><time dateTime={a.createdAt}>{new Date(a.createdAt).toLocaleString('vi-VN')}</time></li>)}</ul>{!data.audit.length&&<p>Chưa có chỉnh sửa nào.</p>}</section></TabsContent>
   </Tabs>

@@ -15,6 +15,7 @@ features/
   comments/                  Bình luận, trả lời và kiểm tra quyền thao tác
   library/                   Theo dõi, lưu truyện, bộ sưu tập
   admin/                     Quản trị truyện/chương, mẫu trình bày
+  production/                Dịch, biên tập, tạo giọng AI và phát hành trong trang quản trị
   publishing/                Đồng bộ có token từ hệ thống dịch/lồng tiếng local
 components/                  Shell, điều hướng, icon, trạng thái tải/lỗi
   ui/                        Các primitive giao diện dùng chung
@@ -48,6 +49,7 @@ Trong mỗi tính năng, chỉ tạo thư mục khi có code: `components/` cho 
 | Bình luận và trả lời | `features/comments/components/comments.tsx`, `server/comments.ts` |
 | Thư viện và bộ sưu tập | `features/library/components/`, `features/library/server/` |
 | Admin và thêm chương MP3 | `features/admin/components/`, `features/admin/server/` |
+| Dịch và tạo giọng trực tuyến | `features/production/components/studio.tsx`, `server/studio.ts`, `server/openai.ts` |
 | Đồng bộ từ local | `features/publishing/server/routes.ts` |
 | Cấu trúc database | `db/schema.ts` và migration mới trong `drizzle/` |
 

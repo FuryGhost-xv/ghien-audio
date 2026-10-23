@@ -75,6 +75,8 @@ export function SectionHeading({
 }
 export function StatusBadge({ status }: { status: string }) {
   const labels: Record<string, string> = {
+    DRAFT: 'Bản nháp',
+    VOICING: 'Đang tạo giọng',
     IMPORTED: 'Đã nhập nguồn',
     TRANSLATION_QUEUED: 'Chờ dịch',
     TRANSLATING: 'Đang dịch',

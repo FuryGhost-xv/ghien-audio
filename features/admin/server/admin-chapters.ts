@@ -7,7 +7,8 @@ import type { Account } from '../../accounts/types';
 
 export const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 const uuid = z.string().uuid();
-const audioKeySchema = z.string().regex(/^[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9]{64}\.mp3$/);
+const audioKeySchema = z.string().regex(/^[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9]{64}\.(?:mp3|wav)$/);
+const audioContentType=(key:string)=>key.endsWith('.wav')?'audio/wav':'audio/mpeg';
 type ChapterRow = { id: string; novel_id: string; data: string; audio_key: string; revision: number; managed_by: string };
 const asChapter = (row: ChapterRow): AdminChapter => ({ ...JSON.parse(row.data), audioKey: row.audio_key, audioUrl: row.audio_key ? '/api/admin/chapters/' + row.id + '/audio' : null, revision: row.revision, managedBy: row.managed_by });
 
@@ -99,7 +100,7 @@ export async function readAdminChapterAudio(db: D1Database, audio: R2Bucket, req
   if (!row?.audio_key) throw new AuthError('Chương chưa có audio.', 404);
   const object = request.method === 'HEAD' ? await audio.head(row.audio_key) : await audio.get(row.audio_key, { range: request.headers });
   if (!object) throw new AuthError('Không tìm thấy audio.', 404);
-  const headers = new Headers({ 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+  const headers = new Headers({ 'Content-Type': audioContentType(row.audio_key), 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
   let status = 200, size = object.size;
   const range = 'range' in object ? object.range : undefined;
   if (range && 'offset' in range && range.offset !== undefined) { size = range.length ?? object.size - range.offset; headers.set('Content-Range', `bytes ${range.offset}-${range.offset + size - 1}/${object.size}`); status = 206; }
