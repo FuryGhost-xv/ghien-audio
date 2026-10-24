@@ -178,6 +178,7 @@ function ProductionEditor({
           action, projectId, ...(action === 'translate_next' ? { provider } : {}),
         });
         setProject(result.project);
+        setTranslated(result.project.translatedText);
         setMessage(result.message || '');
         if (result.done || result.project.status === 'TRANSLATED' || result.project.status === 'AUDIO_READY') break;
       }

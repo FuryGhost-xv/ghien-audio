@@ -118,6 +118,49 @@ test('E-COMMENTS: create, reply, edit, remove and undo in the story and personal
   await expect(page.locator('.comment-body', { hasText: body + ' đã sửa' })).toBeVisible();
 });
 
+test('E-PRODUCTION-UI: show the completed translation without reloading', async ({ page }, info) => {
+  await page.goto('/account');
+  await page.getByLabel('Email', { exact: true }).fill('qa-admin@example.invalid');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).last().click();
+  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible();
+
+  const translation = 'Thần Nông dùng roi đỏ quất lên trăm loại cỏ.';
+  let project = {
+    id: '20000000-0000-4000-8000-000000000001',
+    novelId: '10000000-0000-4000-8000-000000000001',
+    novelTitle: 'Truyện dịch QA',
+    chapterId: '30000000-0000-4000-8000-000000000001',
+    chapterNumber: 8,
+    title: 'Chương thử giao diện',
+    sourceLanguage: 'Tiếng Trung',
+    sourceText: '神農以赭鞭鞭百草。',
+    translatedText: '', voice: 'cosyvoice', voiceInstructions: '', status: 'DRAFT',
+    audioReady: false, durationSeconds: 0, translatedChunks: 0, totalChunks: 1,
+    voicedParts: 0, totalParts: 0, lastError: '', createdAt: '', updatedAt: '',
+  };
+  await page.route('**/api/admin/production*', async route => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      project = { ...project, translatedText: translation, translatedChunks: 1, status: 'TRANSLATED' };
+      return route.fulfill({ json: { project, message: 'Đã dịch xong toàn bộ chương.', done: true } });
+    }
+    const detail = new URL(request.url()).searchParams.has('id');
+    return route.fulfill({
+      json: detail
+        ? { configured: true, voiceConfigured: false, project }
+        : { configured: true, voiceConfigured: false, translationProviders: { groq: true, gemini: true }, projects: [project] },
+    });
+  });
+
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Dịch & lồng giọng', exact: true }).click();
+  await page.getByRole('button', { name: /Truyện dịch QA/ }).click();
+  await page.getByRole('button', { name: 'Dịch toàn bộ chương', exact: true }).click();
+  await expect(page.locator('.production-translation textarea')).toHaveValue(translation);
+  await shot(page, info, 'production-translation');
+});
+
 test('E-ADMIN: edit multi-genre metadata, upload MP3 and publish a chapter without local studio', async ({ page }, info) => {
   await page.goto('/account');
   await page.getByLabel('Email', { exact: true }).fill('qa-admin@example.invalid');

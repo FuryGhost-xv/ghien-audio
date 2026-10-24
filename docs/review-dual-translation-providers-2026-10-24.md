@@ -139,13 +139,16 @@ Sau review không còn phát hiện cần sửa trong phạm vi yêu cầu.
 
 ## 9. Triển khai và Git
 
-- Sites environment revision: `5`; hai tên model đã được cấu hình, secret chưa được cấu hình.
-- Internal Sites source: đã cập nhật cùng báo cáo này.
-- Sites deployment: đã triển khai thành công tới `https://ghien-audio-moi.fuzzygrape17.chatgpt.site` ngày 24/10/2026.
+- Ngày 24/10/2026, chủ Site đã cấu hình đúng hai Secret `GROQ_API_KEY` và `GEMINI_API_KEY`; công cụ quản lý Sites chỉ xác nhận tên, trạng thái Secret và revision, không đọc lại giá trị.
+- Sites environment revision: `28`.
+- Internal Sites source: giữ nguyên phiên bản đã kiểm thử; lần này không sửa mã nguồn. Báo cáo local được cập nhật sau khi triển khai cấu hình.
+- Sites version: `8`.
+- Sites deployment: `appgdep_6adca249bc90819199167d704357c74e`, trạng thái `succeeded`, đã áp dụng environment revision `28` tại `https://ghien-audio-moi.fuzzygrape17.chatgpt.site` ngày 24/10/2026.
 - GitHub mirror: không cập nhật; yêu cầu hiện tại không cho phép push GitHub ngoài lịch đã định.
 
 ## 10. Giới hạn còn lại
 
-- Chưa thể gọi API thật cho đến khi chủ Site thu hồi hai key đã gửi trong chat và nhập key mới trực tiếp vào Site settings.
+- Hai Secret đã được cấu hình và triển khai, nhưng lượt gọi dịch thật chưa được thực hiện trong tác vụ này vì cần một bản sản xuất có nội dung nguồn trong trang quản trị.
+- Hai giá trị từng xuất hiện trong chat vẫn nên được thu hồi sau khi thử nghiệm và thay bằng key mới trong Site settings.
 - Groq Qwen 3.8 hiện là model preview, nên nhà cung cấp có thể đổi hạn mức hoặc thay model sau này.
 - Nếu một lượt dịch bị ngắt và tải lại trang, quản trị viên cần chọn lại nhà cung cấp trước khi tiếp tục.
