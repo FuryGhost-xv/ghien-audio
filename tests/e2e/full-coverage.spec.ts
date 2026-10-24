@@ -129,7 +129,7 @@ test('E-ADMIN: edit multi-genre metadata, upload MP3 and publish a chapter witho
   await shot(page, info, 'admin-home');
   await page.getByRole('tab', { name: 'Dịch & lồng giọng', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Tạo chương mới', exact: true })).toBeVisible();
-  await expect(page.getByText('Chưa cấu hình Alibaba Model Studio trên Site.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Chưa cấu hình Groq hoặc Gemini trên Site.', { exact: false })).toBeVisible();
   await page.getByRole('tab', { name: 'Quản lý truyện', exact: true }).click();
   await page.getByRole('button', { name: 'Thêm truyện', exact: true }).click();
   const create = page.getByRole('dialog', { name: 'Thêm truyện mới' });

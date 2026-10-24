@@ -1,4 +1,6 @@
 export type ProductionStatus='DRAFT'|'TRANSLATING'|'TRANSLATED'|'VOICING'|'AUDIO_READY'|'PUBLISHED'|'FAILED';
+export type TranslationProvider='groq'|'gemini';
+export type TranslationProviderStatus=Record<TranslationProvider,boolean>;
 
 export type ProductionProject={
  id:string;novelId:string;novelTitle:string;chapterId:string;chapterNumber:number;title:string;sourceLanguage:string;

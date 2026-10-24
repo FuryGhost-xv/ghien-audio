@@ -3,9 +3,15 @@ import { AuthError } from '../../accounts/server/auth';
 import type { Account } from '../../accounts/types';
 import { chapterManagement } from '../../admin/server/admin-chapters';
 import { createWaveHeader, splitProductionText } from '../domain/text-chunks';
-import type { ProductionProject, ProductionSummary } from '../types';
+import type { ProductionProject, ProductionSummary, TranslationProvider } from '../types';
 import { productionVoices } from '../types';
-import { createVoicePcm, translateToVietnamese, type AlibabaAiConfig } from './alibaba';
+import { createVoicePcm, type AlibabaAiConfig } from './alibaba';
+import {
+  translateToVietnamese,
+  type TranslationConfig,
+} from './translation';
+
+type ProductionAiConfig = AlibabaAiConfig & TranslationConfig;
 
 type ProjectRow = {
   id: string; novel_id: string; novel_title: string; chapter_id: string; chapter_number: number;
@@ -112,7 +118,13 @@ async function createProject(db: D1Database, user: Account, raw: unknown) {
   return { project: await readProject(db, projectId), message: 'Đã tạo bản sản xuất. Bạn có thể bắt đầu dịch.' };
 }
 
-async function translateNext(db: D1Database, project: ProductionProject, projectId: string, config: AlibabaAiConfig) {
+async function translateNext(
+  db: D1Database,
+  project: ProductionProject,
+  projectId: string,
+  provider: TranslationProvider,
+  config: ProductionAiConfig,
+) {
   if (project.status === 'PUBLISHED') throw new AuthError('Chương này đã được phát hành.', 409);
   if (project.translatedText) throw new AuthError('Bản dịch đã hoàn tất. Hãy biên tập rồi tạo audio.', 409);
   const chunk = await db.prepare(
@@ -128,7 +140,9 @@ async function translateNext(db: D1Database, project: ProductionProject, project
     return { project: await readProject(db, projectId), message: 'Đã dịch xong toàn bộ chương.', done: true };
   }
   try {
-    const translated = await translateToVietnamese(config, chunk.source_text, project.sourceLanguage);
+    const translated = await translateToVietnamese(
+      config, provider, chunk.source_text, project.sourceLanguage,
+    );
     await db.batch([
       db.prepare(`UPDATE production_chunks SET translated_text=?,status='DONE',attempts=MIN(attempts+1,3)
         WHERE project_id=? AND position=?`).bind(translated, projectId, chunk.position),
@@ -299,13 +313,19 @@ async function publishProject(
 }
 
 export async function productionAction(
-  db: D1Database, audio: R2Bucket, user: Account, raw: unknown, config: AlibabaAiConfig,
+  db: D1Database, audio: R2Bucket, user: Account, raw: unknown, config: ProductionAiConfig,
 ) {
   const base = z.object({ action: z.string(), projectId: idSchema.optional() }).passthrough().parse(raw);
   if (base.action === 'create') return createProject(db, user, raw);
   const projectId = idSchema.parse(base.projectId);
   const project = await readProject(db, projectId);
-  if (base.action === 'translate_next') return translateNext(db, project, projectId, config);
+  if (base.action === 'translate_next') {
+    const input = z.object({
+      action: z.literal('translate_next'), projectId: idSchema,
+      provider: z.enum(['groq', 'gemini']),
+    }).strict().parse(raw);
+    return translateNext(db, project, projectId, input.provider, config);
+  }
   if (base.action === 'prepare_audio') return prepareAudio(db, audio, project, projectId, raw);
   if (base.action === 'voice_next') return voiceNext(db, audio, user, project, projectId, config);
   if (base.action === 'publish') return publishProject(db, audio, user, project, projectId);

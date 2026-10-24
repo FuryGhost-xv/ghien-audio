@@ -3,7 +3,6 @@ import { HttpError } from '../../../server/http';
 type AlibabaAiConfig = {
   apiKey?: string;
   baseUrl?: string;
-  translationModel?: string;
   ttsModel?: string;
   ttsVoice?: string;
   fetcher?: typeof fetch;
@@ -35,35 +34,11 @@ async function postJson(config: AlibabaAiConfig, path: string, body: unknown) {
       error?: { message?: string };
     } | null;
     throw new HttpError(
-      detail?.error?.message || detail?.message || 'Dịch vụ Qwen/CosyVoice chưa thể xử lý yêu cầu.',
+      detail?.error?.message || detail?.message || 'Dịch vụ CosyVoice chưa thể xử lý yêu cầu.',
       502,
     );
   }
   return response;
-}
-
-export async function translateToVietnamese(
-  config: AlibabaAiConfig,
-  source: string,
-  sourceLanguage: string,
-) {
-  const response = await postJson(config, '/compatible-mode/v1/chat/completions', {
-    model: config.translationModel || 'qwen-plus',
-    messages: [
-      {
-        role: 'system',
-        content: 'Bạn là biên dịch viên truyện. Dịch chính xác sang tiếng Việt tự nhiên, giữ nguyên tên riêng, ngắt đoạn và ý nghĩa. Chỉ trả về bản dịch, không giải thích.',
-      },
-      { role: 'user', content: `Ngôn ngữ nguồn: ${sourceLanguage}\n\n${source}` },
-    ],
-    temperature: 0.2,
-  });
-  const data = await response.json() as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const text = data.choices?.[0]?.message?.content;
-  if (!text?.trim()) throw new HttpError('Qwen không trả về bản dịch.', 502);
-  return text.trim();
 }
 
 function checkedAudioUrl(value: string | undefined) {

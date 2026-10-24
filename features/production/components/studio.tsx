@@ -4,9 +4,20 @@ import { api, errorMessage } from '../../../shared/api/client';
 import { useResource } from '../../../shared/hooks/use-resource';
 import { EmptyState, Loading, Notice, StatusBadge } from '../../../components/feedback';
 import type { AdminNovel } from '../../admin/types';
-import type { ProductionProject, ProductionResponse, ProductionSummary } from '../types';
+import type {
+  ProductionProject,
+  ProductionResponse,
+  ProductionSummary,
+  TranslationProvider,
+  TranslationProviderStatus,
+} from '../types';
 
-type ListResponse = { configured: boolean; voiceConfigured: boolean; projects: ProductionSummary[] };
+type ListResponse = {
+  configured: boolean;
+  voiceConfigured: boolean;
+  translationProviders: TranslationProviderStatus;
+  projects: ProductionSummary[];
+};
 
 export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
   const list = useResource<ListResponse>('/api/admin/production');
@@ -42,12 +53,12 @@ export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
     <div className="production-studio">
       {!list.data?.configured && (
         <Notice kind="info">
-          Chưa cấu hình Alibaba Model Studio trên Site. Bạn vẫn có thể tạo bản sản xuất, nhưng cần cấu hình Qwen trước khi dịch.
+          Chưa cấu hình Groq hoặc Gemini trên Site. Bạn vẫn có thể tạo bản sản xuất, nhưng cần ít nhất một nhà cung cấp trước khi dịch.
         </Notice>
       )}
       {list.data?.configured && !list.data.voiceConfigured && (
         <Notice kind="info">
-          Qwen đã sẵn sàng. Cần thêm ID giọng CosyVoice tiếng Việt trước khi tạo audio.
+          Dịch thuật đã sẵn sàng. Cần cấu hình CosyVoice trước khi tạo audio.
         </Notice>
       )}
       {failure && <Notice>{failure}</Notice>}
@@ -120,8 +131,8 @@ export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
         <ProductionEditor
           key={selected}
           projectId={selected}
-          configured={Boolean(list.data?.configured)}
           voiceConfigured={Boolean(list.data?.voiceConfigured)}
+          translationProviders={list.data?.translationProviders || { groq: false, gemini: false }}
           onChanged={list.reload}
         />
       )}
@@ -130,9 +141,12 @@ export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
 }
 
 function ProductionEditor({
-  projectId, configured, voiceConfigured, onChanged,
+  projectId, voiceConfigured, translationProviders, onChanged,
 }: {
-  projectId: string; configured: boolean; voiceConfigured: boolean; onChanged: () => void;
+  projectId: string;
+  voiceConfigured: boolean;
+  translationProviders: TranslationProviderStatus;
+  onChanged: () => void;
 }) {
   const resource = useResource<{ configured: boolean; voiceConfigured: boolean; project: ProductionProject }>(
     '/api/admin/production?id=' + projectId,
@@ -143,6 +157,9 @@ function ProductionEditor({
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState('');
+  const [provider, setProvider] = useState<TranslationProvider>(
+    translationProviders.groq ? 'groq' : 'gemini',
+  );
 
   useEffect(() => {
     if (!resource.data) return;
@@ -157,7 +174,9 @@ function ProductionEditor({
     setMessage('');
     try {
       for (let step = 0; step < 100; step++) {
-        const result = await api<ProductionResponse>('/api/admin/production', { action, projectId });
+        const result = await api<ProductionResponse>('/api/admin/production', {
+          action, projectId, ...(action === 'translate_next' ? { provider } : {}),
+        });
         setProject(result.project);
         setMessage(result.message || '');
         if (result.done || result.project.status === 'TRANSLATED' || result.project.status === 'AUDIO_READY') break;
@@ -235,13 +254,30 @@ function ProductionEditor({
       </div>
       <details><summary>Xem nội dung nguồn</summary><pre>{project.sourceText}</pre></details>
       {['DRAFT', 'TRANSLATING', 'FAILED'].includes(project.status) && !project.translatedText && (
-        <button
-          className="button button-primary"
-          disabled={!configured || Boolean(busy)}
-          onClick={() => void loop('translate_next')}
-        >
-          {translating ? `Đang dịch ${project.translatedChunks}/${project.totalChunks}…` : 'Dịch toàn bộ chương'}
-        </button>
+        <div className="production-provider">
+          <label>
+            Dịch bằng
+            <select
+              value={provider}
+              disabled={Boolean(busy)}
+              onChange={event => setProvider(event.target.value as TranslationProvider)}
+            >
+              <option value="groq" disabled={!translationProviders.groq}>
+                Qwen 3.8 qua Groq{translationProviders.groq ? '' : ' — chưa cấu hình'}
+              </option>
+              <option value="gemini" disabled={!translationProviders.gemini}>
+                Gemini 3.8 Flash{translationProviders.gemini ? '' : ' — chưa cấu hình'}
+              </option>
+            </select>
+          </label>
+          <button
+            className="button button-primary"
+            disabled={!translationProviders[provider] || Boolean(busy)}
+            onClick={() => void loop('translate_next')}
+          >
+            {translating ? `Đang dịch ${project.translatedChunks}/${project.totalChunks}…` : 'Dịch toàn bộ chương'}
+          </button>
+        </div>
       )}
       {project.translatedText && project.status !== 'PUBLISHED' && (
         <div className="production-translation">
