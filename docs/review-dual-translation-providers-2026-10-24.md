@@ -140,8 +140,8 @@ Sau review không còn phát hiện cần sửa trong phạm vi yêu cầu.
 ## 9. Triển khai và Git
 
 - Sites environment revision: `5`; hai tên model đã được cấu hình, secret chưa được cấu hình.
-- Internal Sites source: sẽ cập nhật trong lần triển khai của thay đổi này.
-- Sites deployment: sẽ bổ sung sau khi triển khai hoàn tất.
+- Internal Sites source: đã cập nhật cùng báo cáo này.
+- Sites deployment: đã triển khai thành công tới `https://ghien-audio-moi.fuzzygrape17.chatgpt.site` ngày 24/10/2026.
 - GitHub mirror: không cập nhật; yêu cầu hiện tại không cho phép push GitHub ngoài lịch đã định.
 
 ## 10. Giới hạn còn lại
