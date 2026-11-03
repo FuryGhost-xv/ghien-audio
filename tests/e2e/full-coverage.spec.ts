@@ -135,7 +135,7 @@ test('E-PRODUCTION-UI: show the completed translation without reloading', async 
     title: 'Chương thử giao diện',
     sourceLanguage: 'Tiếng Trung',
     sourceText: '神農以赭鞭鞭百草。',
-    translatedText: '', voice: 'cosyvoice', voiceInstructions: '', status: 'DRAFT',
+    translatedText: '', voice: 'azure:vi-VN-HoaiMyNeural', voiceInstructions: '', status: 'DRAFT',
     audioReady: false, durationSeconds: 0, translatedChunks: 0, totalChunks: 1,
     voicedParts: 0, totalParts: 0, lastError: '', createdAt: '', updatedAt: '',
   };
@@ -148,8 +148,8 @@ test('E-PRODUCTION-UI: show the completed translation without reloading', async 
     const detail = new URL(request.url()).searchParams.has('id');
     return route.fulfill({
       json: detail
-        ? { configured: true, voiceConfigured: false, project }
-        : { configured: true, voiceConfigured: false, translationProviders: { groq: true, gemini: true }, projects: [project] },
+        ? { configured: true, voiceProviders: { azure: false, google: false }, project }
+        : { configured: true, voiceProviders: { azure: false, google: false }, translationProviders: { groq: true, gemini: true }, projects: [project] },
     });
   });
 
@@ -158,7 +158,209 @@ test('E-PRODUCTION-UI: show the completed translation without reloading', async 
   await page.getByRole('button', { name: /Truyện dịch QA/ }).click();
   await page.getByRole('button', { name: 'Dịch toàn bộ chương', exact: true }).click();
   await expect(page.locator('.production-translation textarea')).toHaveValue(translation);
+  await expect(page.getByRole('button', { name: 'Lưu bản dịch và chuẩn bị tạo giọng', exact: true })).toBeEnabled();
+  await expect(page.getByRole('combobox', { name: 'Dịch vụ tạo giọng', exact: true })).toHaveValue('azure');
   await shot(page, info, 'production-translation');
+});
+
+for (const service of ['azure', 'google'] as const) {
+  test(`E-TTS-UI: ${service} chọn giọng, tiếp tục sau lỗi, nghe thử và phát hành`, async ({ page }, info) => {
+    await page.goto('/account');
+    await page.getByLabel('Email', { exact: true }).fill('qa-admin@example.invalid');
+    await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).last().click();
+    await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible();
+
+    const selectedVoice = service === 'azure' ? 'azure:vi-VN-NamMinhNeural' : 'google:vi-VN-Wavenet-D';
+    const voiceProviders = { azure: true, google: true };
+    let project = {
+      id: '20000000-0000-4000-8000-000000000002',
+      novelId: '10000000-0000-4000-8000-000000000001', novelTitle: 'Truyện audio QA',
+      chapterId: '30000000-0000-4000-8000-000000000002', chapterNumber: 9,
+      title: 'Chương tạo giọng', sourceLanguage: 'Tiếng Trung', sourceText: 'Nguồn QA',
+      translatedText: 'Bản dịch tiếng Việt đã kiểm tra.', voice: 'azure:vi-VN-HoaiMyNeural',
+      voiceInstructions: '', status: 'TRANSLATED', audioReady: false, durationSeconds: 0,
+      translatedChunks: 1, totalChunks: 1, voicedParts: 0, totalParts: 0,
+      lastError: '', createdAt: '', updatedAt: '',
+    };
+    let voiceRequests = 0;
+    await page.route('**/api/admin/production*', async route => {
+      const request = route.request();
+      if (new URL(request.url()).pathname.endsWith('/audio')) {
+        return route.fulfill({ path: 'tests/fixtures/silence.mp3', contentType: 'audio/mpeg' });
+      }
+      if (request.method() === 'POST') {
+        const input = request.postDataJSON();
+        if (input.action === 'prepare_audio') {
+          expect(input.voice).toBe(selectedVoice);
+          expect(input.translatedText).toBe('Bản dịch đã sửa trước khi tạo giọng.');
+          expect(input).not.toHaveProperty('voiceInstructions');
+          project = { ...project, voice: input.voice, translatedText: input.translatedText, totalParts: 2, status: 'VOICING' };
+        } else if (input.action === 'voice_next') {
+          voiceRequests++;
+          if (voiceRequests === 2) {
+            project = { ...project, status: 'FAILED', lastError: 'Hết hạn mức thử nghiệm. Chờ rồi tiếp tục.' };
+            return route.fulfill({ status: 429, json: { error: { message: project.lastError } } });
+          }
+          project = { ...project, voicedParts: Math.min(voiceRequests, 2), status: voiceRequests >= 4 ? 'AUDIO_READY' : 'VOICING', audioReady: voiceRequests >= 4, durationSeconds: voiceRequests >= 4 ? 2 : 0, lastError: '' };
+        } else if (input.action === 'publish') {
+          expect(project.audioReady).toBe(true);
+          project = { ...project, status: 'PUBLISHED' };
+        } else {
+          throw new Error('Unexpected production action: ' + input.action);
+        }
+        return route.fulfill({ json: { configured: true, voiceProviders, project, done: project.audioReady, message: project.status === 'PUBLISHED' ? 'Đã phát hành chương lên website.' : '' } });
+      }
+      const detail = new URL(request.url()).searchParams.has('id');
+      return route.fulfill({ json: detail
+        ? { configured: true, voiceProviders, project }
+        : { configured: true, voiceProviders, translationProviders: { groq: true, gemini: true }, projects: [project] },
+      });
+    });
+
+    await page.goto('/admin');
+    await page.getByRole('tab', { name: 'Dịch & lồng giọng', exact: true }).click();
+    await page.getByRole('button', { name: /Truyện audio QA/ }).click();
+    const provider = page.getByRole('combobox', { name: 'Dịch vụ tạo giọng', exact: true });
+    const voice = page.getByRole('combobox', { name: 'Giọng tiếng Việt', exact: true });
+    await provider.selectOption(service);
+    await expect(voice.locator('option')).toHaveCount(service === 'azure' ? 2 : 4);
+    await voice.selectOption(selectedVoice);
+    await page.locator('.production-translation textarea').fill('Bản dịch đã sửa trước khi tạo giọng.');
+    await page.getByRole('button', { name: 'Lưu bản dịch và chuẩn bị tạo giọng', exact: true }).click();
+    await expect(page.locator('.production-saved-voice')).toContainText(service === 'azure' ? 'Nam Minh' : 'WaveNet D');
+
+    await provider.selectOption(service === 'azure' ? 'google' : 'azure');
+    await expect(page.getByRole('button', { name: 'Tạo toàn bộ audio', exact: true })).toBeDisabled();
+    expect(voiceRequests).toBe(0);
+    await provider.selectOption(service);
+    await voice.selectOption(selectedVoice);
+    await page.getByRole('button', { name: 'Tạo toàn bộ audio', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText('Hết hạn mức thử nghiệm. Chờ rồi tiếp tục.');
+    await expect(page.locator('.production-steps')).toContainText('Tạo giọng 1/2');
+    await expect(page.getByRole('button', { name: 'Tiếp tục tạo audio', exact: true })).toBeEnabled();
+    await shot(page, info, `tts-${service}-retry`);
+
+    await page.reload();
+    await page.getByRole('tab', { name: 'Dịch & lồng giọng', exact: true }).click();
+    await page.getByRole('button', { name: /Truyện audio QA/ }).click();
+    await expect(voice).toHaveValue(selectedVoice);
+    await page.getByRole('button', { name: 'Tiếp tục tạo audio', exact: true }).click();
+    await expect(page.locator('.production-audio audio')).toHaveAttribute('src', `/api/admin/production/${project.id}/audio`);
+    await expect(page.locator('.production-editor .status-badge')).toHaveText('Audio sẵn sàng');
+    expect(voiceRequests).toBe(4);
+    const publish = page.getByRole('button', { name: 'Phát hành chương', exact: true });
+    await expect(publish).toBeEnabled();
+    await page.locator('.production-translation textarea').fill('Bản dịch mới chưa có audio tương ứng.');
+    await expect(publish).toBeDisabled();
+    await page.locator('.production-translation textarea').fill(project.translatedText);
+    await expect(publish).toBeEnabled();
+    await voice.selectOption(service === 'azure' ? 'azure:vi-VN-HoaiMyNeural' : 'google:vi-VN-Wavenet-A');
+    await expect(publish).toBeDisabled();
+    await voice.selectOption(selectedVoice);
+    await expect(publish).toBeEnabled();
+    await provider.selectOption(service === 'azure' ? 'google' : 'azure');
+    await expect(publish).toBeDisabled();
+    await provider.selectOption(service);
+    await voice.selectOption(selectedVoice);
+    await expect(publish).toBeEnabled();
+    await publish.click();
+    await expect(page.locator('.production-editor .status-badge')).toHaveText('Đã phát hành');
+    await expect(page.getByRole('button', { name: 'Phát hành chương', exact: true })).toHaveCount(0);
+    await shot(page, info, `tts-${service}-published`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
+
+test('E-TTS-UI: thiếu cấu hình vẫn lưu bản dịch và không gọi tạo giọng', async ({ page }) => {
+  await page.goto('/account');
+  await page.getByLabel('Email', { exact: true }).fill('qa-admin@example.invalid');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).last().click();
+  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible();
+  let project = {
+    id: '20000000-0000-4000-8000-000000000003', novelId: '10000000-0000-4000-8000-000000000001',
+    novelTitle: 'Truyện chưa có key QA', chapterId: '30000000-0000-4000-8000-000000000003',
+    chapterNumber: 10, title: 'Chưa cấu hình TTS', sourceLanguage: 'Tiếng Trung', sourceText: 'Nguồn QA',
+    translatedText: 'Bản dịch cần lưu.', voice: 'cosyvoice', voiceInstructions: '', status: 'FAILED',
+    audioReady: false, durationSeconds: 0, translatedChunks: 1, totalChunks: 1,
+    voicedParts: 1, totalParts: 2, lastError: '', createdAt: '', updatedAt: '',
+  };
+  let prepared = 0;
+  await page.route('**/api/admin/production*', async route => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const input = request.postDataJSON();
+      expect(input.action).toBe('prepare_audio');
+      prepared++;
+      project = { ...project, voice: input.voice, translatedText: input.translatedText, status: 'VOICING', totalParts: 1, voicedParts: 0 };
+      return route.fulfill({ json: { project, voiceProviders: { azure: false, google: false }, message: 'Đã lưu bản dịch.' } });
+    }
+    const detail = new URL(request.url()).searchParams.has('id');
+    return route.fulfill({ json: detail
+      ? { project, voiceProviders: { azure: false, google: false } }
+      : { configured: true, voiceProviders: { azure: false, google: false }, translationProviders: { groq: true, gemini: true }, projects: [project] },
+    });
+  });
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Dịch & lồng giọng', exact: true }).click();
+  await page.getByRole('button', { name: /Truyện chưa có key QA/ }).click();
+  await expect(page.locator('.production-saved-voice')).toContainText('Dịch vụ cũ');
+  await expect(page.getByRole('button', { name: 'Tiếp tục tạo audio', exact: true })).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Dịch vụ tạo giọng', exact: true }).selectOption('google');
+  await page.locator('.production-translation textarea').fill('Bản dịch được lưu khi chưa có key.');
+  await page.getByRole('button', { name: 'Lưu bản dịch và chuẩn bị tạo giọng', exact: true }).click();
+  await expect(page.locator('.production-translation textarea')).toHaveValue('Bản dịch được lưu khi chưa có key.');
+  await expect(page.getByRole('button', { name: 'Tạo toàn bộ audio', exact: true })).toBeDisabled();
+  expect(prepared).toBe(1);
+  await page.getByText('Cấu hình dịch vụ và hạn mức miễn phí', { exact: true }).click();
+  await expect(page.getByText('GOOGLE_TTS_API_KEY', { exact: true })).toBeVisible();
+  await expect(page.getByText('AZURE_SPEECH_KEY', { exact: true })).toBeVisible();
+});
+
+test('E-TTS-UI: audio sẵn sàng từ giọng cũ vẫn phát hành được khi chưa đổi lựa chọn', async ({ page }) => {
+  await page.goto('/account');
+  await page.getByLabel('Email', { exact: true }).fill('qa-admin@example.invalid');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).last().click();
+  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible();
+  let project = {
+    id: '20000000-0000-4000-8000-000000000004', novelId: '10000000-0000-4000-8000-000000000001',
+    novelTitle: 'Truyện audio cũ QA', chapterId: '30000000-0000-4000-8000-000000000004',
+    chapterNumber: 11, title: 'Audio đã tạo trước khi đổi dịch vụ', sourceLanguage: 'Tiếng Trung', sourceText: 'Nguồn QA',
+    translatedText: 'Nội dung đã có audio hoàn chỉnh.', voice: 'cosyvoice', voiceInstructions: '', status: 'AUDIO_READY',
+    audioReady: true, durationSeconds: 2, translatedChunks: 1, totalChunks: 1,
+    voicedParts: 2, totalParts: 2, lastError: '', createdAt: '', updatedAt: '',
+  };
+  let published = 0;
+  await page.route('**/api/admin/production*', async route => {
+    const request = route.request();
+    if (new URL(request.url()).pathname.endsWith('/audio')) {
+      return route.fulfill({ path: 'tests/fixtures/silence.mp3', contentType: 'audio/mpeg' });
+    }
+    if (request.method() === 'POST') {
+      expect(request.postDataJSON().action).toBe('publish');
+      published++;
+      project = { ...project, status: 'PUBLISHED' };
+      return route.fulfill({ json: { project, voiceProviders: { azure: false, google: false }, message: 'Đã phát hành chương lên website.' } });
+    }
+    const detail = new URL(request.url()).searchParams.has('id');
+    return route.fulfill({ json: detail
+      ? { project, voiceProviders: { azure: false, google: false } }
+      : { configured: true, voiceProviders: { azure: false, google: false }, translationProviders: { groq: true, gemini: true }, projects: [project] },
+    });
+  });
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Dịch & lồng giọng', exact: true }).click();
+  await page.getByRole('button', { name: /Truyện audio cũ QA/ }).click();
+  await expect(page.locator('.production-saved-voice')).toContainText('Dịch vụ cũ');
+  await expect(page.locator('.production-audio audio')).toBeVisible();
+  await expect(page.getByText('Bạn đã đổi giọng.', { exact: false })).toHaveCount(0);
+  const publish = page.getByRole('button', { name: 'Phát hành chương', exact: true });
+  await expect(publish).toBeEnabled();
+  await publish.click();
+  await expect(page.locator('.production-editor .status-badge')).toHaveText('Đã phát hành');
+  expect(published).toBe(1);
 });
 
 test('E-ADMIN: edit multi-genre metadata, upload MP3 and publish a chapter without local studio', async ({ page }, info) => {

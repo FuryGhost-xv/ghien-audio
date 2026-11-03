@@ -49,7 +49,7 @@ Trong mỗi tính năng, chỉ tạo thư mục khi có code: `components/` cho 
 | Bình luận và trả lời | `features/comments/components/comments.tsx`, `server/comments.ts` |
 | Thư viện và bộ sưu tập | `features/library/components/`, `features/library/server/` |
 | Admin và thêm chương MP3 | `features/admin/components/`, `features/admin/server/` |
-| Dịch và tạo giọng trực tuyến | `features/production/components/studio.tsx`, `server/studio.ts`, `server/alibaba.ts` |
+| Dịch và tạo giọng trực tuyến | `features/production/components/studio.tsx`, `server/studio.ts`, `server/translation.ts`, `server/speech.ts` |
 | Đồng bộ từ local | `features/publishing/server/routes.ts` |
 | Cấu trúc database | `db/schema.ts` và migration mới trong `drizzle/` |
 

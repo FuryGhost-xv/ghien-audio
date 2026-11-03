@@ -81,7 +81,11 @@ Hai lần chạy E2E ban đầu dùng `dist` cũ nên còn tái hiện lỗi; sa
 
 ## 9. Triển khai và Git
 
-- Internal Sites source và deployment: chờ đóng gói và triển khai bản sửa.
+- Internal Sites source commit: `73da0dec160902331b4ede1fb139cd59c43e3994`.
+- Sites version: `9`.
+- Deployment: `appgdep_6adca6b9f63481919ed633cc452520b3`, trạng thái `succeeded`, environment revision `28`.
+- Production URL: `https://ghien-audio-moi.fuzzygrape17.chatgpt.site`.
+- Báo cáo local được bổ sung kết quả deployment sau khi phiên bản 9 đã triển khai.
 - GitHub: không cập nhật; yêu cầu hiện tại không cho phép push ngoài lịch hoặc khi chưa được yêu cầu.
 
 ## 10. Giới hạn còn lại

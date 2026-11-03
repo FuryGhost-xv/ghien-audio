@@ -4,17 +4,20 @@ import { api, errorMessage } from '../../../shared/api/client';
 import { useResource } from '../../../shared/hooks/use-resource';
 import { EmptyState, Loading, Notice, StatusBadge } from '../../../components/feedback';
 import type { AdminNovel } from '../../admin/types';
+import { productionVoices, speechProviderLabels } from '../types';
 import type {
   ProductionProject,
   ProductionResponse,
   ProductionSummary,
   TranslationProvider,
   TranslationProviderStatus,
+  SpeechProvider,
+  SpeechProviderStatus,
 } from '../types';
 
 type ListResponse = {
   configured: boolean;
-  voiceConfigured: boolean;
+  voiceProviders: SpeechProviderStatus;
   translationProviders: TranslationProviderStatus;
   projects: ProductionSummary[];
 };
@@ -49,6 +52,7 @@ export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
   }
 
   if (list.loading && !list.data) return <Loading label="Đang tải xưởng nội dung…" />;
+  if (list.error && !list.data) return <Notice>{list.error}</Notice>;
   return (
     <div className="production-studio">
       {!list.data?.configured && (
@@ -56,11 +60,29 @@ export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
           Chưa cấu hình Groq hoặc Gemini trên Site. Bạn vẫn có thể tạo bản sản xuất, nhưng cần ít nhất một nhà cung cấp trước khi dịch.
         </Notice>
       )}
-      {list.data?.configured && !list.data.voiceConfigured && (
-        <Notice kind="info">
-          Dịch thuật đã sẵn sàng. Cần cấu hình CosyVoice trước khi tạo audio.
-        </Notice>
-      )}
+      <section className="panel cloud-admin-panel production-services" aria-label="Dịch vụ tạo giọng">
+        <h2>Tạo giọng trực tuyến</h2>
+        <p>Chọn Azure Speech hoặc Google Cloud TTS. Audio được tạo trên cloud và lưu trên website, không phụ thuộc máy của bạn.</p>
+        <div className="production-service-status">
+          {(['azure', 'google'] as const).map(service => (
+            <div key={service}>
+              <strong>{speechProviderLabels[service]}</strong>
+              <span className={list.data?.voiceProviders[service] ? 'is-configured' : ''}>
+                {list.data?.voiceProviders[service] ? 'Đã có cấu hình' : 'Chưa cấu hình'}
+              </span>
+            </div>
+          ))}
+        </div>
+        <details>
+          <summary>Cấu hình dịch vụ và hạn mức miễn phí</summary>
+          <p>Trong phần biến môi trường của Site, thêm khóa ở chế độ Secret. Khóa được giữ trên máy chủ.</p>
+          <ul>
+            <li>Azure: <code>AZURE_SPEECH_KEY</code> và <code>AZURE_SPEECH_REGION</code>. Chọn gói F0 để dùng hạn mức miễn phí 500.000 ký tự/tháng.</li>
+            <li>Google: <code>GOOGLE_TTS_API_KEY</code>, bật Cloud Text-to-Speech API và thanh toán. WaveNet có hạn mức miễn phí 4 triệu ký tự/tháng; vượt hạn mức có thể tính phí.</li>
+          </ul>
+          <p>Đã có cấu hình chưa có nghĩa là khóa đã được xác thực hoặc tài khoản còn hạn mức. Hệ thống chỉ gọi dịch vụ khi bạn bấm tạo audio.</p>
+        </details>
+      </section>
       {failure && <Notice>{failure}</Notice>}
       <div className="production-layout">
         <section className="panel cloud-admin-panel production-create">
@@ -131,7 +153,7 @@ export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
         <ProductionEditor
           key={selected}
           projectId={selected}
-          voiceConfigured={Boolean(list.data?.voiceConfigured)}
+          voiceProviders={list.data?.voiceProviders || { azure: false, google: false }}
           translationProviders={list.data?.translationProviders || { groq: false, gemini: false }}
           onChanged={list.reload}
         />
@@ -141,32 +163,38 @@ export function ProductionStudio({ novels }: { novels: AdminNovel[] }) {
 }
 
 function ProductionEditor({
-  projectId, voiceConfigured, translationProviders, onChanged,
+  projectId, voiceProviders, translationProviders, onChanged,
 }: {
   projectId: string;
-  voiceConfigured: boolean;
+  voiceProviders: SpeechProviderStatus;
   translationProviders: TranslationProviderStatus;
   onChanged: () => void;
 }) {
-  const resource = useResource<{ configured: boolean; voiceConfigured: boolean; project: ProductionProject }>(
+  const resource = useResource<{ project: ProductionProject }>(
     '/api/admin/production?id=' + projectId,
   );
   const [project, setProject] = useState<ProductionProject | null>(null);
   const [translated, setTranslated] = useState('');
-  const [instructions, setInstructions] = useState('Đọc truyện tự nhiên, rõ ràng, nhịp vừa phải.');
+  const [voice, setVoice] = useState<string>(productionVoices[0].id);
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState('');
   const [provider, setProvider] = useState<TranslationProvider>(
     translationProviders.groq ? 'groq' : 'gemini',
   );
+  const preferredVoice = productionVoices.find(item => voiceProviders[item.provider]) || productionVoices[0];
 
   useEffect(() => {
     if (!resource.data) return;
-    setProject(resource.data.project);
-    setTranslated(resource.data.project.translatedText);
-    setInstructions(resource.data.project.voiceInstructions || 'Đọc truyện tự nhiên, rõ ràng, nhịp vừa phải.');
-  }, [resource.data]);
+    const loaded = resource.data.project;
+    setProject(loaded);
+    setTranslated(loaded.translatedText);
+    const savedVoice = productionVoices.find(item => item.id === loaded.voice);
+    const initialVoice = loaded.totalParts > 0 && savedVoice
+      ? savedVoice
+      : preferredVoice;
+    setVoice(initialVoice.id);
+  }, [resource.data, preferredVoice]);
 
   async function loop(action: 'translate_next' | 'voice_next') {
     setBusy(action);
@@ -197,7 +225,7 @@ function ProductionEditor({
     try {
       const result = await api<ProductionResponse>('/api/admin/production', {
         action: 'prepare_audio', projectId, translatedText: translated,
-        voice: 'cosyvoice', voiceInstructions: instructions,
+        voice,
       });
       setProject(result.project);
       setMessage(result.message || '');
@@ -210,6 +238,10 @@ function ProductionEditor({
   }
 
   async function publish() {
+    if (changedVoice || changedText) {
+      setFailure('Hãy lưu bản dịch, tạo lại audio và nghe thử các thay đổi trước khi phát hành.');
+      return;
+    }
     setBusy('publish');
     setFailure('');
     try {
@@ -229,6 +261,11 @@ function ProductionEditor({
   if (!project) return null;
   const translating = busy === 'translate_next';
   const voicing = busy === 'voice_next';
+  const selectedVoice = productionVoices.find(item => item.id === voice) || productionVoices[0];
+  const savedVoice = productionVoices.find(item => item.id === project.voice);
+  const changedVoice = project.totalParts > 0 && voice !== (savedVoice || preferredVoice).id;
+  const changedText = project.totalParts > 0 && translated.trim() !== project.translatedText;
+  const canVoice = savedVoice && voiceProviders[savedVoice.provider] && !changedVoice && !changedText;
 
   return (
     <section className="panel cloud-admin-panel production-editor">
@@ -284,37 +321,73 @@ function ProductionEditor({
         <div className="production-translation">
           <label>
             Bản dịch tiếng Việt
-            <textarea rows={18} value={translated} maxLength={30000} onChange={event => setTranslated(event.target.value)} />
+            <textarea rows={18} value={translated} maxLength={30000} disabled={Boolean(busy)} onChange={event => setTranslated(event.target.value)} />
             <small>Hãy đọc và sửa bản dịch trước khi tạo audio.</small>
           </label>
           <div className="production-voice">
-            <p><strong>Giọng đọc:</strong> CosyVoice tiếng Việt đã cấu hình</p>
             <label>
-              Cách đọc
-              <input
-                value={instructions}
-                maxLength={100}
-                onChange={event => setInstructions(event.target.value)}
-                placeholder="Ví dụ: trầm, chậm và rõ…"
-              />
+              Dịch vụ tạo giọng
+              <select
+                value={selectedVoice.provider}
+                disabled={Boolean(busy)}
+                onChange={event => {
+                  const service = event.target.value as SpeechProvider;
+                  setVoice(productionVoices.find(item => item.provider === service)!.id);
+                }}
+              >
+                {(['azure', 'google'] as const).map(service => (
+                  <option key={service} value={service}>
+                    {speechProviderLabels[service]}{voiceProviders[service] ? '' : ' — chưa cấu hình'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Giọng tiếng Việt
+              <select value={voice} disabled={Boolean(busy)} onChange={event => setVoice(event.target.value)}>
+                {productionVoices.filter(item => item.provider === selectedVoice.provider).map(item => (
+                  <option key={item.id} value={item.id}>{item.label}</option>
+                ))}
+              </select>
             </label>
           </div>
+          {!voiceProviders[selectedVoice.provider] && (
+            <Notice kind="info">
+              {speechProviderLabels[selectedVoice.provider]} chưa có cấu hình. Bạn vẫn có thể lưu bản dịch; cần cấu hình dịch vụ trước khi tạo audio.
+            </Notice>
+          )}
+          {changedVoice && (
+            <Notice kind="info">Bạn đã đổi giọng. Bấm lưu và chuẩn bị lại để áp dụng; các đoạn audio cũ sẽ được tạo lại.</Notice>
+          )}
+          {changedText && !changedVoice && (
+            <Notice kind="info">Bản dịch có thay đổi chưa lưu. Bấm lưu và chuẩn bị lại để audio dùng nội dung mới.</Notice>
+          )}
           <button
             className="button button-primary"
-            disabled={!voiceConfigured || Boolean(busy) || !translated.trim()}
+            disabled={Boolean(busy) || !translated.trim()}
             onClick={() => void prepare()}
           >
             {busy === 'prepare' ? 'Đang chuẩn bị…' : 'Lưu bản dịch và chuẩn bị tạo giọng'}
           </button>
         </div>
       )}
+      {project.totalParts > 0 && (
+        <p className="production-saved-voice">
+          <strong>Giọng đã lưu:</strong> {savedVoice
+            ? `${speechProviderLabels[savedVoice.provider]} · ${savedVoice.label}`
+            : 'Dịch vụ cũ'}
+          {!savedVoice && !project.audioReady && project.status !== 'PUBLISHED' && (
+            <span>Hãy chọn dịch vụ mới rồi lưu và chuẩn bị lại audio để tiếp tục.</span>
+          )}
+        </p>
+      )}
       {project.totalParts > 0 && !project.audioReady && project.status !== 'PUBLISHED' && (
         <button
           className="button button-primary"
-          disabled={!voiceConfigured || Boolean(busy)}
+          disabled={!canVoice || Boolean(busy)}
           onClick={() => void loop('voice_next')}
         >
-          {voicing ? `Đang tạo giọng ${project.voicedParts}/${project.totalParts}…` : 'Tạo toàn bộ audio'}
+          {voicing ? `Đang tạo giọng ${project.voicedParts}/${project.totalParts}…` : project.status === 'FAILED' ? 'Tiếp tục tạo audio' : 'Tạo toàn bộ audio'}
         </button>
       )}
       {project.audioReady && (
@@ -322,14 +395,15 @@ function ProductionEditor({
           <strong>Audio do AI tạo · {Math.round(project.durationSeconds / 60)} phút</strong>
           <audio controls preload="metadata" src={'/api/admin/production/' + project.id + '/audio'} />
           {project.status !== 'PUBLISHED' && (
-            <button className="button button-primary" disabled={Boolean(busy)} onClick={() => void publish()}>
+            <button className="button button-primary" disabled={Boolean(busy) || changedVoice || changedText} onClick={() => void publish()}>
               {busy === 'publish' ? 'Đang phát hành…' : 'Phát hành chương'}
             </button>
           )}
         </div>
       )}
       <p className="cloud-admin-help">
-        Giọng đọc được tạo bằng AI. Quản trị viên cần nghe lại nội dung và cách phát âm trước khi phát hành.
+        Giữ tab mở trong lúc tạo audio. Nếu bị ngắt, mở lại công việc để tiếp tục từ đoạn chưa xong.
+        Giọng đọc được tạo bằng AI; cần nghe lại trước khi phát hành.
       </p>
     </section>
   );

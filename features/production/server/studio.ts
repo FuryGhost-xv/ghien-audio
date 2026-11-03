@@ -5,13 +5,13 @@ import { chapterManagement } from '../../admin/server/admin-chapters';
 import { createWaveHeader, splitProductionText } from '../domain/text-chunks';
 import type { ProductionProject, ProductionSummary, TranslationProvider } from '../types';
 import { productionVoices } from '../types';
-import { createVoicePcm, type AlibabaAiConfig } from './alibaba';
+import { createVoicePcm, type SpeechConfig } from './speech';
 import {
   translateToVietnamese,
   type TranslationConfig,
 } from './translation';
 
-type ProductionAiConfig = AlibabaAiConfig & TranslationConfig;
+type ProductionAiConfig = SpeechConfig & TranslationConfig;
 
 type ProjectRow = {
   id: string; novel_id: string; novel_title: string; chapter_id: string; chapter_number: number;
@@ -22,7 +22,6 @@ type ProjectRow = {
 };
 
 const idSchema = z.string().uuid();
-const voices = new Set(productionVoices.map(item => item.id));
 const projectColumns = `p.id,p.novel_id,json_extract(n.data,'$.title') novel_title,
   p.chapter_id,p.chapter_number,p.title,p.source_language,p.source_text,p.translated_text,
   p.voice,p.voice_instructions,p.status,p.audio_key,p.duration_seconds,p.last_error,p.created_at,p.updated_at,
@@ -103,7 +102,7 @@ async function createProject(db: D1Database, user: Account, raw: unknown) {
       id,novel_id,chapter_id,chapter_number,title,source_language,source_text,voice,created_by,created_at,updated_at
     ) VALUES(?,?,?,?,?,?,?,?,?,?,?)`).bind(
       projectId, input.novelId, chapterId, input.chapterNumber, input.title,
-      input.sourceLanguage, input.sourceText, 'cosyvoice', user.id, now, now,
+      input.sourceLanguage, input.sourceText, productionVoices[0].id, user.id, now, now,
     ),
     ...chunks.map((chunk, position) => db.prepare(
       'INSERT INTO production_chunks(project_id,position,source_text) VALUES(?,?,?)',
@@ -176,10 +175,10 @@ async function prepareAudio(
   const input = z.object({
     action: z.literal('prepare_audio'), projectId: idSchema,
     translatedText: z.string().trim().min(1).max(30_000),
-    voice: z.string(), voiceInstructions: z.string().trim().max(100),
+    voice: z.string().refine(value => productionVoices.some(voice => voice.id === value), 'Giọng đọc không hợp lệ.'),
   }).strict().parse(raw);
-  if (!voices.has(input.voice as never)) throw new AuthError('Giọng đọc không hợp lệ.');
-  const parts = splitProductionText(input.translatedText, 3_800);
+  // At most 3,000 UTF-8 bytes per part, below Google's 5,000-byte input limit.
+  const parts = splitProductionText(input.translatedText, 1_000);
   const stored = await db.prepare('SELECT audio_key FROM production_projects WHERE id=?')
     .bind(projectId).first<{ audio_key: string }>();
   await removeGeneratedAudio(db, audio, projectId, stored?.audio_key || '');
@@ -189,9 +188,9 @@ async function prepareAudio(
     ...parts.map((text, position) => db.prepare(
       'INSERT INTO production_audio_parts(project_id,position,text) VALUES(?,?,?)',
     ).bind(projectId, position, text)),
-    db.prepare(`UPDATE production_projects SET translated_text=?,voice=?,voice_instructions=?,
+    db.prepare(`UPDATE production_projects SET translated_text=?,voice=?,voice_instructions='',
       status='VOICING',audio_key='',duration_seconds=0,last_error='',updated_at=? WHERE id=?`
-    ).bind(input.translatedText, input.voice, input.voiceInstructions, now, projectId),
+    ).bind(input.translatedText, input.voice, now, projectId),
   ]);
   return { project: await readProject(db, projectId), message: `Đã chia bản dịch thành ${parts.length} đoạn để tạo giọng.` };
 }
@@ -237,7 +236,7 @@ async function finalizeAudio(
       httpMetadata: { contentType: 'audio/wav' },
       customMetadata: {
         uploadedBy: user.id, chapterId: project.chapterId, novelId: project.novelId,
-        generatedBy: 'qwen-cosyvoice', generatedAt: now,
+        generatedBy: project.voice, generatedAt: now,
       },
     }),
   ]);
@@ -253,10 +252,13 @@ async function finalizeAudio(
 
 async function voiceNext(
   db: D1Database, audio: R2Bucket, user: Account, project: ProductionProject,
-  projectId: string, config: AlibabaAiConfig,
+  projectId: string, config: SpeechConfig,
 ) {
   if (!['VOICING', 'FAILED'].includes(project.status)) {
     throw new AuthError('Hãy lưu bản dịch và chuẩn bị audio trước.', 409);
+  }
+  if (!productionVoices.some(voice => voice.id === project.voice)) {
+    throw new AuthError('Bản audio này dùng giọng cũ. Hãy chọn giọng mới, lưu bản dịch và chuẩn bị lại.', 409);
   }
   const part = await db.prepare(`SELECT position,text FROM production_audio_parts
     WHERE project_id=? AND status='PENDING' ORDER BY position LIMIT 1`
@@ -264,8 +266,7 @@ async function voiceNext(
   if (!part) return finalizeAudio(db, audio, user, project, projectId);
   const now = new Date().toISOString();
   try {
-    const pcm = await createVoicePcm(config, part.text, project.voice, project.voiceInstructions);
-    if (!pcm.byteLength || pcm.byteLength % 2) throw new AuthError('Dịch vụ AI trả về audio không hợp lệ.', 502);
+    const pcm = await createVoicePcm(config, part.text, project.voice);
     const key = `production/${projectId}/${String(part.position).padStart(4, '0')}.pcm`;
     await audio.put(key, pcm, {
       httpMetadata: { contentType: 'audio/L16' },
