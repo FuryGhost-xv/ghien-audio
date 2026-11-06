@@ -195,7 +195,11 @@ Gitleaks chưa có trong môi trường này. Kiểm tra tên tệp có mẫu ke
 ## 8. Triển khai và Git
 
 - Base source: `73da0dec160902331b4ede1fb139cd59c43e3994` (Site version 9).
-- Sẽ đóng gói và triển khai nội bộ Sites sau khi các kiểm tra hoàn tất; trạng thái/commit/version được ghi trong biên nhận local sau triển khai.
+- Source commit nội bộ Sites: `ba65d3dce7f097cd9a89863d1a5849dc1ab2797c`.
+- Site version: **10**, version ID `appgprj_6ad9b1fa20a8819194dda408d0643cf7~appgver_1c7c439c86608191ba956daedacf03ab`.
+- Deployment: `appgdep_6ae9d02a6f788191bcb7c614a1efa045`, **succeeded**, environment revision **28**.
+- URL do dịch vụ triển khai trả về: `https://ghien-audio-moi.merindatyolariwin48b.chatgpt.site`.
+- Checkout active đã đồng bộ cùng source commit. Phần kết quả triển khai này bổ sung vào báo cáo local sau publication; phiên bản báo cáo trong commit đã gồm code, review và kiểm thử trước triển khai.
 - Không push GitHub ngoài lịch; yêu cầu này chỉ cập nhật Site. Không sửa lịch automation hoặc audience.
 
 ## 9. Giới hạn

@@ -1,13 +1,13 @@
 const marker = 'compact_database_v1';
-const readiness = new WeakMap<D1Database, Promise<void>>();
+const readiness = new WeakSet<D1Database>();
 
 
 // Copy application records separately from schema migrations. No raw tokens leave D1.
 // Up to 500 records per source per batch; unfinished copies resume on the next request.
-export function ensureCompactData(db: D1Database): Promise<void> {
- const ready = readiness.get(db); if (ready) return ready;
- const initialization = initializeCompactData(db).catch(error => { readiness.delete(db); throw error; });
- readiness.set(db, initialization); return initialization;
+export async function ensureCompactData(db: D1Database): Promise<void> {
+ if (readiness.has(db)) return;
+ await initializeCompactData(db);
+ readiness.add(db);
 }
 async function initializeCompactData(db:D1Database) {
  if(await db.prepare('SELECT key FROM site_settings WHERE key=?').bind(marker).first())return;

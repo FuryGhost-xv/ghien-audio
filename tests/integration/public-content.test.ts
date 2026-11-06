@@ -32,13 +32,41 @@ describe('public server-rendered content', () => {
     await expect(readNovelDetail(store.db, OTHER_NOVEL)).rejects.toMatchObject({ status: 404 });
     await expect(readNovelDetail(store.db, 'not-an-id')).rejects.toThrow();
   });
-  it('shares migration readiness for the same binding and retries after an initialization failure', async () => {
+  it('remembers completed readiness and retries after an initialization failure', async () => {
     const failure = new Error('D1 temporarily unavailable');
     let fails = true, calls = 0;
     const db = { prepare() { calls++; return { bind() { return { first: async () => { if (fails) throw failure; return { key: 'compact_database_v1' }; } }; } }; } } as unknown as D1Database;
     await expect(ensureCompactData(db)).rejects.toThrow(failure);
     fails = false;
     await Promise.all([ensureCompactData(db), ensureCompactData(db)]);
+    await ensureCompactData(db);
+    expect(calls).toBe(3);
+  });
+  it('does not reuse a pending initialization for a later request', async () => {
+    const marker = { key: 'compact_database_v1' };
+    let releaseFirst!: (value: typeof marker) => void;
+    let calls = 0;
+    const db = {
+      prepare() {
+        return {
+          bind() {
+            return {
+              first() {
+                calls++;
+                if (calls === 1) return new Promise<typeof marker>(resolve => { releaseFirst = resolve; });
+                return Promise.resolve(marker);
+              },
+            };
+          },
+        };
+      },
+    } as unknown as D1Database;
+    const first = ensureCompactData(db);
+    const second = ensureCompactData(db);
+    const queriesWhileFirstPending = calls;
+    releaseFirst(marker);
+    await Promise.all([first, second]);
+    expect(queriesWhileFirstPending).toBe(2);
     await ensureCompactData(db);
     expect(calls).toBe(2);
   });
