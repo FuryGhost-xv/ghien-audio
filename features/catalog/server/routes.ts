@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { catalogPage } from '../domain/catalog-pagination';
-import { readCatalog } from './read-model';
+import { readCatalog, readCatalogPage } from './read-model';
 import { novel } from '../../novels/server/serialization';
 import type { ApiContext } from '../../../server/api-context';
 
@@ -16,10 +15,8 @@ export async function catalogRoutes(context: ApiContext): Promise<Response | und
   return Response.json({period,days,items:rows.results.map(r=>({novel:novel(r),listeners:r.listeners}))},{headers:{'Cache-Control':'no-store'}});
  }
   if(path==='catalog/all' && method==='GET'){
-  const count=await db.prepare("SELECT COUNT(*) AS total FROM novels WHERE visible=1").first<{total:number}>();
-  const paging=catalogPage(count?.total||0,Number(url.searchParams.get('page')||1));
-  const rows=await db.prepare("SELECT data FROM novels WHERE visible=1 ORDER BY json_extract(data,'$.updatedAt') DESC, id ASC LIMIT ? OFFSET ?").bind(paging.pageSize,paging.offset).all<{data:string}>();
-  return Response.json({...paging,novels:rows.results.map(novel)},{headers:{'Cache-Control':'no-store'}});
+    const page = await readCatalogPage(db, Number(url.searchParams.get('page') || 1));
+    return Response.json(page, { headers: { 'Cache-Control': 'no-store' } });
  }
   if (path === 'catalog' && method === 'GET') {
     return Response.json(await readCatalog(db, audio, url.searchParams.get('q') || ''), { headers: { 'Cache-Control': 'no-store' } });

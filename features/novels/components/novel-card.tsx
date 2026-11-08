@@ -49,7 +49,7 @@ export function NovelCard({ novel, index = 0, featured = false, catalog = false 
         </Link>
         <div className="card-cover-actions">
         {catalog && <span className="catalog-chapters">{chapterCount} chương</span>}
-        <button
+        {!novel.displayOnly && <button
           type="button"
           className={`card-follow ${following ? 'is-following' : ''}`}
           aria-label={`${following ? 'Bỏ theo dõi' : 'Theo dõi'} ${novel.title} · ${followerCount.toLocaleString('vi-VN')} người theo dõi`}
@@ -61,7 +61,7 @@ export function NovelCard({ novel, index = 0, featured = false, catalog = false 
         >
           <Heart size={19} strokeWidth={2} fill={following ? 'currentColor' : 'none'} aria-hidden="true" />
           <span className="card-follower-count">{compactCount.format(followerCount)}</span>
-        </button>
+        </button>}
         </div>
         {!hasNovelAudio(novel) && <span className="cover-badge">{novelStatusLabel(novel)}</span>}
         {hasNovelAudio(novel) && novel.status === 'COMPLETED' && <span className="cover-badge">Trọn bộ</span>}

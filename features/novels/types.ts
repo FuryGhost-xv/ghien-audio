@@ -1,4 +1,5 @@
 export type Novel = {
+  displayOnly?: boolean;
   isPreview?: boolean;
   audioReleaseStatus?: 'UPCOMING' | 'UPDATING';
   id: string;

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as routes from '../../app/api/[...path]/route';
 import type { Novel, Chapter } from '../../features/novels/types';
+import { chapterDemoNovel } from '../../features/novels/server/chapter-demo';
 import { runtime, request, ORIGIN } from '../support/runtime';
 import { createDatabase, createBucket, seedNovel, seedChapter, seedUser, signIn, novelData, NOVEL, OTHER_NOVEL, CHAPTER, DRAFT, USER_A, USER_B, AUDIO_KEY, DRAFT_KEY } from '../support/storage';
 let store:ReturnType<typeof createDatabase>,storage:ReturnType<typeof createBucket>;
@@ -26,8 +27,15 @@ describe('A-CATALOG: real route with SQLite/R2 adapters',()=>{
   });
   it('paginates all catalog at 45 with deterministic boundaries',async()=>{
     for(let i=3;i<49;i++)seedNovel(store.sql,`10000000-0000-4000-8000-${String(i).padStart(12,'0')}`);
-    const first=await(await GET(request('catalog/all?page=1'))).json();expect(first.total).toBe(47);expect(first.novels).toHaveLength(45);expect(first.pages).toBe(2);
-    const last=await(await GET(request('catalog/all?page=999'))).json();expect(last.page).toBe(2);expect(last.novels).toHaveLength(2);
+    const first = await (await GET(request('catalog/all?page=1'))).json();
+    expect(first.total).toBe(48);
+    expect(first.novels).toHaveLength(45);
+    expect(first.novels[0].id).toBe(chapterDemoNovel.id);
+    expect(first.pages).toBe(2);
+    const last = await (await GET(request('catalog/all?page=999'))).json();
+    expect(last.page).toBe(2);
+    expect(last.novels).toHaveLength(3);
+    expect(new Set([...first.novels, ...last.novels].map(novel => novel.id)).size).toBe(48);
     expect((await(await GET(request('catalog/all?page=NaN'))).json()).page).toBe(1);
   });
   it('returns only published chapters with audio; hidden/missing/invalid identifiers fail',async()=>{

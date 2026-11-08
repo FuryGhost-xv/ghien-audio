@@ -21,4 +21,8 @@ Phạm vi gồm nội dung truyện, ảnh tĩnh và một dòng ghi chú. Rà s
 
 Kiểm tra kiểu dữ liệu và build Sites đạt. Hai tệp kiểm thử `tests/integration/display-fixture.test.ts` và `tests/unit/chapter-groups.test.ts` đạt 5/5. `git diff --check` đạt.
 
-Phát hành qua kho nguồn nội bộ Sites. Biên nhận và kiểm tra trên web công khai sẽ được bổ sung.
+Sites đã xuất bản phiên bản **13** từ commit nội bộ `47901b312f9003cda04b4fc6670a0692b5f11731`. Lượt triển khai `appgdep_6af02ee0612c8191b135c235380d7f6c` thành công.
+
+Kiểm tra ẩn danh sau xuất bản: trang và ảnh đều trả HTTP 200, ảnh có kiểu `image/webp`. Trang hiện tên mới, không còn cụm “Truyện kiểm thử”, và API xác nhận 150 chương cùng 0 chương có audio. [Mở truyện](https://ghien-audio-moi.merindatyolariwin48b.chatgpt.site/novels/8f034d17-114d-48bd-a9fd-1bcaf0000150).
+
+Biên nhận được bổ sung cục bộ sau triển khai. Trạng thái GitHub giữ theo lịch cập nhật đã đặt.
