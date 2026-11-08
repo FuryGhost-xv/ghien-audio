@@ -6,6 +6,8 @@ Sửa việc bấm Đăng nhập nhưng trang giữ trạng thái “Đang tải
 
 Chỉ sửa cơ chế ghi nhớ database đã khởi tạo và test hồi quy. Giữ nguyên trang tài khoản, session, quyền quản trị, URL, cookie và dữ liệu hiện có. Không thêm Context session, timeout cho toàn bộ API hoặc lớp xử lý mới khi chưa cần.
 
+Kết quả cuối: bản sửa đã qua kiểm thử local và lưu thành Site version 11. **Chưa triển khai thành công lên website công khai**, do dịch vụ hosting trả `no healthy upstream` ở cả hai lần triển khai. Không lấy phản hồi của Worker cũ làm bằng chứng hiệu năng của bản sửa.
+
 Website: https://ghien-audio-moi.merindatyolariwin48b.chatgpt.site
 
 Project: `appgprj_6ad9b1fa20a8819194dda408d0643cf7`.
@@ -123,7 +125,20 @@ Test deferred xác nhận hai truy vấn độc lập khi lần đầu chưa k�
 
 ## 7. Triển khai và Git
 
-Đã kiểm thử và build local. Nguồn được lưu vào kho **nội bộ Sites** để đóng gói/triển khai đúng Site hiện tại, giữ audience public. Biên nhận phiên bản, source commit, deployment và số đo sau triển khai sẽ được bổ sung local sau khi dịch vụ trả kết quả.
+Đã kiểm thử và build local. Nguồn đã lưu vào kho **nội bộ Sites**, đóng gói và lưu thành phiên bản mới, giữ audience public:
+
+- Source commit: `86b645cf0e813254a9287b44348b0d8927999503`.
+- Site version: **11**.
+- Version ID: `appgprj_6ad9b1fa20a8819194dda408d0643cf7~appgver_40d7c40cafa08191a61151d7e9bb8ce5`.
+- Lần triển khai 1: `appgdep_6aed9d60478081918e8bb9a96be248e3`, **failed**, `no healthy upstream`.
+- Lần triển khai 2: `appgdep_6aed9da5e9288191a223c39ad3a293ce`, **failed**, cùng thông báo.
+- Environment revision vẫn **28**; không sửa môi trường hay quyền truy cập để thử vượt lỗi hosting.
+
+Sau lần lỗi đầu, một GET session trả HTTP 200 trong 3,098869 giây. Tuy nhiên, log Worker cho thấy cùng scriptVersion `c054ed53-14f1-43a5-a8ed-48d5f54ae8bc` cả trước và sau thử triển khai, đồng thời có các request thành công trước khi bản sửa được phát hành. Vì vậy **không quy sự phục hồi này cho bản sửa**, không dùng nó để tuyên bố giảm độ trễ production.
+
+Chưa có phép đo trước/sau hợp lệ cho version 11 trên production. Có thể tiếp tục triển khai chính saved version 11 khi dịch vụ hosting hoạt động lại; không cần tạo lại Site, đổi audience hoặc build lại code không thay đổi.
+
+Phần biên nhận này được bổ sung local sau publication attempt; bản báo cáo trong source commit đã có code, review và kiểm thử trước triển khai.
 
 Không push kho GitHub `FuryGhost-xv/ghien-audio` trong lượt này; lịch cập nhật tuần giữ nguyên. Không đưa `.qa`, runtime tạm, node_modules hoặc bản build vào kho mã nguồn.
 

@@ -31,4 +31,4 @@ export type Chapter = {
   audioUrl?: string | null;
   publishedAt?: string | null;
 };
-export type NovelDetail = { novel: Novel; chapters: Chapter[] };
+export type NovelDetail = { novel: Novel; chapters: Chapter[]; displayOnly?: boolean };

@@ -41,12 +41,17 @@ export function NovelDetailView({ novelId, initialData }: { novelId: string; ini
   useEffect(() => { setReportChapter(null); setQuery(''); setGroupStart(null); setTab('chapters'); setActionError(''); setShareMessage(''); }, [novelId]);
   if (loading) return <Loading label="Đang mở câu chuyện…" />;
   if (error || !data) return <Notice>{error || 'Không tìm thấy truyện này.'}</Notice>;
-  const { novel, chapters } = data;
+  const { novel, chapters, displayOnly } = data;
   const saved = library.data?.favorites.some(entry => entry.id === novelId) || false;
   const follow = follows.novels[novelId];
   const following = follow?.following || false;
   const progress = listening.items.find(item => item.novel.id === novelId && chapters.some(chapter => chapter.id === item.chapter.id));
   const playable = chapters.filter(chapter => Boolean(chapter.audioUrl));
+  const audioNote = displayOnly
+    ? 'Truyện kiểm thử danh sách chương. Các chương chỉ dùng để xem.'
+    : playable.length
+      ? 'Tiến độ đang nghe lưu trên thiết bị. Lượt nghe được ghi nhận khi nghe hết chương.'
+      : 'Audio đang được chuẩn bị. Theo dõi truyện để tìm lại khi chương mới được phát hành.';
   const unfinished = progress && progress.positionSeconds < progress.durationSeconds - 0.5 ? progress : undefined;
   const resume = playable.find(chapter => chapter.id === unfinished?.chapter.id) || playable[0];
   const resumeIsPlaying = !!resume && player.track?.chapter.id === resume.id && player.playing;
@@ -107,9 +112,11 @@ export function NovelDetailView({ novelId, initialData }: { novelId: string; ini
         <div className="story-actions">
           <button className="story-listen" disabled={!resume} onClick={() => resume && (resumeIsPlaying ? player.toggle() : player.play(novel, resume, chapters, unfinished?.chapter.id === resume.id ? unfinished.positionSeconds : 0))}><Icon name={resumeIsPlaying ? 'pause' : 'play'} size={23} /><span>{!resume ? novelStatusLabel(novel) : resumeIsPlaying ? 'Tạm dừng' : unfinished ? 'Tiếp tục nghe' : 'Nghe ngay'}</span></button>
           <div className="story-secondary-actions">
-            <button className="story-action story-follow" aria-pressed={following} disabled={busy || follows.loading || follows.pending.has(novelId)} onClick={() => void updateLibrary('follow', !following)}><Icon name={following ? 'check' : 'heart'} size={21}/><span>{following ? 'Đang theo dõi' : 'Theo dõi'}</span></button>
-            <button className="story-action" aria-pressed={saved} disabled={busy || library.loading} onClick={() => void updateLibrary('favorite', !saved)}><Icon name={saved ? 'check' : 'library'} size={21}/><span>{saved ? 'Đã lưu truyện' : 'Lưu truyện'}</span></button>
-            <div className="story-action-picker"><ListPicker novel={novel}/></div>
+            {!displayOnly && <>
+              <button className="story-action story-follow" aria-pressed={following} disabled={busy || follows.loading || follows.pending.has(novelId)} onClick={() => void updateLibrary('follow', !following)}><Icon name={following ? 'check' : 'heart'} size={21}/><span>{following ? 'Đang theo dõi' : 'Theo dõi'}</span></button>
+              <button className="story-action" aria-pressed={saved} disabled={busy || library.loading} onClick={() => void updateLibrary('favorite', !saved)}><Icon name={saved ? 'check' : 'library'} size={21}/><span>{saved ? 'Đã lưu truyện' : 'Lưu truyện'}</span></button>
+              <div className="story-action-picker"><ListPicker novel={novel}/></div>
+            </>}
             <button className="story-action" onClick={() => void share()}><Share2 size={21} strokeWidth={1.7}/><span>Chia sẻ</span></button>
           </div>
         </div>
@@ -118,7 +125,7 @@ export function NovelDetailView({ novelId, initialData }: { novelId: string; ini
         <div className="story-tabs" role="tablist" aria-label="Nội dung truyện">{tabs.map((item, index) => <button key={item.id} role="tab" id={`story-tab-${item.id}`} aria-controls="story-panel" aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onKeyDown={event => changeTab(event, index)} onClick={() => setTab(item.id)}><i className="story-pc-tab-icon" aria-hidden="true">{item.id === 'chapters' ? <Headphones size={16}/> : item.id === 'about' ? <BookOpen size={16}/> : <Sparkles size={16}/>}</i>{item.label}{item.id === 'chapters' && <span>{chapters.length}</span>}</button>)}</div>
         <section id="story-panel" className="story-panel" role="tabpanel" tabIndex={0} aria-labelledby={`story-tab-${tab}`}>
           {tab === 'chapters' ? <>
-            <div className="story-pc-audio-note"><span aria-hidden="true"/>{playable.length ? 'Tiến độ đang nghe lưu trên thiết bị. Lượt nghe được ghi nhận khi nghe hết chương.' : 'Audio đang được chuẩn bị. Theo dõi truyện để tìm lại khi chương mới được phát hành.'}</div>
+            <div className="story-pc-audio-note"><span aria-hidden="true"/>{audioNote}</div>
             <div className="story-pc-recording"><Headphones size={16}/><strong>GIỌNG ĐỌC</strong><span>{novel.voiceName || 'Theo từng chương'}</span></div>
             <div className="story-chapter-heading"><h2><span className="story-chapter-heading-mobile">Chọn chương để nghe</span><span className="story-chapter-heading-pc"><Icon name="list" size={16}/>Danh sách chương</span></h2><span>{playable.length}/{chapters.length} chương có audio</span></div>
             <div className="story-chapter-tools">
@@ -136,14 +143,14 @@ export function NovelDetailView({ novelId, initialData }: { novelId: string; ini
                 <strong>{chapter.title}</strong>
                 <span className="story-chapter-meta"><span>{chapter.audioUrl ? clock(chapter.durationSeconds) : 'Đang chuẩn bị'}</span>{chapter.publishedAt && <span>{dateLabel(chapter.publishedAt)}</span>}</span>
                 {chapterProgress && <span className="story-chapter-progress"><span>Đã nghe {clock(chapterProgress.positionSeconds)}</span><i><b style={{width:`${Math.min(100, chapterProgress.positionSeconds / Math.max(chapterProgress.durationSeconds, 1) * 100)}%`}}/></i></span>}
-              </button><button type="button" className="story-report-button" aria-label={"Báo lỗi chương "+chapter.number} onClick={()=>setReportChapter(chapter)}><Flag size={13}/><span>Báo lỗi</span></button></div>;
+              </button>{!displayOnly && <button type="button" className="story-report-button" aria-label={"Báo lỗi chương "+chapter.number} onClick={()=>setReportChapter(chapter)}><Flag size={13}/><span>Báo lỗi</span></button>}</div>;
             })}</div> : <EmptyState title={query ? 'Không tìm thấy chương này' : 'Chương audio đang được chuẩn bị'}>{query ? 'Thử một số chương hoặc tên khác.' : 'Các chương sẽ xuất hiện tại đây sau khi phát hành.'}</EmptyState>}
           </> : tab === 'about' ? <div className="story-about"><h2>Giới thiệu truyện</h2><dl className="story-about-facts"><div><dt>Tác giả</dt><dd>{novel.author || "Đang cập nhật"}</dd></div><div><dt>Ngôn ngữ gốc</dt><dd>{language}</dd></div><div><dt>Giọng đọc</dt><dd>{novel.voiceName || "Theo từng chương"}</dd></div></dl><p>{novel.description || 'Nội dung giới thiệu đang được cập nhật.'}</p>{novel.tags.length > 0 && <div className="story-genres">{novel.tags.map(tag => <Link prefetch={false} key={tag} href={`/search?q=${encodeURIComponent(tag)}`}>#{tag}</Link>)}</div>}</div> : <>
             <div className="story-chapter-heading"><h2>Khám phá câu chuyện tiếp theo</h2></div>
             {catalog.loading ? <Loading/> : catalog.error ? <Notice>{catalog.error}<button className="text-link" onClick={catalog.reload}>Thử lại</button></Notice> : related.length ? <div className="story-related">{related.map(entry => <Link prefetch={false} key={entry.id} href={`/novels/${entry.id}`} className="story-related-card"><Cover novel={entry}/><strong>{entry.title}</strong><span>{entry.chapterCount} chương · {entry.genres[0] || 'Truyện audio'}</span></Link>)}</div> : <EmptyState title="Chưa có truyện gợi ý">Truyện mới sẽ xuất hiện khi được phát hành.</EmptyState>}
           </>}
         </section>
-        <CommentsSection key={novelId} novelId={novelId}/>
+        {!displayOnly && <CommentsSection key={novelId} novelId={novelId}/>}
       </div>
     </div>
     {reportChapter&&<ChapterReportDialog key={reportChapter.id} chapter={reportChapter} onClose={()=>setReportChapter(null)}/>}
