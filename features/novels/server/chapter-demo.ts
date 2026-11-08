@@ -10,10 +10,11 @@ export function readChapterDemo(novelId: string): NovelDetail | undefined {
     displayOnly: true,
     novel: {
       id: demoId,
-      title: 'Truyện kiểm thử 150 chương',
+      title: 'Thư Viện Sau Nửa Đêm',
       author: 'Ghiền Audio',
       sourceLanguage: 'vi',
-      description: 'Truyện mẫu để kiểm tra danh sách và nhóm chương. Các chương chưa có audio.',
+      coverUrl: '/covers/samples/thu-vien-sau-nua-dem.webp',
+      description: 'Mỗi đêm, một cuốn sách vô danh xuất hiện trên bục đọc của thư viện cổ. Khi mở nó, người thủ thư trẻ tìm thấy những ký ức đã biến mất khỏi cả thành phố.',
       genres: [],
       tags: [],
       status: 'ONGOING',

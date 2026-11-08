@@ -45,4 +45,11 @@ Truyện mẫu truy cập qua liên kết trực tiếp. Bộ dữ liệu đư�
 
 ## Triển khai
 
-Base Site source `86b645cf0e813254a9287b44348b0d8927999503`. Lần phát hành dùng kho nguồn nội bộ Sites. Biên nhận triển khai và kiểm tra URL công khai được bổ sung sau khi có kết quả.
+Sites đã xuất bản **phiên bản 12** từ kho nguồn nội bộ, commit `9cbc57d119417065872872e123fdc21bd393c5ea`.
+
+- Phiên bản lưu: `appgprj_6ad9b1fa20a8819194dda408d0643cf7~appgver_9979f9d05b848191b65b80f0b02c0725`.
+- Lượt triển khai: `appgdep_6af02d12238481918b89e2848795b469`, trạng thái **succeeded**.
+- GET ẩn danh tại URL công khai trả HTTP **200**. Trang hiện nhóm 1–100 và 101–150. API trả 150 chương, 0 chương có audio.
+- [Mở truyện kiểm thử trên Site công khai](https://ghien-audio-moi.merindatyolariwin48b.chatgpt.site/novels/8f034d17-114d-48bd-a9fd-1bcaf0000150).
+
+Biên nhận này được bổ sung cục bộ sau triển khai. GitHub vẫn ở trạng thái trước lượt này.

@@ -48,7 +48,7 @@ export function NovelDetailView({ novelId, initialData }: { novelId: string; ini
   const progress = listening.items.find(item => item.novel.id === novelId && chapters.some(chapter => chapter.id === item.chapter.id));
   const playable = chapters.filter(chapter => Boolean(chapter.audioUrl));
   const audioNote = displayOnly
-    ? 'Truyện kiểm thử danh sách chương. Các chương chỉ dùng để xem.'
+    ? 'Các chương hiện chưa có audio.'
     : playable.length
       ? 'Tiến độ đang nghe lưu trên thiết bị. Lượt nghe được ghi nhận khi nghe hết chương.'
       : 'Audio đang được chuẩn bị. Theo dõi truyện để tìm lại khi chương mới được phát hành.';
