@@ -220,5 +220,7 @@ Báo cáo này được đóng gói cùng source để cập nhật qua reposito
 
 **Chặn phát hành:** bộ duyệt tự động đã từ chối lệnh đóng gói/push qua Site workflow trước khi tiến trình được khởi chạy. Lý do: yêu cầu hiện tại cho phép tối ưu và kiểm thử, chưa có cho phép cụ thể để đưa thay đổi lên web công khai. Không thử đi vòng qua chặn. Bản tối ưu chỉ giữ local, chưa push repository nội bộ, chưa tạo version hoặc deployment mới. Chờ chủ dự án cho phép xuất bản; version 14 vẫn là bản công khai hiện tại.
 
+**Cập nhật cho phép xuất bản:** sau bước trên, chủ dự án đã trả lời “Xuất bản bản tối ưu”. Đã mở lại checkout bằng công cụ Sites và xác minh source vẫn đúng commit local đã kiểm thử 921c168b76b3024af34c8f1841a3d82967715c80; source nội bộ chưa phát sinh thay đổi mới. Lần tiếp tục này chỉ bổ sung ghi chú cho phép và phát hành đúng runtime đã review. Kết quả version/deployment sẽ được lưu trong phiếu `reports/ponytail-publication-2026-11-19.md` tại workspace cha sau khi Sites xác nhận. GitHub vẫn không cập nhật.
+
 Không đưa .qa, outputs, coverage, node_modules, dist, token hoặc secrets vào commit.
 
