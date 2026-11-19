@@ -29,6 +29,22 @@ describe('public browser resource reuse', () => {
     invalidatePublicResources();
     expect(readPublicResource('/api/catalog')).toBeNull();
   });
+  it('keeps a public request shared and cached when a private resource reloads', async () => {
+    let finish!: (data: unknown) => void;
+    const loader = vi.fn(() => new Promise(resolve => { finish = resolve; }));
+    const first = loadPublicResource('/api/catalog', loader);
+    invalidatePublicResources('/api/admin/dashboard');
+    const second = loadPublicResource('/api/catalog', loader);
+    expect(loader).toHaveBeenCalledTimes(1);
+    const data = { novels: ['public'] };
+    finish(data);
+    expect(await Promise.all([first, second])).toEqual([data, data]);
+    expect(readPublicResource('/api/catalog')).toEqual(data);
+    expect(await loadPublicResource('/api/catalog', loader)).toEqual(data);
+    expect(loader).toHaveBeenCalledTimes(1);
+    invalidatePublicResources('/api/catalog');
+    expect(readPublicResource('/api/catalog')).toBeNull();
+  });
   it('does not restore an outdated response arriving after a successful mutation', async () => {
     let finish!: (value: unknown) => void;
     const pending = loadPublicResource('/api/catalog', () => new Promise(resolve => { finish = resolve; }));

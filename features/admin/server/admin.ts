@@ -30,10 +30,13 @@ export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,p
  if(request.method==='POST')requireSameOrigin(request);
  if(path==='admin/chapter-reports')return adminChapterReports(db,request,raw);
  if(path==='admin/dashboard'&&request.method==='GET'){
-  const rows=await db.prepare('SELECT data,visible,revision FROM novels ORDER BY json_extract(data,\'$.updatedAt\') DESC,id LIMIT 1000').all<{data:string;visible:number;revision:number}>();
-  const totals=await db.prepare('SELECT COUNT(*) AS total,SUM(visible) AS visible FROM novels').first<{total:number;visible:number}>();
-  const audit=await db.prepare('SELECT action,target,created_at AS createdAt FROM admin_audit ORDER BY created_at DESC,id DESC LIMIT 20').all();
-  return {user,novels:rows.results.map(r=>({...JSON.parse(r.data),visible:Boolean(r.visible),revision:r.revision})),totals,home:await readHome(db,audio),audit:audit.results,storage:await compactStorageSummary(db)};
+  const [rows,counts,audit]=await db.batch([
+   db.prepare('SELECT data,visible,revision FROM novels ORDER BY json_extract(data,\'$.updatedAt\') DESC,id LIMIT 1000'),
+   db.prepare('SELECT COUNT(*) AS total,SUM(visible) AS visible FROM novels'),
+   db.prepare('SELECT action,target,created_at AS createdAt FROM admin_audit ORDER BY created_at DESC,id DESC LIMIT 20'),
+  ]);
+  const totals=(counts.results[0] as {total:number;visible:number|null}|undefined)??null;
+  return {user,novels:(rows.results as {data:string;visible:number;revision:number}[]).map(r=>({...JSON.parse(r.data),visible:Boolean(r.visible),revision:r.revision})),totals,home:await readHome(db,audio),audit:audit.results,storage:await compactStorageSummary(db)};
  }
  if(path==='admin/home'&&request.method==='POST'){
   const input=z.object({config:homeSchema,revision:z.number().int().nonnegative()}).strict().parse(raw);return saveHome(db,input.config,input.revision,user.id);
@@ -55,8 +58,12 @@ export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,p
   const row=await db.prepare('SELECT data,admin_overrides,revision FROM novels WHERE id=?').bind(novelId).first<{data:string;admin_overrides:string;revision:number}>();if(!row)throw new AuthError('Không tìm thấy truyện.',404);
   if(row.revision!==input.revision)throw new AuthError('Truyện vừa được thay đổi. Hãy tải lại trước khi lưu.',409);
   const before=JSON.parse(row.data),overrides=JSON.parse(row.admin_overrides),patch:Record<string,unknown>={};
-  const genreRows=await db.prepare('SELECT data FROM novels').all<{data:string}>();
-  const allowedGenres=new Set([...standardGenres,...genreRows.results.flatMap(r=>(JSON.parse(r.data).genres||[]) as string[])]);
+  const allowedGenres=new Set(standardGenres);
+  if(input.fields.genres.some(g=>!allowedGenres.has(g))){
+   const genreRows=await db.prepare("SELECT json_quote(json_extract(data,'$.genres')) AS genres FROM novels").all<{genres:string}>();
+   const storedGenres=genreRows.results.flatMap(row=>JSON.parse(row.genres)||[]);
+   for(const genre of storedGenres)allowedGenres.add(genre);
+  }
   if(input.fields.genres.some(g=>!allowedGenres.has(g)))throw new AuthError('Hãy chọn thể loại trong danh sách.');
   input.fields.genres=[...new Set(input.fields.genres)];
   for(const [key,value] of Object.entries(input.fields))if(JSON.stringify(value)!==JSON.stringify(before[key]??(key==='alternativeTitle'?null:undefined)))patch[key]=value;

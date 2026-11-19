@@ -37,8 +37,11 @@ async function initializeCompactData(db:D1Database) {
 }
 
 export async function compactStorageSummary(db:D1Database) {
- const rows=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%migration%' AND name NOT LIKE '_cf_%' ORDER BY name").all<{name:string}>();
- const ready=Boolean(await db.prepare('SELECT key FROM site_settings WHERE key=?').bind(marker).first());
- const totals=await db.prepare("SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(*) FROM novels) novels,(SELECT COUNT(*) FROM chapters) chapters,(SELECT COUNT(*) FROM collections) collections,(SELECT COUNT(*) FROM reader_items WHERE kind='collection') listItems,(SELECT COUNT(*) FROM reader_items WHERE kind='favorite') favorites,(SELECT COUNT(*) FROM reader_items WHERE kind='follow') following,(SELECT COUNT(*) FROM listening_completions) completedChapters,(SELECT COUNT(*) FROM comments) comments").first();
- return {ready,tableCount:rows.results.length,tables:rows.results.map(r=>r.name),progressStorage:'device',completionStorage:'cloud',totals};
+ const [rows, state, counts] = await db.batch([
+  db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%migration%' AND name NOT LIKE '_cf_%' ORDER BY name"),
+  db.prepare('SELECT key FROM site_settings WHERE key=?').bind(marker),
+  db.prepare("SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(*) FROM novels) novels,(SELECT COUNT(*) FROM chapters) chapters,(SELECT COUNT(*) FROM collections) collections,(SELECT COUNT(*) FROM reader_items WHERE kind='collection') listItems,(SELECT COUNT(*) FROM reader_items WHERE kind='favorite') favorites,(SELECT COUNT(*) FROM reader_items WHERE kind='follow') following,(SELECT COUNT(*) FROM listening_completions) completedChapters,(SELECT COUNT(*) FROM comments) comments"),
+ ]);
+ const tables = (rows.results as { name: string }[]).map(row => row.name);
+ return {ready:state.results.length>0,tableCount:tables.length,tables,progressStorage:'device',completionStorage:'cloud',totals:counts.results[0]??null};
 }

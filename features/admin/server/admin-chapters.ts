@@ -59,14 +59,15 @@ export async function chapterManagement(db: D1Database, audio: R2Bucket, user: A
         ON CONFLICT(id) DO UPDATE SET data=excluded.data,audio_key=excluded.audio_key,managed_by='cloud',revision=chapters.revision+1 WHERE chapters.novel_id=excluded.novel_id`).bind(input.id, novelId, JSON.stringify(data), key, novelId, input.revision),
       refreshNovelAudio(db, novelId, input.published ? now : undefined, true),
       db.prepare("INSERT INTO admin_audit(id,actor,action,target,details,created_at) SELECT ?,?,'chapter.save',?,?,? WHERE changes()=1").bind(crypto.randomUUID(), user.id, novelId, JSON.stringify({ chapterId: input.id, before: old ?? null, after: data }), now),
+      db.prepare('SELECT data,visible,revision FROM novels WHERE id=?').bind(novelId),
     ]);
   } catch (error) {
     if (/UNIQUE constraint|chapters_novel_number/i.test(String(error))) throw new AuthError('Số chương vừa được sử dụng. Hãy tải lại danh sách.', 409);
     throw error;
   }
   if (!result[0].meta.changes) throw new AuthError('Truyện vừa được thay đổi. Hãy tải lại danh sách chương.', 409);
-  const saved = await db.prepare('SELECT data,visible,revision FROM novels WHERE id=?').bind(novelId).first<{ data: string; visible: number; revision: number }>();
-  return { novel: { ...JSON.parse(saved!.data), visible: Boolean(saved!.visible), revision: saved!.revision }, message: input.published ? 'Đã xuất bản chương.' : 'Đã lưu bản nháp chương.' };
+  const saved = result[3].results[0] as { data: string; visible: number; revision: number };
+  return { novel: { ...JSON.parse(saved.data), visible: Boolean(saved.visible), revision: saved.revision }, message: input.published ? 'Đã xuất bản chương.' : 'Đã lưu bản nháp chương.' };
 }
 
 export async function uploadChapterAudio(db: D1Database, audio: R2Bucket, request: Request, user: Account, novelId: string, chapterId: string) {

@@ -7,9 +7,12 @@ const inputSchema=z.discriminatedUnion('action',[
 ]);
 export class CollectionError extends Error {constructor(message:string,readonly status=400){super(message);}}
 export async function readCollections(db:D1Database,actor:string){
- const lists=await db.prepare('SELECT id,name FROM collections WHERE listener=? ORDER BY created_at DESC,id').bind(actor).all<{id:string;name:string}>();
- const items=await db.prepare("SELECT i.collection_id,n.data FROM reader_items i JOIN collections c ON c.id=i.collection_id JOIN novels n ON n.id=i.novel_id WHERE i.listener=? AND c.listener=? AND i.kind='collection' AND n.visible=1 ORDER BY n.rowid DESC").bind(actor,actor).all<{collection_id:string;data:string}>();
- return {collections:lists.results.map(list=>({...list,novels:items.results.filter(i=>i.collection_id===list.id).map(i=>JSON.parse(i.data))}))};
+ const [lists, items] = await db.batch([
+  db.prepare('SELECT id,name FROM collections WHERE listener=? ORDER BY created_at DESC,id').bind(actor),
+  db.prepare("SELECT i.collection_id,n.data FROM reader_items i JOIN collections c ON c.id=i.collection_id JOIN novels n ON n.id=i.novel_id WHERE i.listener=? AND c.listener=? AND i.kind='collection' AND n.visible=1 ORDER BY n.rowid DESC").bind(actor,actor),
+ ]);
+ const memberships = items.results as {collection_id:string;data:string}[];
+ return {collections:(lists.results as {id:string;name:string}[]).map(list=>({...list,novels:memberships.filter(i=>i.collection_id===list.id).map(i=>JSON.parse(i.data))}))};
 }
 export async function writeCollection(db:D1Database,actor:string,raw:unknown){
  const parsed=inputSchema.safeParse(raw);if(!parsed.success)throw new CollectionError(parsed.error.issues[0]?.message||'Dữ liệu danh sách không hợp lệ.');
@@ -28,10 +31,15 @@ export async function writeCollection(db:D1Database,actor:string,raw:unknown){
  if(input.action==='delete')await db.prepare('DELETE FROM collections WHERE id=? AND listener=?').bind(input.id,actor).run();
  else if(input.action==='items'){
   const ids=[...new Set(input.novelIds)];
-  if(ids.length){const found=await db.batch(ids.map(novelId=>db.prepare('SELECT id FROM novels WHERE id=? AND visible=1').bind(novelId)));if(found.some(r=>!r.results.length))throw new CollectionError('Có truyện không còn được xuất bản. Hãy tải lại danh mục.',404);}
+  if (ids.length) {
+   const found = await db.prepare('SELECT COUNT(*) AS total FROM novels WHERE visible=1 AND id IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(ids)).first<{total:number}>();
+   if (found?.total !== ids.length) throw new CollectionError('Có truyện không còn được xuất bản. Hãy tải lại danh mục.',404);
+  }
+  const items = ids.map(novelId => ({id:crypto.randomUUID(),novelId}));
   await db.batch([
    db.prepare('DELETE FROM reader_items WHERE collection_id IN(SELECT id FROM collections WHERE id=? AND listener=?)').bind(input.id,actor),
-   ...ids.map(novelId=>db.prepare("INSERT INTO reader_items(id,listener,novel_id,kind,collection_id) SELECT ?,listener,?,'collection',id FROM collections WHERE id=? AND listener=?").bind(crypto.randomUUID(),novelId,input.id,actor)),
+   ...(items.length ? [db.prepare("INSERT INTO reader_items(id,listener,novel_id,kind,collection_id) SELECT json_extract(item.value,'$.id'),c.listener,json_extract(item.value,'$.novelId'),'collection',c.id FROM collections c,json_each(?) item WHERE c.id=? AND c.listener=?").bind(JSON.stringify(items),input.id,actor)] : []),
   ]);
  }else if(input.active){
   if(!await db.prepare('SELECT id FROM novels WHERE id=? AND visible=1').bind(input.novelId).first())throw new CollectionError('Truyện không còn được xuất bản.',404);

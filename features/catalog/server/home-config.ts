@@ -11,7 +11,10 @@ export async function readHome(db:D1Database,audio:R2Bucket){
 
 export async function saveHome(db:D1Database,raw:unknown,revision:number,actor:string){
  const config=homeSchema.parse(raw);if(new Set(config.ids).size!==config.ids.length)throw new AuthError('Không được chọn trùng truyện.');
- if(config.ids.length){const existing=await db.batch(config.ids.map(id=>db.prepare('SELECT id FROM novels WHERE id=?').bind(id)));if(existing.some(result=>!result.results.length))throw new AuthError('Một truyện đã bị gỡ. Hãy tải lại danh sách.');}
+ if(config.ids.length){
+  const existing=await db.prepare('SELECT COUNT(*) AS total FROM novels WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(config.ids)).first<{total:number}>();
+  if(existing?.total!==config.ids.length)throw new AuthError('Một truyện đã bị gỡ. Hãy tải lại danh sách.');
+ }
  const now=new Date().toISOString();
  const saved=await db.batch([
  db.prepare("INSERT INTO site_settings(key,value,revision,updated_at) SELECT 'home_recent',?,1,? WHERE (?=0 OR EXISTS (SELECT 1 FROM site_settings WHERE key='home_recent')) ON CONFLICT(key) DO UPDATE SET value=?,revision=site_settings.revision+1,updated_at=? WHERE site_settings.revision=?").bind(JSON.stringify(config),now,revision,JSON.stringify(config),now,revision),

@@ -19,6 +19,7 @@ export function seedPublicResource(path: string, data: unknown) {
   }
 }
 export function invalidatePublicResources(path?: string) {
+  if (path && !isPublicResource(path)) return;
   generation++;
   if (path) { values.delete(path); pending.delete(path); } else { values.clear(); pending.clear(); }
 }

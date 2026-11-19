@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authAction, currentAccount, listenerIdentity, requireSameOrigin } from '../../features/accounts/server/auth';
 import { readCollections, writeCollection } from '../../features/library/server/collections';
 import { hashPassword } from '../../features/accounts/server/password-crypto';
@@ -64,6 +64,44 @@ describe('I-AUTH: SQLite transactions and real account logic', () => {
   });
 });
 describe('I-LIST: ownership, normalization and atomic memberships', () => {
+  it('replaces 200 items with four statements, then reads lists in one database call', async () => {
+    const ids = [NOVEL, ...Array.from({ length: 199 }, () => crypto.randomUUID())];
+    for (const id of ids.slice(1)) seedNovel(store.sql, id);
+    const list = await writeCollection(store.db, 'account:a', { action: 'create', name: '200 truyện' });
+    if (!list.id) throw new Error('Expected created list');
+    const prepare = vi.spyOn(store.db, 'prepare');
+    const batch = vi.spyOn(store.db, 'batch');
+
+    await writeCollection(store.db, 'account:a', { action: 'items', id: list.id, novelIds: ids });
+
+    expect(prepare).toHaveBeenCalledTimes(4);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(batch.mock.calls[0][0]).toHaveLength(2);
+    const saved = store.sql.prepare('SELECT id,novel_id FROM reader_items WHERE collection_id=?').all(list.id);
+    expect(new Set(saved.map(row => row.novel_id))).toEqual(new Set(ids));
+    expect(saved.every(row => /^[a-f0-9-]{36}$/.test(String(row.id)))).toBe(true);
+
+    prepare.mockClear(); batch.mockClear();
+    const read = await readCollections(store.db, 'account:a');
+    expect(read.collections[0].novels).toHaveLength(200);
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect((await readCollections(store.db, 'account:b')).collections).toEqual([]);
+    await writeCollection(store.db, 'account:a', { action: 'items', id: list.id, novelIds: [] });
+    expect((await readCollections(store.db, 'account:a')).collections[0].novels).toEqual([]);
+  });
+  it('rolls back replacement if inserting a new membership fails', async () => {
+    store.sql.prepare('UPDATE novels SET visible=1 WHERE id=?').run(OTHER_NOVEL);
+    const list = await writeCollection(store.db, 'account:a', { action: 'create', name: 'Giữ nội dung', novelId: NOVEL });
+    store.sql.exec(`CREATE TRIGGER reject_membership BEFORE INSERT ON reader_items
+      WHEN NEW.novel_id='${OTHER_NOVEL}' BEGIN SELECT RAISE(ABORT, 'forced failure'); END`);
+
+    await expect(writeCollection(store.db, 'account:a', {
+      action: 'items', id: list.id, novelIds: [OTHER_NOVEL],
+    })).rejects.toThrow('forced failure');
+
+    expect((await readCollections(store.db, 'account:a')).collections[0].novels.map(novel => novel.id)).toEqual([NOVEL]);
+  });
   it('normalizes whitespace/NFC and rejects duplicates within one owner', async () => {
     const first=await writeCollection(store.db,'account:a',{action:'create',name:'  Nghe   Ha\u0300  ',novelId:NOVEL});
     expect((await readCollections(store.db,'account:a')).collections[0]).toMatchObject({id:first.id,name:'Nghe Hà'});

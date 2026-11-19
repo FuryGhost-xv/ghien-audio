@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminAction, bootstrapAdmin, requireAdmin } from '../../features/admin/server/admin';
 import { readHome, saveHome } from '../../features/catalog/server/home-config';
 import { chapterManagement, uploadChapterAudio, readAdminChapterAudio } from '../../features/admin/server/admin-chapters';
@@ -10,19 +10,60 @@ afterEach(()=>store.close());
 const fields={title:'Sửa tên',author:'Tác giả',alternativeTitle:null,description:'Mô tả',genres:['Tiên hiệp','Tiên hiệp'],tags:['mới'],status:'ONGOING'};
 describe('I-ADMIN: role, revisions and audit atomicity',()=>{
   it('distinguishes missing account and listener; dashboard reflects current storage',async()=>{
+    const batches=vi.spyOn(store.db,'batch');
+    const statement=Object.getPrototypeOf(store.db.prepare('SELECT 1'));
+    const reads=vi.spyOn(statement,'all'),singleReads=vi.spyOn(statement,'first');
     const dashboard=await adminAction(store.db,storage.bucket,request('admin/dashboard'),'admin/dashboard');
-    if (!('novels' in dashboard)) throw new Error('Expected dashboard response');
+    if (!('novels' in dashboard) || !dashboard.novels || !dashboard.audit) throw new Error('Expected dashboard response');
     expect(dashboard.novels).toHaveLength(2);
+    expect(dashboard.novels.map(n=>n.id)).toEqual([NOVEL,OTHER_NOVEL]);
+    expect(dashboard.novels.map(n=>n.visible)).toEqual([true,false]);
+    expect(dashboard.totals).toEqual({total:2,visible:1});
+    expect(dashboard.audit).toEqual([]);
+    expect(batches.mock.calls[0][0]).toHaveLength(3);
+    expect(batches).toHaveBeenCalledTimes(2);
+    expect(reads).not.toHaveBeenCalled();
+    // Session and home settings are the only unbatched reads: four D1 calls total.
+    expect(singleReads).toHaveBeenCalledTimes(2);
     runtime.cookies.clear();await expect(requireAdmin(store.db)).rejects.toMatchObject({status:401});
     signIn(store.sql,USER_B);await expect(requireAdmin(store.db)).rejects.toMatchObject({status:403});
   });
+  it('keeps empty dashboard totals and the newest audit entries in order',async()=>{
+    store.sql.prepare('DELETE FROM novels').run();
+    const insert=store.sql.prepare('INSERT INTO admin_audit(id,actor,action,target,details,created_at) VALUES(?,?,?,?,?,?)');
+    for(let i=0;i<25;i++)insert.run(String(i).padStart(2,'0'),USER_A,'test',NOVEL,'{}',`2026-01-${String(i+1).padStart(2,'0')}T00:00:00Z`);
+    const dashboard=await adminAction(store.db,storage.bucket,request('admin/dashboard'),'admin/dashboard');
+    if(!('novels' in dashboard)||!dashboard.novels||!dashboard.audit)throw new Error('Expected dashboard response');
+    expect(dashboard.novels).toEqual([]);
+    expect(dashboard.totals).toEqual({total:0,visible:null});
+    expect(dashboard.audit).toHaveLength(20);
+    expect(dashboard.audit[0]).toMatchObject({action:'test',target:NOVEL,createdAt:'2026-01-25T00:00:00Z'});
+    expect(dashboard.audit[19]).toMatchObject({createdAt:'2026-01-06T00:00:00Z'});
+  });
   it('saves fields/overrides and audit once; rejects stale revisions and invented genre',async()=>{
+    const statements=vi.spyOn(store.db,'prepare');
     const saved=await adminAction(store.db,storage.bucket,request('admin/novels/'+NOVEL,'POST'),'admin/novels/'+NOVEL,{revision:1,visible:false,fields,markUpdated:true});
     if (!('novel' in saved)) throw new Error('Expected saved novel response');
     expect(saved.novel).toMatchObject({title:'Sửa tên',visible:false,revision:2,genres:['Tiên hiệp']});
+    // Authentication, target novel, guarded update and audit; no catalog read.
+    expect(statements).toHaveBeenCalledTimes(4);
     expect(store.sql.prepare('SELECT COUNT(*) n FROM admin_audit').get()?.n).toBe(1);expect(JSON.parse(String(store.sql.prepare('SELECT admin_overrides FROM novels WHERE id=?').get(NOVEL)?.admin_overrides)).title).toBe('Sửa tên');
     await expect(adminAction(store.db,storage.bucket,request('admin/novels/'+NOVEL,'POST'),'admin/novels/'+NOVEL,{revision:1,visible:true,fields})).rejects.toMatchObject({status:409});
     await expect(adminAction(store.db,storage.bucket,request('admin/novels/'+NOVEL,'POST'),'admin/novels/'+NOVEL,{revision:2,visible:true,fields:{...fields,genres:['Tự nghĩ ra']}})).rejects.toMatchObject({status:400});
+  });
+  it('accepts existing custom genres and preserves legacy string/missing/null values',async()=>{
+    store.sql.prepare("UPDATE novels SET data=json_set(data,'$.genres',json(?)) WHERE id=?").run(JSON.stringify(['Thể loại cũ']),OTHER_NOVEL);
+    const missing='10000000-0000-4000-8000-000000000003',empty='10000000-0000-4000-8000-000000000004';
+    seedNovel(store.sql,missing);seedNovel(store.sql,empty);
+    store.sql.prepare("UPDATE novels SET data=json_remove(data,'$.genres') WHERE id=?").run(missing);
+    store.sql.prepare("UPDATE novels SET data=json_set(data,'$.genres',NULL) WHERE id=?").run(empty);
+    const scalar='10000000-0000-4000-8000-000000000005';seedNovel(store.sql,scalar,0);
+    store.sql.prepare("UPDATE novels SET data=json_set(data,'$.genres',?) WHERE id=?").run('Thể loại chuỗi cũ',scalar);
+    const saved=await adminAction(store.db,storage.bucket,request('admin/novels/'+NOVEL,'POST'),'admin/novels/'+NOVEL,{revision:1,visible:true,fields:{...fields,genres:['Thể loại cũ','Tiên hiệp','Thể loại cũ','Thể loại chuỗi cũ']}});
+    if(!('novel' in saved))throw new Error('Expected saved novel response');
+    expect(saved.novel.genres).toEqual(['Thể loại cũ','Tiên hiệp','Thể loại chuỗi cũ']);
+    await expect(adminAction(store.db,storage.bucket,request('admin/novels/'+NOVEL,'POST'),'admin/novels/'+NOVEL,{revision:2,visible:true,fields:{...fields,genres:['Không tồn tại']}})).rejects.toMatchObject({status:400});
+    expect(store.sql.prepare('SELECT COUNT(*) n FROM admin_audit').get()?.n).toBe(1);
   });
   it('creates a hidden novel, then accepts its first draft chapter',async()=>{
     const created=await adminAction(store.db,storage.bucket,request('admin/novels','POST'),'admin/novels',{title:' Truyện mới ',author:'Tác giả mới',sourceLanguage:'Tiếng Trung'});
@@ -44,6 +85,21 @@ describe('I-ADMIN: role, revisions and audit atomicity',()=>{
     await expect(saveHome(store.db,{mode:'priority',ids:['90000000-0000-4000-8000-000000000001']},1,USER_A)).rejects.toThrow();
     expect(store.sql.prepare('SELECT COUNT(*) n FROM admin_audit').get()?.n).toBe(1);
   });
+  it('validates all 200 homepage IDs in one statement and rejects missing/duplicate IDs before writes',async()=>{
+    const ids=Array.from({length:200},(_,i)=>`11000000-0000-4000-8000-${String(i).padStart(12,'0')}`);
+    ids.forEach(id=>seedNovel(store.sql,id));
+    const statements=vi.spyOn(store.db,'prepare'),batches=vi.spyOn(store.db,'batch');
+    const config={mode:'manual',ids};
+    expect(await saveHome(store.db,config,0,USER_A)).toMatchObject({config,revision:1});
+    expect(statements).toHaveBeenCalledTimes(3);
+    expect(batches).toHaveBeenCalledTimes(1);
+    expect((await readHome(store.db,storage.bucket)).config.ids).toEqual(ids);
+    const missing=[...ids.slice(0,199),'99000000-0000-4000-8000-000000000001'];
+    await expect(saveHome(store.db,{mode:'manual',ids:missing},1,USER_A)).rejects.toThrow('bị gỡ');
+    await expect(saveHome(store.db,{mode:'manual',ids:[...ids.slice(0,199),ids[0]]},1,USER_A)).rejects.toThrow('trùng');
+    expect(store.sql.prepare('SELECT COUNT(*) n FROM admin_audit').get()?.n).toBe(1);
+    expect((await readHome(store.db,storage.bucket)).revision).toBe(1);
+  });
   it('admin bootstrap is idempotent and cannot create a second admin',async()=>{
     expect((await bootstrapAdmin(store.db,{email:' A@EXAMPLE.INVALID '})).user.role).toBe('ADMIN');
     await expect(bootstrapAdmin(store.db,{email:'b@example.invalid'})).rejects.toMatchObject({status:409});
@@ -54,6 +110,31 @@ describe('I-ADMIN: role, revisions and audit atomicity',()=>{
   });
 });
 describe('I-CHAPTER: cloud ownership, publication and validated uploads',()=>{
+  it('returns the updated novel in the same batch as the chapter/audit write and rejects stale revisions',async()=>{
+    const user=await requireAdmin(store.db);
+    const reads=vi.spyOn(Object.getPrototypeOf(store.db.prepare('SELECT 1')),'first');
+    const batches=vi.spyOn(store.db,'batch');
+    const input={id:DRAFT,revision:1,number:2,title:'Nháp',published:false};
+    const saved=await chapterManagement(store.db,storage.bucket,user,NOVEL,'POST',input);
+    expect(saved.novel).toMatchObject({id:NOVEL,visible:true,revision:2,chapterCount:1,audioChapterCount:1,totalDurationSeconds:120});
+    expect(reads).toHaveBeenCalledTimes(3);
+    expect(batches).toHaveBeenCalledTimes(1);
+    expect(batches.mock.calls[0][0]).toHaveLength(4);
+    expect(store.sql.prepare('SELECT COUNT(*) n FROM admin_audit').get()?.n).toBe(1);
+    await expect(chapterManagement(store.db,storage.bucket,user,NOVEL,'POST',input)).rejects.toMatchObject({status:409});
+    expect(store.sql.prepare('SELECT COUNT(*) n FROM admin_audit').get()?.n).toBe(1);
+  });
+  it('rejects a revision changed after validation without saving a chapter or audit',async()=>{
+    const user=await requireAdmin(store.db),batch=store.db.batch.bind(store.db);
+    vi.spyOn(store.db,'batch').mockImplementationOnce(statements=>{
+      store.sql.prepare('UPDATE novels SET revision=revision+1 WHERE id=?').run(NOVEL);
+      return batch(statements);
+    });
+    await expect(chapterManagement(store.db,storage.bucket,user,NOVEL,'POST',{id:DRAFT,revision:1,number:2,title:'Nháp',published:false})).rejects.toMatchObject({status:409});
+    expect(store.sql.prepare('SELECT id FROM chapters WHERE id=?').get(DRAFT)).toBeUndefined();
+    expect(store.sql.prepare('SELECT revision FROM novels WHERE id=?').get(NOVEL)?.revision).toBe(2);
+    expect(store.sql.prepare('SELECT COUNT(*) n FROM admin_audit').get()?.n).toBe(0);
+  });
   it('lists draft/admin audio, saves draft, then requires audio before publication',async()=>{
     const user=await requireAdmin(store.db);expect((await chapterManagement(store.db,storage.bucket,user,NOVEL,'GET')).chapters![0].audioUrl).toBe('/api/admin/chapters/'+CHAPTER+'/audio');
     const saved=await chapterManagement(store.db,storage.bucket,user,NOVEL,'POST',{id:DRAFT,revision:1,number:2,title:'  Nháp  ',published:false});expect(saved.novel.revision).toBe(2);
