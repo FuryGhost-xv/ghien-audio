@@ -209,5 +209,7 @@ GitHub không cập nhật trong lượt này. Code/báo cáo dành cho source S
 
 **Kết quả bước phát hành:** bộ duyệt tự động đã từ chối lệnh đóng gói/push trước khi tiến trình được khởi chạy. Lý do: đây là thay đổi nhập liệu/database mới, chưa có cho phép xuất bản cụ thể cho thay đổi này. Không đi vòng qua chặn. Code và báo cáo chỉ được lưu local; source nội bộ, database production và bản công khai 15 chưa thay đổi. Chờ chủ dự án cho phép phát hành.
 
+**Cập nhật cho phép xuất bản:** chủ dự án sau đó đã xác nhận “Xuất bản bản tối ưu database”. Đã mở lại source bằng công cụ Sites và xác minh checkout vẫn đúng commit đã kiểm thử ae2d81f0e3430b634c1347403104a0b42a4f7126; source nội bộ chưa có thay đổi mới. Chỉ bổ sung ghi chú cho phép trong báo cáo, không sửa runtime hoặc test. Tiếp tục phát hành qua source Sites nội bộ; kết quả thực tế được ghi ở phiếu triển khai trong workspace cha sau khi Sites xác nhận. Không cập nhật GitHub.
+
 Không đưa .qa, coverage, outputs, dist, node_modules, token hoặc secrets vào source. Database production không bị thay đổi schema hay nhập thêm dữ liệu.
 
