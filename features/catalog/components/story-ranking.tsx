@@ -3,13 +3,12 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Eye } from 'lucide-react';
 import { useResource } from '../../../shared/hooks/use-resource';
-import { type Novel } from '../../novels/types';
 import { Cover } from '../../novels/components/cover';
 import { Loading, Notice } from '../../../components/feedback';
 import type { RankingData } from '../types';
 export function StoryRanking({ initialData }: { initialData?: RankingData }) {
  const [period,setPeriod]=useState('month');
- const {data,loading,error,reload}=useResource<{days:number;items:{novel:Novel;listeners:number}[]}>('/api/rankings?period='+period, 0, { initialData: period === 'month' ? initialData : undefined });
+ const {data,loading,error,reload}=useResource<RankingData>('/api/rankings?period='+period, { initialData: period === 'month' ? initialData : undefined });
  return <aside className="story-ranking" aria-label="Bảng xếp hạng truyện">
   <h2>Bảng xếp hạng</h2>
   <div className="ranking-tabs" role="group" aria-label="Khoảng thời gian xếp hạng">

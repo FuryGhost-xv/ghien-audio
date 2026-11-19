@@ -1,14 +1,13 @@
 'use client';
 import { useRef, useState } from 'react';
 import { useResource } from '../../../shared/hooks/use-resource';
-import { type Novel } from '../../novels/types';
+import type { CatalogPage } from '../types';
 import { EmptyState, Loading, Notice } from '../../../components/feedback';
 import { NovelCard } from '../../novels/components/novel-card';
-type CatalogPage = { novels:Novel[]; page:number; pages:number; total:number; pageSize:number; offset:number };
 export function AllNovels({ initialData }: { initialData?: CatalogPage }) {
  const [requested,setRequested]=useState(1);
  const heading=useRef<HTMLHeadingElement>(null);
- const {data,loading,error,reload}=useResource<CatalogPage>('/api/catalog/all?page='+requested, 0, { initialData: requested === 1 ? initialData : undefined });
+ const {data,loading,error,reload}=useResource<CatalogPage>('/api/catalog/all?page='+requested, { initialData: requested === 1 ? initialData : undefined });
  const current=data?.page||1, pages=data?.pages||1;
  const numbers=Array.from({length:Math.min(5,pages)},(_,i)=>Math.max(1,Math.min(current-2,pages-4))+i);
  const links=[...new Set([1,...numbers,pages])];

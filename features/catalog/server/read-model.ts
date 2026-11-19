@@ -28,6 +28,10 @@ function publicNovelPage(db: D1Database, limit: number, offset: number) {
     limit, offset);
 }
 
+export function rankingStatement(db: D1Database, since: string) {
+  return db.prepare("SELECT n.data,COUNT(DISTINCT p.listener) AS listeners FROM novels n LEFT JOIN chapters c ON c.novel_id=n.id AND json_extract(c.data,'$.status')='PUBLISHED' LEFT JOIN listening_completions p ON p.chapter_id=c.id AND p.completed_at>=? WHERE n.visible=1 GROUP BY n.id ORDER BY listeners DESC,json_extract(n.data,'$.updatedAt') DESC,n.id ASC LIMIT 7").bind(since);
+}
+
 export async function readCatalogPage(db: D1Database, requested: number) {
   const count = await publicNovelCount(db).first<{ total: number }>();
   const paging = catalogPage(count?.total ?? 0, requested);
@@ -57,7 +61,7 @@ async function readFreshHomePage(db: D1Database, audio: R2Bucket): Promise<HomeD
     publicNovelCount(db),
     publicNovelPage(db, CATALOG_PAGE_SIZE, 0),
     db.prepare("SELECT value FROM site_settings WHERE key='home_recent'"),
-    db.prepare("SELECT n.data,COUNT(DISTINCT p.listener) AS listeners FROM novels n LEFT JOIN chapters c ON c.novel_id=n.id AND json_extract(c.data,'$.status')='PUBLISHED' LEFT JOIN listening_completions p ON p.chapter_id=c.id AND p.completed_at>=? WHERE n.visible=1 GROUP BY n.id ORDER BY listeners DESC,json_extract(n.data,'$.updatedAt') DESC,n.id ASC LIMIT 7").bind(since),
+    rankingStatement(db, since),
   ]);
   const recent = result[3].results[0] as { value: string } | undefined;
   const config = recent ? homeSchema.parse(JSON.parse(recent.value)) : (await readHome(db, audio)).config;

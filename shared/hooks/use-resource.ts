@@ -5,7 +5,7 @@ import { api, errorMessage } from '../api/client';
 import { readPublicResource, seedPublicResource, loadPublicResource, invalidatePublicResources, isPublicResource } from '../api/public-cache';
 
 type ResourceOptions<T> = { initialData?: T | null };
-export function useResource<T>(path: string, pollMs = 0, options?: ResourceOptions<T>) {
+export function useResource<T>(path: string, options?: ResourceOptions<T>) {
   const initialData = options?.initialData;
   const [state, setState] = useState(() => {
     if (initialData != null) seedPublicResource(path, initialData);
@@ -29,11 +29,6 @@ export function useResource<T>(path: string, pollMs = 0, options?: ResourceOptio
       .catch(cause => { if (active && !controller.signal.aborted) setState(previous => ({ ...previous, path, error: errorMessage(cause), loading: false })); });
     return () => { active = false; controller.abort(); };
   }, [path, revision, initialData]);
-  useEffect(() => {
-    if (!pollMs) return;
-    const interval = window.setInterval(reload, pollMs);
-    return () => window.clearInterval(interval);
-  }, [pollMs, reload]);
   const current = state.path === path ? state : { path, data: initialData ?? readPublicResource<T>(path), error: '', loading: initialData == null };
   return { data: current.data, error: current.error, loading: current.loading, reload };
 }

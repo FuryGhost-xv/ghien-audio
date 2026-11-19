@@ -8,7 +8,7 @@ import {filterCatalog,catalogFilterParams,filterStatuses,type CatalogFilters} fr
 import type {CatalogData} from '../types';
 export function SearchView({initialData,filters,browseGenres=false}:{initialData?:CatalogData|null;filters:CatalogFilters;browseGenres?:boolean}){
  const router=useRouter();
- const resource=useResource<CatalogData>('/api/catalog',0,{initialData});
+ const resource=useResource<CatalogData>('/api/catalog',{initialData});
  const novels=filterCatalog(resource.data?.novels||[],filters);
  const genres=[...new Set((resource.data?.novels||[]).flatMap(n=>n.genres))];
  const key=catalogFilterParams(filters).toString();

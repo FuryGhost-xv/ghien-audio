@@ -24,7 +24,7 @@ type DetailTab = typeof tabs[number]['id'];
 
 
 export function NovelDetailView({ novelId, initialData }: { novelId: string; initialData?: NovelDetail | null }) {
-  const { data, loading, error } = useResource<NovelDetail>(`/api/novels/${novelId}`, 0, { initialData });
+  const { data, loading, error } = useResource<NovelDetail>(`/api/novels/${novelId}`, { initialData });
   const follows = useFollows();
   const library = useResource<{ favorites: Novel[]; following: Novel[] }>('/api/library');
   const catalog = useResource<{ novels: Novel[] }>('/api/catalog');

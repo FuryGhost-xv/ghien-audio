@@ -19,7 +19,7 @@ import type { HomeData, CatalogData } from '../types';
 
 export function HomeView({ initialData }: { initialData?: HomeData | null }) {
   const { data, loading, error, reload } = useResource<CatalogData>(
-    '/api/catalog', 0, { initialData: initialData?.catalog },
+    '/api/catalog', { initialData: initialData?.catalog },
   );
   const listening = useListening();
   const router = useRouter();
