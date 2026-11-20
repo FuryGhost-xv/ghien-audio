@@ -96,13 +96,13 @@ Hoàn tác về bản 46 chỉ đổi website; bảng tài khoản và dữ li�
 - Chọn ưu tiên hoặc tự động cho 8 truyện mới cập nhật; trong cùng nhóm, truyện mới hơn đứng trước. Chỉnh tên, tác giả, mô tả, thể loại, thẻ và trạng thái; ẩn/hiện truyện và đánh dấu mới cập nhật.
 - Đồng bộ từ local giữ các trường đã chỉnh trên cloud và trạng thái ẩn/hiện. Ngày cập nhật lấy ngày mới hơn. Kiểm tra phiên bản trước lưu để tránh ghi đè thay đổi đồng thời.
 - Kiểm thử local: phân quyền khách/người nghe/quản trị; ẩn truyện khỏi danh mục, bảng xếp hạng và audio; đồng bộ không ghi đè metadata; 8 trong 9 truyện ưu tiên; xung đột lưu và lịch sử nguyên tử; kiểm tra lại đăng ký/đăng nhập, thư viện riêng và CSRF. Giao diện lưu cấu hình và sửa truyện đã thử bằng tài khoản giả local. Dữ liệu thử không đưa lên cloud.
-- Production đã xác nhận danh mục công khai hoạt động (7 truyện), API quản trị trả 401 khi chưa đăng nhập. Thử cấp quyền cho giaphuctrannguyen1995@gmail.com trả 404 vì email chưa đăng ký. Chưa cấp quyền cho email này; cần chủ tài khoản đăng ký rồi chạy lại bước cấp quyền bằng khóa xuất bản. Không tạo hoặc nhận mật khẩu người dùng.
+- Production đã xác nhận danh mục công khai hoạt động (7 truyện), API quản trị trả 401 khi chưa đăng nhập. Thử cấp quyền cho [email quản trị đã ẩn] trả 404 vì email chưa đăng ký. Chưa cấp quyền cho email này; cần chủ tài khoản đăng ký rồi chạy lại bước cấp quyền bằng khóa xuất bản. Không tạo hoặc nhận mật khẩu người dùng.
 - AI dịch, TTS và luồng xuất bản từ local vẫn cần máy local hoạt động. Quản trị cloud hiện không upload/xóa vĩnh viễn truyện hoặc quản lý quyền các tài khoản khác.
 - Hoàn tác website về bản 47 không hoàn tác migration, cấu hình hoặc dữ liệu D1/R2. Lịch sử chỉnh sửa hiện để theo dõi, chưa có nút phục hồi dữ liệu tự động.
 
 ## Cấp quyền chủ quản trị — 10/10/2026
 
-Đã cấp quyền ADMIN cho tài khoản giaphuctrannguyen1995@gmail.com qua endpoint khởi tạo được bảo vệ bằng khóa xuất bản. Máy chủ trả 200, kiểm tra lại trả 200 và xác nhận tài khoản đã có quyền ADMIN. Không thay đổi mã nguồn hoặc xuất bản phiên bản mới; website vẫn dùng bản 48. Chủ tài khoản truy cập /admin, tải lại trang để giao diện nhận vai trò mới.
+Đã cấp quyền ADMIN cho tài khoản [email quản trị đã ẩn] qua endpoint khởi tạo được bảo vệ bằng khóa xuất bản. Máy chủ trả 200, kiểm tra lại trả 200 và xác nhận tài khoản đã có quyền ADMIN. Không thay đổi mã nguồn hoặc xuất bản phiên bản mới; website vẫn dùng bản 48. Chủ tài khoản truy cập /admin, tải lại trang để giao diện nhận vai trò mới.
 
 ## Menu người dùng — bản 49 (10/10/2026)
 
