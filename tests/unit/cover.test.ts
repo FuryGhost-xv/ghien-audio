@@ -19,4 +19,19 @@ describe('original artwork and loading policy', () => {
     expect(html).not.toContain('<img'); expect(html).toContain('GHIỀN AUDIO');
     expect(html).toContain('Truyện &lt;QA&gt;');
   });
+  it('selects portrait and landscape independently', () => {
+    const twoImages = { ...novel, backgroundUrl: '/covers/landscape.webp' };
+    const portrait = renderToStaticMarkup(createElement(Cover, { novel: twoImages, eager: true }));
+    const landscape = renderToStaticMarkup(createElement(Cover, { novel: twoImages, image: 'background', eager: true }));
+    expect(portrait).toContain('src="' + novel.coverUrl + '"');
+    expect(portrait).not.toContain(twoImages.backgroundUrl);
+    expect(landscape).toContain('src="' + twoImages.backgroundUrl + '"');
+    expect(landscape).not.toContain(novel.coverUrl);
+  });
+  it('leaves the background neutral when only a portrait exists', () => {
+    const html = renderToStaticMarkup(createElement(Cover, { novel, image: 'background', eager: true }));
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain(novel.coverUrl);
+    expect(html).toContain('cover-background');
+  });
 });

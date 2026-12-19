@@ -1,3 +1,6 @@
+import { backfillNightLibrary } from './backfill-night-library';
+import { novelListeningCountSql } from '../features/listening/server/listening-completions';
+
 const marker = 'compact_database_v1';
 const readiness = new WeakSet<D1Database>();
 
@@ -7,6 +10,7 @@ const readiness = new WeakSet<D1Database>();
 export async function ensureCompactData(db: D1Database): Promise<void> {
  if (readiness.has(db)) return;
  await initializeCompactData(db);
+ await backfillNightLibrary(db);
  readiness.add(db);
 }
 async function initializeCompactData(db:D1Database) {
@@ -27,7 +31,7 @@ async function initializeCompactData(db:D1Database) {
   const pending=await db.batch(sources.map(s=>db.prepare(s.pending)));
   if(pending.every(r=>Number((r.results[0] as {n:number})?.n)===0)) {
    await db.batch([
-    db.prepare("UPDATE novels SET data=json_set(data,'$.listeningCount',(SELECT COUNT(DISTINCT p.listener) FROM listening_completions p JOIN chapters c ON c.id=p.chapter_id WHERE c.novel_id=novels.id AND json_extract(c.data,'$.status')='PUBLISHED'))"),
+    db.prepare(`UPDATE novels SET data=json_set(data,'$.listeningCount',${novelListeningCountSql})`),
     db.prepare('INSERT OR IGNORE INTO site_settings(key,value,revision,updated_at) VALUES(?,?,1,?)').bind(marker,JSON.stringify({version:1,progressStorage:'device',completionStorage:'cloud'}),new Date().toISOString()),
    ]);
    return;

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { MemberBadgePicker } from './member-badge-picker';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Camera, CalendarDays, Mail, Pencil, LogOut, MessageSquare, BookOpen, Heart, Library, X } from 'lucide-react';
+import { Camera, CalendarDays, Mail, Pencil, MessageSquare, BookOpen, Heart, Library, X } from 'lucide-react';
 import { api, errorMessage } from '../../../shared/api/client';
 import { dateLabel } from '../../../shared/format';
 import { useResource } from '../../../shared/hooks/use-resource';
@@ -27,7 +27,7 @@ async function prepareImage(file:File,kind:'avatar'|'banner') {
     return blob;
   } finally {image.close();}
 }
-export function ProfileView({initialUser,onLogout,busy:logoutBusy}:{initialUser:ProfileUser;onLogout:()=>void;busy:boolean}) {
+export function ProfileView({initialUser}:{initialUser:ProfileUser}) {
   const profile=useResource<ProfileData>('/api/profile');
   const [editing,setEditing]=useState(false),[name,setName]=useState(initialUser.name),[bio,setBio]=useState(initialUser.bio||'');
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
@@ -65,6 +65,6 @@ export function ProfileView({initialUser,onLogout,busy:logoutBusy}:{initialUser:
     <div className="profile-stats">{[{key:'saved',label:'Truyện đã lưu',icon:Library,href:'/library'},{key:'following',label:'Đang theo dõi',icon:Heart,href:'/following'},{key:'listened',label:'Truyện đã nghe',icon:BookOpen,href:'/history'},{key:'comments',label:'Bình luận',icon:MessageSquare,href:'/comments'}].map(item=><Link href={item.href} key={item.key}><item.icon size={21}/><strong>{profile.loading&&!profile.data?'…':profile.data?.stats[item.key as keyof ProfileData['stats']]||0}</strong><span>{item.label}</span></Link>)}</div>
     <div className="profile-tabs" role="group" aria-label="Nội dung hồ sơ"><button aria-pressed={tab==='overview'} onClick={()=>setTab('overview')}>Thông tin cá nhân</button><button aria-pressed={tab==='comments'} onClick={()=>setTab('comments')}>Bình luận của tôi</button></div>
     {tab==='overview'&&<MemberBadgePicker user={user} onSaved={refresh}/>} 
-    {tab==='comments'?<CommentsSection mine onChanged={refresh}/>:<div className="profile-overview"><section className="profile-info-card"><h2>Thông tin tài khoản</h2><dl><div><dt>Tên hiển thị</dt><dd>{user.name}</dd></div><div><dt><Mail size={15}/>Email</dt><dd>{user.email}</dd></div><div><dt>Ngày tham gia</dt><dd>{dateLabel(user.createdAt)}</dd></div><div><dt>Vai trò</dt><dd>{user.role==='ADMIN'?'Quản trị viên':'Thành viên'}</dd></div></dl><button className="profile-logout" disabled={busy||logoutBusy} onClick={onLogout}><LogOut size={17}/>{logoutBusy?'Đang đăng xuất…':'Đăng xuất'}</button></section><section className="profile-info-card"><h2>Không gian nghe của bạn</h2><p>Tìm lại truyện đã lưu, tiếp tục chương đang nghe hoặc khám phá câu chuyện mới.</p><div className="profile-quick-links"><Link href="/library"><Library size={20}/><span>Thư viện và danh sách truyện</span></Link><Link href="/following"><Heart size={20}/><span>Truyện đang theo dõi</span></Link><Link href="/history"><BookOpen size={20}/><span>Lịch sử nghe</span></Link>{user.role==='ADMIN'&&<Link href="/admin"><Pencil size={20}/><span>Quản trị website</span></Link>}</div></section></div>}
+    {tab==='comments'?<CommentsSection mine onChanged={refresh}/>:<div className="profile-overview"><section className="profile-info-card"><h2>Thông tin tài khoản</h2><dl><div><dt>Tên hiển thị</dt><dd>{user.name}</dd></div><div><dt><Mail size={15}/>Email</dt><dd>{user.email}</dd></div><div><dt>Ngày tham gia</dt><dd>{dateLabel(user.createdAt)}</dd></div><div><dt>Vai trò</dt><dd>{user.role==='ADMIN'?'Quản trị viên':user.role==='CONTRIBUTOR'?'Cộng tác viên':'Thành viên'}</dd></div></dl></section><section className="profile-info-card"><h2>Không gian nghe của bạn</h2><p>Tìm lại truyện đã lưu, tiếp tục chương đang nghe hoặc khám phá câu chuyện mới.</p><div className="profile-quick-links"><Link href="/library"><Library size={20}/><span>Thư viện và danh sách truyện</span></Link><Link href="/following"><Heart size={20}/><span>Truyện đang theo dõi</span></Link><Link href="/history"><BookOpen size={20}/><span>Lịch sử nghe</span></Link>{(user.role==='ADMIN'||user.role==='CONTRIBUTOR')&&<Link href="/admin"><Pencil size={20}/><span>{user.role==="ADMIN"?"Quản trị website":"Khu cộng tác viên"}</span></Link>}</div></section></div>}
   </div>;
 }

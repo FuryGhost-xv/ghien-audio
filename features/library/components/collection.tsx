@@ -48,9 +48,6 @@ export function FollowingView() {
           Nhấn “Theo dõi” trên trang truyện để tập hợp những truyện bạn quan tâm.
         </EmptyState>
       )}
-      <p className="small muted">
-        Đăng nhập để sử dụng bộ sưu tập của bạn trên nhiều thiết bị.
-      </p>
     </div>
   );
 }

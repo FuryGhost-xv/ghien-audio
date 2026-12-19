@@ -19,6 +19,7 @@ describe('chapter navigation', () => {
     const chapters = [chapter(1), chapter(100), chapter(1000)];
     expect(selectChapters(chapters, { start: 1, end: 100 }, ' ', true).map(c => c.number)).toEqual([100, 1]);
     expect(selectChapters(chapters, { start: 1, end: 100 }, 'chuong 1000', false)).toEqual([chapters[2]]);
+    expect(selectChapters(chapters, { start: 1, end: 100 }, '  CHUONG   1000  ', false)).toEqual([chapters[2]]);
     expect(chapters.map(c => c.number)).toEqual([1, 100, 1000]);
     expect(selectChapters(chapters, undefined, 'missing', false)).toEqual([]);
   });

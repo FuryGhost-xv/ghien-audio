@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, type CSSProperties } from 'react';
-import { Volume2, VolumeX, Timer, ListMusic, Gauge } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Volume2, VolumeX, Timer, ListMusic, Gauge, AudioLines, Flag, Check } from 'lucide-react';
+import { Popover as RadixPopover } from 'radix-ui';
 import { Popover, PopoverTrigger, PopoverContent } from '../../../components/ui/popover';
 import { ToggleGroup, ToggleGroupItem } from '../../../components/ui/toggle-group';
 import { Switch } from '../../../components/ui/switch';
@@ -10,6 +11,9 @@ import { clock } from '../../../shared/format';
 import { Icon } from '../../../components/icons';
 import { usePlayer } from './player-context';
 import { Cover } from '../../novels/components/cover';
+import { chapterGroups, selectChapters } from '../../novels/domain/chapter-groups';
+import type { Chapter } from '../../novels/types';
+import { ChapterReportDialog } from '../../chapter-reports/components/report-dialog';
 
 function Transport({ large = false }: { large?: boolean }) {
   const player = usePlayer();
@@ -90,8 +94,50 @@ function Settings() {
   </div>;
 }
 
+function FullPlayerChapters({ queue, current, onPlay }: {
+  queue: Chapter[]; current: Chapter; onPlay: (chapter: Chapter) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [groupStart, setGroupStart] = useState<number | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const groups = useMemo(() => chapterGroups(queue), [queue]);
+  const group = groups.find(item => item.start === groupStart)
+    ?? groups.find(item => item.start <= current.number && current.number <= item.end)
+    ?? groups[0];
+  const term = query.trim();
+  const chapters = useMemo(() => /^\d+$/.test(term)
+    ? queue.filter(chapter => chapter.number === Number(term))
+    : selectChapters(queue, group, term, false), [queue, group, term]);
+  const visible = chapters.slice(0, 100);
+  useEffect(() => { if (list.current) list.current.scrollTop = 0; }, [group, term]);
+
+  return <section className="full-player-chapters" aria-labelledby="full-player-chapters-title">
+    <header><h3 id="full-player-chapters-title">Danh sách chương</h3><span>{queue.length} chương</span></header>
+    {(queue.length > 10 || groups.length > 1) && <div className="full-player-chapter-tools">
+      <input type="search" aria-label="Tìm chương trong trình phát" placeholder="Tìm số hoặc tên chương…"
+        value={query} onChange={event => setQuery(event.target.value)} maxLength={300}/>
+      {groups.length > 1 && !term && <select aria-label="Nhóm chương trong trình phát"
+        value={group?.start} onChange={event => setGroupStart(Number(event.target.value))}>
+        {groups.map(item => <option key={item.start} value={item.start}>
+          {item.start === item.end ? `Chương ${item.start}` : `Chương ${item.start}–${item.end}`}
+        </option>)}
+      </select>}
+    </div>}
+    {chapters.length > visible.length && <p className="muted">Hiển thị {visible.length}/{chapters.length} kết quả. Nhập thêm để thu hẹp tìm kiếm.</p>}
+    {visible.length ? <div className="full-player-chapter-list" ref={list}>
+      {visible.map(chapter => <button key={chapter.id} type="button"
+        aria-current={chapter.id === current.id ? 'true' : undefined}
+        onClick={() => { setGroupStart(null); onPlay(chapter); }}>
+        <span>{chapter.number}. {chapter.title}</span>
+        <span>{clock(chapter.durationSeconds)}</span>
+      </button>)}
+    </div> : <p role="status" className="muted">Không tìm thấy chương.</p>}
+  </section>;
+}
+
 export function GlobalPlayer() {
   const player = usePlayer();
+  const [reportChapter, setReportChapter] = useState<Chapter | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const previousVolume = useRef(0.8);
   useEffect(() => {
@@ -105,6 +151,8 @@ export function GlobalPlayer() {
     return () => { document.body.style.overflow = previous; };
   }, [player.expanded]);
   if (!player.hasStartedListening || !player.track) return null;
+  const { novel, chapter, queue } = player.track;
+  const voices = chapter.voices ?? [];
   return (
     <>
       <footer
@@ -130,7 +178,7 @@ export function GlobalPlayer() {
             <strong>{player.track?.novel.title || 'Câu chuyện tiếp theo đang chờ bạn'}</strong>
             <span>
               {player.track
-                ? `Chương ${player.track.chapter.number} · ${player.track.chapter.title}`
+                ? `Chương ${chapter.number} · ${chapter.voiceName || chapter.title}`
                 : 'Chọn một truyện để bắt đầu nghe'}
             </span>
           </span>
@@ -139,7 +187,31 @@ export function GlobalPlayer() {
           <Transport />
           <Seek name="Vị trí phát" />
         </div>
-        <div className="player-options">
+        <div className="player-tools">
+          <div className="player-chapter-actions">
+            {voices.length > 1 && <Popover key={chapter.id}>
+              <PopoverTrigger asChild>
+                <button type="button" className="audio-option-button" aria-label={`Chọn giọng đọc chương ${chapter.number}`} title="Chọn giọng đọc"><AudioLines size={18} /></button>
+              </PopoverTrigger>
+              <PopoverContent className="audio-options-panel player-voice-panel" side="top" align="end" sideOffset={12} collisionPadding={12} aria-label="Giọng đọc">
+                <div className="audio-panel-title">Giọng đọc</div>
+                <div className="audio-queue-list">
+                  {voices.map(voice => {
+                    const selected = voice.audioUrl === chapter.audioUrl;
+                    return <RadixPopover.Close asChild key={voice.audioUrl}>
+                      <button type="button" className={selected ? 'is-current' : ''} aria-pressed={selected}
+                        onClick={() => { if (!selected) player.play(novel, chapter, queue, 0, voice.audioUrl); }}>
+                        <span>{voice.name}</span>{selected && <Check size={16} aria-hidden="true" />}
+                      </button>
+                    </RadixPopover.Close>;
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>}
+            <button type="button" className="audio-option-button" title="Báo lỗi chương" aria-label={`Báo lỗi chương ${chapter.number}`}
+              onClick={() => setReportChapter(chapter)}><Flag size={17} /></button>
+          </div>
+          <div className="player-options">
           <span className="volume-control">
             <button className="icon-button" title={player.volume ? 'Tắt tiếng' : 'Bật tiếng'} aria-label={player.volume ? 'Tắt tiếng' : 'Bật tiếng'}
               onClick={() => { if (player.volume) { previousVolume.current = player.volume; player.setVolume(0); } else player.setVolume(previousVolume.current); }}>
@@ -172,7 +244,9 @@ export function GlobalPlayer() {
               </div>
             </PopoverContent>
           </Popover>
-        </div>        <button
+          </div>
+        </div>
+        <button
           className="mini-play icon-button"
           aria-label={player.playing ? 'Tạm dừng' : 'Phát audio'}
           disabled={!player.track}
@@ -213,32 +287,18 @@ export function GlobalPlayer() {
               <h2 id="full-player-title">{player.track.novel.title}</h2>
             </Link>
             <p className="muted">
-              Chương {player.track.chapter.number} · {player.track.chapter.title}
+              Chương {player.track.chapter.number} · {player.track.chapter.title}{player.track.chapter.voiceName && ' · ' + player.track.chapter.voiceName}
             </p>
             <Seek name="Vị trí phát toàn màn hình" />
             <Transport large />
             <Settings />
-            <p className="sync-note" role="status">
-              {player.syncNote || 'Tiến độ sẽ được lưu khi bạn nghe.'}
-            </p>
-            <div className="full-player-chapters">
-              <h3>Danh sách chương</h3>
-              {player.track.queue.map((chapter) => (
-                <button
-                  key={chapter.id}
-                  className={chapter.id === player.track?.chapter.id ? 'is-current' : ''}
-                  onClick={() => player.play(player.track!.novel, chapter, player.track!.queue)}
-                >
-                  <span>
-                    {chapter.number}. {chapter.title}
-                  </span>
-                  <span>{clock(chapter.durationSeconds)}</span>
-                </button>
-              ))}
-            </div>
+            {player.syncNote && <p className="sync-note" role="status">{player.syncNote}</p>}
+            {player.expanded && <FullPlayerChapters key={novel.id} queue={queue} current={chapter}
+              onPlay={selected => player.play(novel, selected, queue)} />}
           </>
         )}
       </dialog>
+      {reportChapter && <ChapterReportDialog chapter={reportChapter} onClose={() => setReportChapter(null)} />}
     </>
   );
 }

@@ -1,10 +1,10 @@
 # Ghiền Audio — Site hiện tại
 
-Mã nguồn đang chạy tại [Ghiền Audio](https://ghien-audio-moi.merindatyolariwin48b.chatgpt.site), bản công khai **16**, ngày 20/11/2026.
+Mã nguồn đang chạy tại [Ghiền Audio](https://ghien-audio-moi.merindatyolariwin48b.chatgpt.site), bản công khai **59**, ngày 16/12/2026.
 
 Nhánh **codex/ghien-audio-current** chứa Site mới. Hai nhánh main và codex/site-ui giữ các bản cũ; chưa hợp nhất lịch sử giữa các dự án.
 
-- [Note cập nhật GitHub và giải thích code](docs/github-update-2026-11-20.md)
+- [Note cập nhật GitHub và giải thích code](docs/github-update-2026-12-19.md)
 - [Bản đồ mã nguồn](docs/ARCHITECTURE.md)
 - [Báo cáo tối ưu database](docs/review-database-input-2026-11-20.md)
 - [Báo cáo Ponytail](docs/review-ponytail-simplification-2026-11-19.md)
@@ -14,7 +14,7 @@ Nhánh **codex/ghien-audio-current** chứa Site mới. Hai nhánh main và code
 
 React/App Router qua Vinext và Vite; TypeScript; Tailwind CSS; Cloudflare Workers; D1 và R2. Chức năng chính gồm danh mục/tìm kiếm, theo dõi/thư viện, nghe chương, hồ sơ/bình luận, báo lỗi chương và quản trị truyện/chương.
 
-Studio quản trị hỗ trợ dịch qua Gemini hoặc Groq, tạo giọng qua Azure Speech hoặc Google Cloud TTS. Các dịch vụ này cần cấu hình key riêng ở môi trường server; repository không chứa key.
+Xưởng nội dung hỗ trợ dịch qua Gemini/Groq và tạo giọng qua Speechify, Gemini, Azure hoặc Google. Bản nháp lưu trong IndexedDB. Web Worker mã hóa MP3 để người dùng tải về. Khóa dịch vụ được cấu hình ở server.
 
 ## Cài và chạy local
 
@@ -57,7 +57,7 @@ Browser E2E dùng database có thể xóa ở .qa/state. Không đổi cấu hì
 | db, drizzle | Schema, binding và lịch sử migrations |
 | tests | Unit, integration, API và browser E2E |
 
-Tiến độ đang nghe lưu trên thiết bị; cloud chỉ ghi nhận nghe hết chương. Source có bìa/truyện mẫu do chủ dự án yêu cầu và truyện hiển thị 150 chương chưa có audio; không nhầm chúng với nội dung/audio đã phát hành thật.
+Tiến độ nghe lưu trên thiết bị. API ghi lượt khi nghe đủ 120 giây nội dung hoặc trọn chương. Mã lần nghe giữ một bản ghi khi gửi trùng. Một số bìa, truyện và chương thuộc dữ liệu mẫu.
 
 ## Git và triển khai
 

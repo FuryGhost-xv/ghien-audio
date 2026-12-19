@@ -12,10 +12,10 @@ import { NovelCard } from '../../novels/components/novel-card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from '../../../components/ui/alert-dialog';
 import { Checkbox } from '../../../components/ui/checkbox';
+import { normalizeSearch } from '../../catalog/domain/catalog-filters';
 
 export type ReadingList = { id: string; name: string; novels: Novel[] };
 type ListsData = { collections: ReadingList[] };
-const normalize = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
 function ListModal({ title, description, children }: {title:string;description:string;children:ReactNode}) {
   return <DialogContent className="list-modal" showCloseButton={false}>
@@ -82,9 +82,10 @@ function EditItems({list,onSaved}:{list:ReadingList;onSaved:()=>void}) {
   const catalog=useResource<{novels:Novel[]}>('/api/catalog');
   const [selected,setSelected]=useState(new Set(list.novels.map(n=>n.id)));
   const [query,setQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const novels=(catalog.data?.novels || []).filter(n=>normalize([n.title,...n.genres].join(' ')).includes(normalize(query)));
+  const term=normalizeSearch(query);
+  const novels=(catalog.data?.novels || []).filter(n=>normalizeSearch([n.title,...n.genres].join(' ')).includes(term));
   return <>
-    <label className="list-search">Tìm truyện hoặc thể loại<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Tên truyện, tiên hiệp, truyện ngắn…"/></label>
+    <label className="list-search">Tìm truyện hoặc thể loại<input type="search" maxLength={300} value={query} onChange={event=>setQuery(event.target.value)} placeholder="Tên truyện, tiên hiệp, truyện ngắn…"/></label>
     {catalog.loading ? <Loading/> : catalog.error ? <Notice>{catalog.error}<button className="text-link" onClick={catalog.reload}>Thử lại</button></Notice> : <div className="list-options list-story-options">
       {novels.map(novel=><label className="list-option" key={novel.id}>
         <Checkbox className="list-checkbox" disabled={busy} checked={selected.has(novel.id)} onCheckedChange={active=>setSelected(previous=>{const next=new Set(previous);if(active)next.add(novel.id);else next.delete(novel.id);return next;})}/>

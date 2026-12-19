@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../../../shared/api/client';
 import { clock } from '../../../shared/format';
@@ -12,10 +13,8 @@ import { Cover } from '../../novels/components/cover';
 
 export function useListening() {
   const [items, setItems] = useState<Progress[]>([]);
-  const [error, setError] = useState('');
   const reload = useCallback(() => {
     setItems(readLocalProgress());
-    setError('');
   }, []);
   useEffect(() => {
     void reload();
@@ -25,10 +24,10 @@ export function useListening() {
     window.addEventListener('ghien:progress', focus);
     return () => { window.removeEventListener('focus', focus); window.removeEventListener('storage', focus); window.removeEventListener('ghien:progress', focus); };
   }, [reload]);
-  return { items, error, reload };
+  return { items };
 }
 
-export function ProgressRow({ item }: { item: Progress }) {
+export function ProgressRow({ item, onRemove }: { item: Progress; onRemove?: (chapterId: string) => void }) {
   const player = usePlayer();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -39,7 +38,7 @@ export function ProgressRow({ item }: { item: Progress }) {
       const detail = await api<NovelDetail>(`/api/novels/${item.novel.id}`);
       const chapter = detail.chapters.find((entry) => entry.id === item.chapter.id);
       if (!chapter?.audioUrl) throw new Error('Audio này hiện chưa sẵn sàng để phát.');
-      player.play(detail.novel, chapter, detail.chapters, item.positionSeconds >= item.durationSeconds - 0.5 ? 0 : item.positionSeconds);
+      player.play(detail.novel, chapter, detail.chapters);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -74,14 +73,27 @@ export function ProgressRow({ item }: { item: Progress }) {
           </p>
         )}
       </div>
-      <button
-        className="round-play"
-        onClick={() => void resume()}
-        disabled={busy}
-        aria-label={`Tiếp tục nghe ${item.novel.title}`}
-      >
-        <Icon name="play" size={20} />
-      </button>
+      <div className="progress-row-actions">
+        <button
+          type="button"
+          className="round-play"
+          onClick={() => void resume()}
+          disabled={busy}
+          aria-label={`Tiếp tục nghe ${item.novel.title}`}
+        >
+          <Icon name="play" size={20} />
+        </button>
+        {onRemove && <button
+          type="button"
+          className="round-play history-remove"
+          onClick={() => onRemove(item.chapter.id)}
+          disabled={busy}
+          title="Xóa khỏi lịch sử nghe"
+          aria-label={`Xóa chương ${item.chapter.number} của ${item.novel.title} khỏi lịch sử nghe`}
+        >
+          <Trash2 size={18} aria-hidden="true" />
+        </button>}
+      </div>
     </article>
   );
 }

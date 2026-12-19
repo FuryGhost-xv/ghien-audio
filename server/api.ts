@@ -1,4 +1,5 @@
 import { invalidateHomeSnapshot } from '../features/catalog/server/home-snapshot-cache';
+import { readContactSettings } from '../features/contact/server/contact-settings';
 import { z } from 'zod';
 import { catalogStore } from '../db/storage';
 import { ensureCompactData } from '../db/compact-data';
@@ -27,9 +28,16 @@ export async function handleApiRequest(request: Request): Promise<Response> {
       return healthResponse(catalogStore, method === 'HEAD');
     }
     const { db, audio } = catalogStore();
-    await ensureCompactData(db);
+    if (path === 'contact') {
+      if (method !== 'GET') throw new HttpError('Method not allowed', 405);
+      const { config } = await readContactSettings(db);
+      return Response.json({ config }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const context = { request, url, path, method, db, audio };
-    for (const handler of [publishingRoutes, productionRoutes, adminRoutes]) {
+    const production = await productionRoutes(context);
+    if (production) return production;
+    await ensureCompactData(db);
+    for (const handler of [publishingRoutes, adminRoutes]) {
       const response = await handler(context);
       if (response) {
         if (!['GET', 'HEAD'].includes(method) && response.ok && path !== 'chapter-reports' && path !== 'admin/chapter-reports') await invalidateHomeSnapshot();

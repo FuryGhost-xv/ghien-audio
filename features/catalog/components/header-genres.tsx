@@ -66,7 +66,6 @@ export function HeaderGenres() {
               })}
             </section>)}
           </div>
-          <p className="header-genres-note">56 mục theo thể loại, chủ đề và hình thức. Số bên cạnh là số truyện hiện có.</p>
         </PopoverContent>
       </Popover>
     </div>

@@ -1,4 +1,5 @@
 import type { Chapter } from '../types';
+import { normalizeSearch } from '../../catalog/domain/catalog-filters';
 
 export type ChapterGroup = { start: number; end: number };
 
@@ -12,12 +13,10 @@ export function chapterGroups(chapters: Pick<Chapter, 'number'>[]): ChapterGroup
   return Array.from(ranges, ([start, end]) => ({ start, end })).sort((a, b) => a.start - b.start);
 }
 
-const normalize = (value: string) => value.trim().toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
-
 export function selectChapters(chapters: Chapter[], group: ChapterGroup | undefined, query: string, descending: boolean): Chapter[] {
-  const term = normalize(query);
+  const term = normalizeSearch(query);
   return chapters.filter(chapter => term
-    ? normalize(`${chapter.number} ${chapter.title}`).includes(term)
+    ? normalizeSearch(`${chapter.number} ${chapter.title}`).includes(term)
     : !group || (chapter.number >= group.start && chapter.number <= group.end))
     .sort((a, b) => descending ? b.number - a.number : a.number - b.number);
 }

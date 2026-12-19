@@ -20,12 +20,11 @@ export function AccountView(){
  async function submit(event:FormEvent){event.preventDefault();setMessage('');if(mode==='register'){const normalized=normalizeDisplayName(name);setName(normalized);if(nameIssue){setMessage(nameIssue);return;}}if(mode==='register'&&password!==confirm){setMessage('Mật khẩu nhập lại chưa khớp.');return;}setBusy(true);
   try{const result=await api<{user:User}>('/api/auth/'+mode,{name:normalizeDisplayName(name),email,password,remember,importGuest});selectDeviceIdentity(result.user.id,importGuest);window.location.reload();}catch(cause){setMessage(errorMessage(cause));setBusy(false);}
  }
- async function logout(){setBusy(true);setMessage('');try{await api('/api/auth/logout',{});selectDeviceIdentity('guest');window.location.reload();}catch(cause){setMessage(errorMessage(cause));setBusy(false);}}
  if(loading)return <div className="page-stack narrow-page"><Loading/></div>;
  if(error)return <div className="page-stack narrow-page"><Notice>{error} <button className="text-button" onClick={reload}>Thử lại</button></Notice></div>;
- if(data?.user)return <><ProfileView initialUser={data.user} onLogout={()=>void logout()} busy={busy}/>{message&&<Notice>{message}</Notice>}</>;
+ if(data?.user)return <ProfileView initialUser={data.user}/>;
  return <div className="page-stack auth-page">
-  <header className="page-heading"><span className="eyebrow">TÀI KHOẢN GHIỀN AUDIO</span><h1>{data?.user?'Chào '+data.user.name:mode==='login'?'Chào mừng trở lại':'Tạo tài khoản'}</h1><p>Thư viện đồng bộ theo tài khoản. Tiến độ đang nghe được lưu trên thiết bị này.</p></header>
+  <header className="page-heading"><span className="eyebrow">TÀI KHOẢN GHIỀN AUDIO</span><h1>{data?.user?'Chào '+data.user.name:mode==='login'?'Chào mừng trở lại':'Tạo tài khoản'}</h1></header>
   <section className="panel auth-card">
    <div className="auth-tabs" role="group" aria-label="Chọn đăng nhập hoặc đăng ký"><button type="button" aria-pressed={mode==='login'} onClick={()=>changeMode('login')} disabled={busy}>Đăng nhập</button><button type="button" aria-pressed={mode==='register'} onClick={()=>changeMode('register')} disabled={busy}>Đăng ký</button></div>
    <form onSubmit={submit}><fieldset disabled={busy}>

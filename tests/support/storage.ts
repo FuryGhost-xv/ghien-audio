@@ -14,10 +14,14 @@ export const DRAFT_KEY = `${NOVEL}/${DRAFT}/${'b'.repeat(64)}.mp3`;
 export function novelData(id = NOVEL, title = 'Đường đến bình minh') {
   return { id, title, author: 'Tác giả kiểm thử', alternativeTitle: null, sourceLanguage: 'vi', description: 'Dữ liệu chỉ dùng trong kiểm thử local.', genres: ['Tiên hiệp'], tags: ['kiểm thử'], status: 'ONGOING', chapterCount: 1, totalDurationSeconds: 120, listeningCount: 0, followers: 0, updatedAt: '2026-01-01T00:00:00.000Z' };
 }
-export function createDatabase() {
+export function createDatabase(throughMigration = Infinity) {
   const sql = new DatabaseSync(':memory:'); sql.exec('PRAGMA foreign_keys=ON');
   const directory = fileURLToPath(new URL('../../drizzle/', import.meta.url));
-  for (const file of readdirSync(directory).filter(file => file.endsWith('.sql') && !file.includes('_seed_')).sort()) sql.exec(readFileSync(directory + '/' + file, 'utf8'));
+  for (const file of readdirSync(directory).filter(file => file.endsWith('.sql') && !file.includes('_seed_')).sort()) {
+    if (Number(file.slice(0, 4)) <= throughMigration) sql.exec(readFileSync(directory + '/' + file, 'utf8'));
+  }
+  // Ordinary tests own their catalog fixtures; dedicated backfill tests remove this marker.
+  sql.prepare("INSERT INTO site_settings(key,value,revision,updated_at) VALUES('night_library_database_v1','{}',1,'2026-12-08T00:00:00Z')").run();
   class Statement {
     constructor(readonly query: string, readonly args: SQLInputValue[] = []) {}
     bind(...args: SQLInputValue[]) { return new Statement(this.query, args); }

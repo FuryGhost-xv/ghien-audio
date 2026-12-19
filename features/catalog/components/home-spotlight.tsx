@@ -67,7 +67,7 @@ export function HomeSpotlight({ novels, loading }: { novels: Novel[]; loading: b
     onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
     <div className="spotlight-backdrops" aria-hidden="true">
       {novels.map((item, i) => <div key={item.id} className={`spotlight-backdrop ${i === index ? 'is-active' : ''}`}>
-        {(i === index || visited.has(item.id)) && <Cover novel={item} eager={i === index} />}
+        {(i === index || visited.has(item.id)) && <Cover novel={item} image="background" eager={i === index} />}
       </div>)}
     </div>
     <div className="spotlight-shade" />
@@ -85,7 +85,7 @@ export function HomeSpotlight({ novels, loading }: { novels: Novel[]; loading: b
       {error && <div className="spotlight-error" role="alert">{error}</div>}
     </div>
     {novels.length > 0 && <div className="spotlight-bottom">
-      <div className="spotlight-thumbnails" aria-label="Chọn truyện nổi bật">{novels.map((item, i) => <button key={item.id} type="button" className={i === index ? 'is-selected' : ''} aria-label={`Giới thiệu ${item.title}`} aria-pressed={i === index} title={item.title} disabled={busy} onClick={() => choose(i)}><Cover novel={item} eager priority="low" /><span>{item.title}</span></button>)}</div>
+      <div className="spotlight-thumbnails" aria-label="Chọn truyện nổi bật">{novels.map((item, i) => <button key={item.id} type="button" className={i === index ? 'is-selected' : ''} aria-label={`Giới thiệu ${item.title}`} aria-pressed={i === index} title={item.title} disabled={busy} onClick={() => choose(i)}><Cover novel={item} image="background" eager priority="low" /><span>{item.title}</span></button>)}</div>
     </div>}
   </section>;
 }

@@ -13,7 +13,7 @@ mkdirSync(qaRoot, { recursive: true });
 if (existsSync(state)) rmSync(state, { recursive: true, force: true });
 const quote = value => "'" + String(value).replaceAll("'", "''") + "'";
 const ids = ['10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'];
-const novels = ids.map((id, i) => ({ id, title: i ? 'Hành trình ngày mai' : 'Đường đến bình minh', author: 'Tác giả kiểm thử', sourceLanguage: 'vi', coverUrl: '/favicon.svg', description: 'Fixture local cho kiểm thử tự động, chưa có audio.', genres: ['Tiên hiệp'], tags: ['kiểm thử'], status: 'ONGOING', isPreview: true, audioReleaseStatus: 'UPCOMING', chapterCount: 0, totalDurationSeconds: 0, listeningCount: 0, followers: 0, updatedAt: new Date().toISOString() }));
+const novels = ids.map((id, i) => ({ id, title: i ? 'Hành trình ngày mai' : 'Đường đến bình minh', author: 'Tác giả kiểm thử', sourceLanguage: 'vi', coverUrl: '/favicon.svg', backgroundUrl: '/favicon.svg', description: 'Fixture local cho kiểm thử tự động, chưa có audio.', genres: ['Tiên hiệp'], tags: ['kiểm thử'], status: 'ONGOING', isPreview: true, audioReleaseStatus: 'UPCOMING', chapterCount: 0, totalDurationSeconds: 0, listeningCount: 0, followers: 0, updatedAt: new Date().toISOString() }));
 const audioNovelId = '10000000-0000-4000-8000-000000000003';
 const chapterId = '20000000-0000-4000-8000-000000000003';
 const audioKey = `${audioNovelId}/${chapterId}/${'c'.repeat(64)}.mp3`;

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as routes from '../../app/api/[...path]/route';
 import type { Novel, Chapter } from '../../features/novels/types';
-import { chapterDemoNovel } from '../../features/novels/server/chapter-demo';
 import { runtime, request, ORIGIN } from '../support/runtime';
 import { createDatabase, createBucket, seedNovel, seedChapter, seedUser, signIn, novelData, NOVEL, OTHER_NOVEL, CHAPTER, DRAFT, USER_A, USER_B, AUDIO_KEY, DRAFT_KEY } from '../support/storage';
 let store:ReturnType<typeof createDatabase>,storage:ReturnType<typeof createBucket>;
@@ -28,14 +27,14 @@ describe('A-CATALOG: real route with SQLite/R2 adapters',()=>{
   it('paginates all catalog at 45 with deterministic boundaries',async()=>{
     for(let i=3;i<49;i++)seedNovel(store.sql,`10000000-0000-4000-8000-${String(i).padStart(12,'0')}`);
     const first = await (await GET(request('catalog/all?page=1'))).json();
-    expect(first.total).toBe(48);
+    expect(first.total).toBe(47);
     expect(first.novels).toHaveLength(45);
-    expect(first.novels[0].id).toBe(chapterDemoNovel.id);
+    expect(first.novels[0].id).toBe(NOVEL);
     expect(first.pages).toBe(2);
     const last = await (await GET(request('catalog/all?page=999'))).json();
     expect(last.page).toBe(2);
-    expect(last.novels).toHaveLength(3);
-    expect(new Set([...first.novels, ...last.novels].map(novel => novel.id)).size).toBe(48);
+    expect(last.novels).toHaveLength(2);
+    expect(new Set([...first.novels, ...last.novels].map(novel => novel.id)).size).toBe(47);
     expect((await(await GET(request('catalog/all?page=NaN'))).json()).page).toBe(1);
   });
   it('returns only published chapters with audio; hidden/missing/invalid identifiers fail',async()=>{
@@ -67,6 +66,33 @@ describe('A-PRIVATE: CSRF, account isolation, progress and library',()=>{
     expect((await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL,positionSeconds:30}))).status).toBe(400);
     expect((await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL},{origin:'https://evil.invalid'}))).status).toBe(403);
     signIn(store.sql,USER_B);const response=await GET(request('progress'));expect((await response.json()).items).toEqual([]);expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+  it('adds each qualifying chapter and replay, with one row per playback even on concurrent retries', async () => {
+    const chapters = [CHAPTER, ...Array.from({ length: 9 }, (_, index) => {
+      const id = crypto.randomUUID();
+      seedChapter(store.sql, id, NOVEL, 'PUBLISHED', AUDIO_KEY, index + 3);
+      return id;
+    })];
+    const firstPlayback = crypto.randomUUID();
+    const record = (chapterId: string, playbackId: string) =>
+      POST(request('listening/completed', 'POST', { novelId: NOVEL, chapterId, playbackId }));
+    const total = () => store.sql.prepare("SELECT json_extract(data,'$.listeningCount') AS count FROM novels WHERE id=?").get(NOVEL)?.count;
+
+    const results = await Promise.all(chapters.map((chapterId, index) =>
+      record(chapterId, index ? crypto.randomUUID() : firstPlayback)));
+    expect(results.every(response => response.ok)).toBe(true);
+    expect(total()).toBe(10);
+
+    await Promise.all([record(CHAPTER, firstPlayback), record(CHAPTER, firstPlayback)]);
+    expect(total()).toBe(10);
+    expect((await record(CHAPTER, crypto.randomUUID())).ok).toBe(true);
+    expect(total()).toBe(11);
+
+    signIn(store.sql, USER_B);
+    expect((await record(CHAPTER, firstPlayback)).ok).toBe(true);
+    expect(total()).toBe(11);
+    expect((await record(CHAPTER, crypto.randomUUID())).ok).toBe(true);
+    expect(total()).toBe(12);
   });
   it('rejects forged actor and cross-origin writes; does not alter existing records',async()=>{
     const data={novelId:NOVEL,kind:'favorite',active:true,listener:'account:'+USER_B};
@@ -111,6 +137,39 @@ describe('A-PUBLISHER: token boundary and sync consistency',()=>{
     expect((await DELETE(publisher('sync/novels/'+NOVEL,'DELETE'))).status).toBe(409);
     expect((await POST(publisher('sync','POST',{novel:novelData(),chapters:[{...chapter,number:2}]}))).status).toBe(409);
   });
+  it('changes only supplied publisher metadata and preserves website images, counters and other state',async()=>{
+    const before={...novelData(),coverUrl:'/covers/portrait.webp',backgroundUrl:'/covers/landscape.webp',followers:7,rightsStatus:'VERIFIED',audioReleaseStatus:'UPDATING',updatedAt:'2026-12-07T00:00:00Z'};
+    const overrides={title:'Tên quản trị',alternativeTitle:null,genres:['Huyền huyễn'],tags:[],updatedAt:'2026-12-06T00:00:00Z'};
+    store.sql.prepare('UPDATE novels SET data=?,admin_overrides=? WHERE id=?').run(JSON.stringify(before),JSON.stringify(overrides),NOVEL);
+    await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL}));
+    await POST(request('library','POST',{novelId:NOVEL,kind:'follow',active:true}));
+    signIn(store.sql,USER_B);
+    await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL}));
+    const chapter={id:CHAPTER,novelId:NOVEL,number:1,title:'One',status:'PUBLISHED',durationSeconds:60,publishedAt:null,audioKey:AUDIO_KEY};
+    const response=await POST(publisher('sync','POST',{novel:{...novelData(),author:'Tác giả từ nguồn',alternativeTitle:'Tên nguồn',listeningCount:999,followers:999,chapterCount:999,totalDurationSeconds:999},chapters:[chapter]}));
+    expect(response.status).toBe(200);
+    const saved=JSON.parse(String(store.sql.prepare('SELECT data FROM novels WHERE id=?').get(NOVEL)?.data));
+    expect(saved).toMatchObject({title:'Tên quản trị',author:'Tác giả từ nguồn',alternativeTitle:null,genres:['Huyền huyễn'],tags:[],coverUrl:before.coverUrl,backgroundUrl:before.backgroundUrl,rightsStatus:'VERIFIED',audioReleaseStatus:'UPDATING',followers:7,listeningCount:2,chapterCount:1,audioChapterCount:1,totalDurationSeconds:60,updatedAt:before.updatedAt});
+    expect(store.sql.prepare("SELECT COUNT(*) n FROM reader_items WHERE novel_id=? AND kind='follow'").get(NOVEL)?.n).toBe(1);
+    expect(store.sql.prepare('SELECT COUNT(*) n FROM listening_completions').get()?.n).toBe(2);
+  });
+  it('keeps incoming null and arrays as JSON values and retains the newest update time',async()=>{
+    store.sql.prepare("UPDATE novels SET data=json_set(data,'$.alternativeTitle','Tên cũ'),admin_overrides=? WHERE id=?").run(JSON.stringify({updatedAt:'2026-12-08T00:00:00Z'}),NOVEL);
+    const chapter={id:CHAPTER,novelId:NOVEL,number:1,title:'One',status:'PUBLISHED',durationSeconds:120,publishedAt:null,audioKey:AUDIO_KEY};
+    expect((await POST(publisher('sync','POST',{novel:{...novelData(),alternativeTitle:null,genres:['Tiên hiệp','Huyền huyễn'],tags:[]},chapters:[chapter]}))).status).toBe(200);
+    const saved=JSON.parse(String(store.sql.prepare('SELECT data FROM novels WHERE id=?').get(NOVEL)?.data));
+    expect(saved).toMatchObject({alternativeTitle:null,genres:['Tiên hiệp','Huyền huyễn'],tags:[],updatedAt:'2026-12-08T00:00:00Z'});
+    expect(Object.hasOwn(saved,'alternativeTitle')).toBe(true);
+  });
+  it('initializes a new publisher novel from real chapters with no imported social counters',async()=>{
+    const novelId='10000000-0000-4000-8000-000000000099',chapterId='20000000-0000-4000-8000-000000000099';
+    const key=`${novelId}/${chapterId}/${'e'.repeat(64)}.mp3`;
+    await storage.bucket.put(key,new Uint8Array([1]));
+    const chapter={id:chapterId,novelId,number:1,title:'One',status:'PUBLISHED',durationSeconds:30,publishedAt:null,audioKey:key};
+    expect((await POST(publisher('sync','POST',{novel:{...novelData(novelId),listeningCount:999,followers:999,chapterCount:999,totalDurationSeconds:999},chapters:[chapter]}))).status).toBe(200);
+    const saved=JSON.parse(String(store.sql.prepare('SELECT data FROM novels WHERE id=?').get(novelId)?.data));
+    expect(saved).toMatchObject({listeningCount:0,followers:0,chapterCount:1,audioChapterCount:1,totalDurationSeconds:30});
+  });
   it('validates upload limits, cover ownership and JSON payloads',async()=>{
     expect((await PUT(publisher('sync/audio/'+AUDIO_KEY,'PUT'))).status).toBe(413);
     expect((await POST(publisher('sync/cover','POST',{novelId:OTHER_NOVEL,key:`covers/${NOVEL}/${'a'.repeat(64)}.webp`}))).status).toBe(400);
@@ -124,7 +183,7 @@ describe('A-STATUS: readiness, ranking and normalized failures',()=>{
     delete runtime.env.DB;expect((await GET(request('health'))).status).toBe(503);expect((await POST(request('health','POST',{}))).status).toBe(405);
   });
   it('counts distinct completed listeners and ignores hidden/draft/old completions',async()=>{
-    const insert=store.sql.prepare("INSERT INTO listening_completions VALUES(?,?,?)");
+    const insert=store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) VALUES(?,?,?)");
     insert.run('account:'+USER_A,CHAPTER,new Date().toISOString());insert.run('draft-listener',DRAFT,new Date().toISOString());insert.run('old-listener',CHAPTER,new Date(0).toISOString());
     const response=await GET(request('rankings?period=week')),data=await response.json();expect(data.days).toBe(7);expect(data.items[0].listeners).toBe(1);expect(data.items).toHaveLength(1);
     expect((await GET(request('rankings?period=year'))).status).toBe(400);

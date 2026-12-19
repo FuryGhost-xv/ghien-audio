@@ -1,6 +1,16 @@
 # Bản đồ mã nguồn Ghiền Audio
 
-Dự án là một ứng dụng Vinext/React chạy trên Cloudflare Workers, tổ chức code theo tính năng. D1 lưu dữ liệu, R2 lưu ảnh và MP3. Các mô-đun được build và triển khai cùng nhau. Cấu trúc này không thay đổi URL trang/API, cookie, khóa localStorage, dữ liệu hay các migration đã phát hành.
+Ghiền Audio dùng **TypeScript** cho cả frontend và backend. Dự án được tổ chức theo tính năng trong `features/` và triển khai cùng nhau trên Cloudflare Workers.
+
+## Công nghệ
+
+| Phần | Ngôn ngữ và công nghệ | Tệp để kiểm tra |
+| --- | --- | --- |
+| Frontend | TypeScript và TSX với React. TSX dùng cú pháp JSX để viết giao diện. CSS quy định bố cục, màu và chữ. | [Layout](../app/layout.tsx), [CSS chính](../app/globals.css), [dependencies](../package.json) |
+| Routing và build | Vinext trên Vite, theo cấu trúc Next.js App Router. `app/**/page.tsx` khai báo các trang. Một số trang đọc dữ liệu trên server rồi truyền vào component React. | [Cấu hình Vite](../vite.config.ts), [trang chủ](../app/page.tsx) |
+| Backend | TypeScript chạy trên Cloudflare Workers. API xử lý quyền, nghiệp vụ và truy vấn SQL. Zod kiểm tra dữ liệu đầu vào ở các endpoint. | [Điều phối API](../server/api.ts), [manifest hosting](../.openai/hosting.json) |
+| Database và tệp | Cloudflare D1 dùng SQL theo cú pháp SQLite. Drizzle định nghĩa schema. R2 lưu ảnh và audio đã đăng. | [Schema](../db/schema.ts), [migration SQL](../drizzle/), [kết nối D1/R2](../db/storage.ts) |
+| Dữ liệu trong trình duyệt | `localStorage` giữ lịch sử nghe và các cài đặt phát. IndexedDB giữ bản nháp dịch và tạo audio. | [Trình phát](../features/listening/components/player-context.tsx), [bản nháp cục bộ](../features/production/client/local-draft.ts) |
 
 ## Cấu trúc
 
@@ -10,12 +20,12 @@ features/
   accounts/                  Đăng nhập, hồ sơ, nhãn thành viên, quên mật khẩu
   catalog/                   Trang chủ, tìm kiếm, mới cập nhật, xếp hạng
   novels/                    Chi tiết, bìa/thẻ truyện, kiểu Novel/Chapter, media
-  listening/                 Player, tiếp tục nghe local, ghi nhận nghe xong
+  listening/                 Player, tiếp tục nghe local, ghi nhận lượt nghe
   chapter-reports/           Báo lỗi chương, giới hạn 3 bản ghi/chương và hộp thư admin
   comments/                  Bình luận, trả lời và kiểm tra quyền thao tác
   library/                   Theo dõi, lưu truyện, bộ sưu tập
   admin/                     Quản trị truyện/chương, mẫu trình bày
-  production/                Dịch, biên tập, tạo giọng AI và phát hành trong trang quản trị
+  production/                Dịch/tạo giọng AI độc lập, lưu trên trình duyệt, tải MP3 về
   publishing/                Đồng bộ có token từ hệ thống dịch/lồng tiếng local
 components/                  Shell, điều hướng, icon, trạng thái tải/lỗi
   ui/                        Các primitive giao diện dùng chung
@@ -35,25 +45,34 @@ Trong mỗi tính năng, chỉ tạo thư mục khi có code: `components/` cho 
 
 ## Tìm đúng chỗ để sửa
 
-| Yêu cầu | Tệp chính |
-|---|---|
-| Đổi khoảng cách/màu/font | `app/globals.css` |
-| Header, menu toàn web | `components/shell.tsx`, `components/mobile-navigation.tsx` |
-| Banner, mới cập nhật, tất cả truyện, xếp hạng | `features/catalog/components/` |
-| Bìa và thẻ truyện dùng chung | `features/novels/components/cover.tsx`, `novel-card.tsx` |
-| Trang chi tiết/chọn chương | `features/novels/components/novel-detail.tsx` |
-| Phát audio và lưu vị trí trên thiết bị | `features/listening/components/player-context.tsx`, `player.tsx` |
-| Ghi nhận nghe hết chương | `features/listening/client/completion-sync.ts`, `server/listening-completions.ts` |
-| Đăng ký/đăng nhập/quên mật khẩu | `features/accounts/components/`, `features/accounts/server/` |
-| Tên hiển thị, nhãn và ảnh hồ sơ | `features/accounts/domain/`, `components/profile.tsx`, `server/profile.ts` |
-| Bình luận và trả lời | `features/comments/components/comments.tsx`, `server/comments.ts` |
-| Thư viện và bộ sưu tập | `features/library/components/`, `features/library/server/` |
-| Admin và thêm chương MP3 | `features/admin/components/`, `features/admin/server/` |
-| Dịch và tạo giọng trực tuyến | `features/production/components/studio.tsx`, `server/studio.ts`, `server/translation.ts`, `server/speech.ts` |
-| Đồng bộ từ local | `features/publishing/server/routes.ts` |
-| Cấu trúc database | `db/schema.ts` và migration mới trong `drizzle/` |
+Mở thư mục `ghien-audio-fresh-20261022` trong VS Code. Dùng **Ctrl+P** rồi dán đường dẫn trong bảng hoặc bấm liên kết từ tài liệu Markdown. Cột frontend chỉ đến giao diện và thao tác trong trình duyệt. Cột backend chỉ đến API, phân quyền hoặc truy vấn dữ liệu.
 
-Các tệp đường dẫn rút gọn ở cột cuối nằm trong tính năng tương ứng. CSS được giữ ở vị trí hiện tại để refactor cấu trúc không đổi thứ tự cascade.
+### Tính năng người nghe
+
+| Chức năng | Frontend | Backend |
+| --- | --- | --- |
+| Giao diện chung, menu, chân trang | [Layout](../app/layout.tsx), [shell](../components/shell.tsx), [menu mobile](../components/mobile-navigation.tsx), [chân trang](../components/site-footer.tsx), [CSS](../app/globals.css) | [Cài đặt liên hệ](../features/contact/server/contact-settings.ts) |
+| Trang chủ, banner, truyện mới và tất cả truyện | [Trang chủ](../app/page.tsx), [giao diện trang chủ](../features/catalog/components/home.tsx), [banner](../features/catalog/components/home-spotlight.tsx), [truyện mới](../features/catalog/components/recent-carousel.tsx), [tất cả truyện](../features/catalog/components/all-novels.tsx) | [Đọc danh mục](../features/catalog/server/read-model.ts), [API danh mục](../features/catalog/server/routes.ts) |
+| Tìm kiếm, chọn thể loại, lọc truyện | [Trang tìm kiếm](../app/search/page.tsx), [kết quả](../features/catalog/components/search.tsx), [form lọc](../features/catalog/components/catalog-filter-form.tsx), [menu thể loại](../features/catalog/components/header-genres.tsx) | [API danh mục](../features/catalog/server/routes.ts). [Quy tắc lọc](../features/catalog/domain/catalog-filters.ts) được dùng chung. |
+| Bảng xếp hạng | [Giao diện xếp hạng](../features/catalog/components/story-ranking.tsx) | [Truy vấn xếp hạng](../features/catalog/server/read-model.ts), [API xếp hạng](../features/catalog/server/routes.ts) |
+| Chi tiết truyện, bìa và danh sách chương | [Chi tiết truyện](../features/novels/components/novel-detail.tsx), [thẻ truyện](../features/novels/components/novel-card.tsx), [bìa](../features/novels/components/cover.tsx) | [Đọc chi tiết và danh sách chương](../features/novels/server/read-model.ts), [phục vụ ảnh và audio](../features/novels/server/media.ts) |
+| Phát audio, giọng đọc, tốc độ, hẹn giờ | [Nút điều khiển](../features/listening/components/player.tsx), [trạng thái phát](../features/listening/components/player-context.tsx) | [Audio được xuất bản](../features/novels/server/media.ts) |
+| Lịch sử nghe, nghe tiếp, xóa mục | [Trang lịch sử](../app/history/page.tsx), [danh sách](../features/listening/components/history.tsx), [nút Tiếp tục nghe](../features/listening/components/listening.tsx), [lưu tiến độ](../features/listening/components/player-context.tsx) | [API chi tiết truyện và chương](../features/novels/server/routes.ts) cấp lại thông tin chapter và audio khi bấm nghe tiếp. Tiến độ lưu trong trình duyệt. |
+| Tính lượt nghe và chống cộng trùng | [Đo thời lượng và khôi phục lần nghe](../features/listening/components/player-context.tsx), [hàng đợi gửi lượt](../features/listening/client/completion-sync.ts) | [API lượt nghe](../features/listening/server/routes.ts), [ghi lượt và tính lại tổng](../features/listening/server/listening-completions.ts), [khóa duy nhất](../drizzle/0018_listening_playbacks.sql) |
+| Đăng ký, đăng nhập, đăng xuất, hồ sơ, quên mật khẩu | [Tài khoản](../features/accounts/components/account.tsx), [menu tài khoản](../features/accounts/components/account-menu.tsx), [hồ sơ](../features/accounts/components/profile.tsx), [khôi phục mật khẩu](../features/accounts/components/password-recovery.tsx) | [Phiên đăng nhập](../features/accounts/server/auth.ts), [hồ sơ](../features/accounts/server/profile.ts), [đặt lại mật khẩu](../features/accounts/server/password-reset.ts), [gửi email](../features/accounts/server/reset-mail.ts) |
+| Thư viện, theo dõi và bộ sưu tập | [Danh sách thư viện](../features/library/components/reading-lists.tsx), [theo dõi](../features/library/components/follow-context.tsx), [bộ sưu tập](../features/library/components/collection.tsx) | [API thư viện](../features/library/server/routes.ts), [theo dõi](../features/library/server/follows.ts), [bộ sưu tập](../features/library/server/collections.ts) |
+| Bình luận và báo lỗi chương | [Bình luận](../features/comments/components/comments.tsx), [hộp báo lỗi](../features/chapter-reports/components/report-dialog.tsx) | [Bình luận](../features/comments/server/comments.ts), [ghi và duyệt báo lỗi](../features/chapter-reports/server/reports.ts) |
+
+### Quản trị và công cụ nội dung
+
+| Chức năng | Frontend | Backend |
+| --- | --- | --- |
+| Trang quản trị và phân quyền | [Trang quản trị](../app/admin/page.tsx), [các tab quản trị](../features/admin/components/admin.tsx), [quản lý tài khoản](../features/admin/components/admin-accounts.tsx) | [Điểm vào API](../features/admin/server/routes.ts), [kiểm tra ADMIN/CONTRIBUTOR và chủ truyện](../features/admin/server/access.ts), [đổi vai trò](../features/admin/server/admin-users.ts) |
+| Thêm, sửa truyện và chương, tải bìa hoặc audio | [Trình sửa truyện và chương](../features/admin/components/admin-novel-editor.tsx), [tải ảnh](../features/admin/components/novel-cover.tsx) | [Quản lý truyện](../features/admin/server/admin.ts), [quản lý chương và upload audio](../features/admin/server/admin-chapters.ts), [upload ảnh](../features/admin/server/admin-covers.ts) |
+| Xử lý báo lỗi và lịch sử chỉnh sửa | [Danh sách báo lỗi](../features/chapter-reports/components/admin-reports.tsx), [nhật ký](../features/admin/components/admin-audit.tsx) | [Xử lý báo lỗi](../features/chapter-reports/server/reports.ts), [ghi nhật ký](../server/admin-audit.ts), [đọc nhật ký](../features/admin/server/audit.ts) |
+| Sửa thông tin liên hệ | [Form quản trị liên hệ](../features/admin/components/admin-contact.tsx), [trang liên hệ](../app/contact/page.tsx) | [Đọc và lưu cài đặt liên hệ](../features/contact/server/contact-settings.ts) |
+| Dịch, tạo giọng và tải MP3 | [Xưởng nội dung](../features/production/components/studio.tsx), [IndexedDB](../features/production/client/local-draft.ts), [nghe và tải audio](../features/production/components/audio-output.tsx), [mã hóa MP3](../features/production/client/mp3.worker.ts) | [API xưởng](../features/production/server/routes.ts), [dịch](../features/production/server/translation.ts), [tạo giọng](../features/production/server/speech.ts) |
+| Đồng bộ truyện từ công cụ local | Công cụ đồng bộ gọi API bằng token. | [API đồng bộ](../features/publishing/server/routes.ts), [kiểm tra token](../features/publishing/server/token.ts) |
 
 ## Luồng một yêu cầu
 
@@ -61,7 +80,20 @@ Trình duyệt gọi API → `app/api/[...path]/route.ts` → `server/api.ts` �
 
 Điểm vào giữ các HTTP method GET/HEAD/POST/PUT/DELETE hiện có. Điều phối giữ ưu tiên publisher/admin trước chính sách method và Origin chung. Token publisher, session, kiểm tra admin, giới hạn tải lên, quyền chủ sở hữu và bộ lọc truyện/chương công khai tiếp tục được kiểm tra ở server.
 
-Tiến độ nghe dở chỉ lưu trên thiết bị; chỉ sự kiện nghe hết chương được gửi lên cloud. Database gồm 11 bảng; chapter_reports lưu chung báo lỗi và trạng thái xử lý của admin, không tạo bảng thông báo riêng.
+Tiến độ nghe dở lưu trong trình duyệt. Trình phát gửi lượt khi đã phát đủ 120 giây nội dung hoặc nghe trọn chương. Khi nghe tiếp, trình phát khôi phục thời lượng tích lũy và mã lần nghe từ lịch sử. API ghi một bản ghi cho mỗi mã rồi tính lại tổng lượt của truyện. `chapter_reports` lưu chung báo lỗi và trạng thái xử lý của admin, không tạo bảng thông báo riêng.
+
+## Cập nhật truyện và hai loại ảnh
+
+`coverUrl` là ảnh đại diện dọc (khuyến nghị 600 × 900, 2:3); `backgroundUrl` là ảnh bìa ngang (khuyến nghị 1600 × 900, 16:9). Thẻ truyện và poster dùng ảnh đại diện. Banner trang chủ và nền trang chi tiết dùng ảnh bìa; chưa có ảnh bìa thì dùng nền trung tính. Hai ô tải lên trong quản trị dùng chung `features/admin/components/novel-cover.tsx` và handler `features/admin/server/admin-covers.ts`, với endpoint `/api/admin/novels/:id/cover` hoặc `/background`. File JPG/PNG/WebP tối đa 8 MB được giữ nguyên; ảnh bìa mới phải có chiều rộng lớn hơn chiều cao.
+
+Khi sửa ảnh hoặc metadata, SQL `json_set` chỉ cập nhật các trường liên quan trên dữ liệu hiện tại trong D1. Không ghi lại toàn bộ JSON đã đọc trước đó. `revision` vẫn chặn hai lần chỉnh sửa truyện xung đột. Ghi lượt nghe không cần tăng revision. Các lượt theo dõi nằm riêng trong `reader_items`. Đồng bộ publisher chỉ cập nhật metadata được gửi, giữ trường riêng của web và các override của quản trị; tổng chương/thời lượng/lượt nghe được tính lại từ bảng nguồn trong cùng transaction khi đồng bộ chương.
+
+## Hai luồng nội dung
+
+- **Đăng truyện/chương:** quản trị viên hoặc cộng tác viên có quyền với truyện nhập dữ liệu và chọn file MP3 hoặc WAV PCM16 chuẩn → API kiểm tra quyền và file → lưu metadata vào D1, media vào R2. Giới hạn file audio là 50 MB.
+- **Dịch/tạo audio:** không cần truyện/chương → trình duyệt lưu bản làm việc vào IndexedDB theo tài khoản → gửi từng đoạn đến API có kiểm tra vai trò ADMIN hoặc CONTRIBUTOR → server gọi nhà cung cấp AI rồi trả bản dịch/PCM → trình duyệt lưu đoạn hoàn tất và tự mã hóa MP3 mono 96 kbps trong `client/mp3.worker.ts` để nghe/tải. `components/audio-output.tsx` quản lý Worker và Blob URL; không có bước chuyển đổi thủ công. API không ghi nội dung vào D1/R2 và không chạy đồng bộ catalog. Muốn đăng file vừa tạo, người dùng tải về rồi chọn file trong luồng đăng chương.
+
+Mỗi tài khoản có một bản làm việc trong trình duyệt hiện tại. Chờ transaction IndexedDB hoàn tất trước khi gửi đoạn kế tiếp. Tiếp tục chỉ dùng lại các đoạn có cùng nội dung/giọng; sửa bản dịch thủ công bỏ checkpoint dịch. Đóng tab sẽ dừng xử lý, mở lại có thể tiếp tục các đoạn đã lưu. Bản làm việc không đồng bộ sang máy khác. Các bảng và media tạo bằng luồng cũ được giữ để tải audio cũ; các API ghi của luồng cũ trả HTTP 410.
 
 ## Quy tắc phụ thuộc
 
@@ -76,4 +108,4 @@ Tiến độ nghe dở chỉ lưu trên thiết bị; chỉ sự kiện nghe h�
 
 Mở thư mục dự án trong VS Code, chạy `npm run dev` và dùng Ctrl+Shift+F tìm chữ trên giao diện hoặc đường dẫn API. Sau sửa, chạy kiểm tra phù hợp: `npm run typecheck`, `npm test`, `npm run lint`, `npm run build`; bộ API/integration dùng SQLite/R2 giả lập và không gửi email thật. `npm run test:coverage` vẫn tính các server/domain module ở vị trí mới. Browser E2E được cấu hình trong `playwright.config.ts`.
 
-Theo yêu cầu chủ dự án: giữ thay đổi local và chỉ cập nhật GitHub khi người dùng yêu cầu. Công bố bản online là thao tác triển khai riêng.
+Lịch cập nhật GitHub chạy hằng tuần theo cấu hình dự án. Cập nhật ngoài lịch cần yêu cầu của chủ dự án. Công bố bản online qua Sites là thao tác triển khai riêng.

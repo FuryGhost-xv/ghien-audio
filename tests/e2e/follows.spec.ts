@@ -30,7 +30,7 @@ test('E-FOLLOW-ACCOUNT: click updates duplicate cards, persists, syncs detail, u
   await page.getByLabel('Email', { exact: true }).fill('qa-admin@example.invalid');
   await page.getByLabel('Mật khẩu', { exact: true }).fill('QA-Local-Only-2026!');
   await page.locator('form').getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Menu tài khoản của / })).toBeVisible();
   await page.goto('/');
   let card = cardFor(page, '.all-novels-grid'), heart = card.locator('.card-follow');
   await expect(heart).toBeEnabled();

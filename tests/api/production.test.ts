@@ -1,85 +1,169 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleApiRequest } from '../../server/api';
-import type { ProductionProject } from '../../features/production/types';
+import { createWaveFile, splitProductionText } from '../../features/production/domain/text-chunks';
+import { productionSourceLanguages } from '../../features/production/types';
 import { request, runtime } from '../support/runtime';
-import { createBucket, createDatabase, NOVEL, seedNovel, seedUser, signIn, USER_A, USER_B } from '../support/storage';
+import { createBucket, createDatabase, NOVEL, seedChapter, seedNovel, seedUser, signIn, USER_A, USER_B } from '../support/storage';
 
 let store: ReturnType<typeof createDatabase>, storage: ReturnType<typeof createBucket>;
+const projectId = '40000000-0000-4000-8000-000000000001';
+const legacyKey = 'legacy/ready.wav';
+const wave = createWaveFile([new Uint8Array([1, 2, 3, 4])]);
+const tables = ['production_projects', 'production_chunks', 'production_audio_parts', 'novels', 'chapters', 'admin_audit', 'site_settings'];
+
 beforeEach(() => {
   store = createDatabase(); storage = createBucket();
   Object.assign(runtime.env, { DB: store.db, BUCKET: storage.bucket });
-  seedNovel(store.sql); seedUser(store.sql, USER_A, 'ADMIN'); seedUser(store.sql, USER_B);
+  seedNovel(store.sql); seedChapter(store.sql); seedUser(store.sql, USER_A, 'ADMIN'); seedUser(store.sql, USER_B);
   signIn(store.sql);
+  store.sql.prepare(`INSERT INTO production_projects(id,novel_id,chapter_id,chapter_number,title,source_language,source_text,translated_text,status,audio_key,created_by,created_at,updated_at)
+    VALUES(?,?,'50000000-0000-4000-8000-000000000001',2,'Audio cũ','Tiếng Anh','Old source','Bản dịch cũ','AUDIO_READY',?,?,'2026-01-01','2026-01-01')`).run(projectId, NOVEL, legacyKey, USER_A);
+  store.sql.prepare("INSERT INTO production_chunks(project_id,position,source_text,status) VALUES(?,0,'Old source','DONE')").run(projectId);
+  store.sql.prepare("INSERT INTO production_audio_parts(project_id,position,text,status) VALUES(?,0,'Bản dịch cũ','DONE')").run(projectId);
+  storage.objects.set(legacyKey, { bytes: wave });
+  vi.spyOn(storage.bucket, 'put'); vi.spyOn(storage.bucket, 'delete');
 });
-afterEach(() => store.close());
-
-const post = (data: unknown, headers: Record<string, string> = {}) => handleApiRequest(request('admin/production', 'POST', data, headers));
-const create = () => post({
-  action: 'create', novelId: NOVEL, chapterNumber: 2, title: 'Chương API', sourceLanguage: 'Tiếng Trung', sourceText: 'Nội dung nguồn.',
+afterEach(() => {
+  expect(storage.bucket.put).not.toHaveBeenCalled(); expect(storage.bucket.delete).not.toHaveBeenCalled();
+  store.close();
 });
 
-describe('A-PRODUCTION: quyền quản trị, cấu hình và chặn gọi dịch vụ chưa sẵn sàng', () => {
-  it('yêu cầu tài khoản quản trị cho cả nội dung nguồn và audio nghe thử', async () => {
-    const paths = ['admin/production', 'admin/production/20000000-0000-4000-8000-000000000001/audio'];
-    runtime.cookies.clear();
-    for (const path of paths) expect((await handleApiRequest(request(path))).status).toBe(401);
-    expect((await create()).status).toBe(401);
-    signIn(store.sql, USER_B);
-    for (const path of paths) expect((await handleApiRequest(request(path))).status).toBe(403);
-    expect((await create()).status).toBe(403);
-    expect(store.sql.prepare('SELECT COUNT(*) n FROM production_projects').get()?.n).toBe(0);
-    expect(fetch).not.toHaveBeenCalled();
+function snapshot() {
+  return {
+    changes: store.sql.prepare('SELECT total_changes() AS n').get()?.n,
+    rows: tables.map(table => store.sql.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()),
+    audio: [...storage.objects.entries()].map(([key, object]) => [key, [...object.bytes]]),
+  };
+}
+async function call(input: Request) {
+  const before = snapshot();
+  const response = await handleApiRequest(input);
+  expect(snapshot()).toEqual(before);
+  return response;
+}
+const post = (data: unknown, headers: Record<string, string> = {}) => call(request('admin/production', 'POST', data, headers));
+const translate = { action: 'translate', text: 'The traveler returned.', sourceLanguage: 'Tiếng Anh', provider: 'groq' };
+const synthesize = { action: 'synthesize', text: 'Người lữ khách trở về.', voice: 'google:vi-VN-Wavenet-A' };
+const translatedResponse = (text = 'Người lữ khách trở về.') => Response.json({ choices: [{ message: { content: text } }] });
+const googleAudio = () => Response.json({ audioContent: Buffer.from(wave).toString('base64') });
+
+describe('A-PRODUCTION: independent generation never persists production content', () => {
+  it('returns viewer, provider availability and only downloadable legacy summaries', async () => {
+    Object.assign(runtime.env, { GROQ_API_KEY: 'qa-groq', GEMINI_API_KEY: 'qa-gemini', AZURE_SPEECH_KEY: 'qa-azure', AZURE_SPEECH_REGION: 'invalid/region' });
+    const response = await call(request('admin/production'));
+    expect(response.status).toBe(200);
+    const data = await response.json() as { legacyProjects: unknown[] };
+    expect(data).toMatchObject({ viewerId: USER_A, translationProviders: { groq: true, gemini: true }, voiceProviders: { azure: false, google: false, gemini: true, speechify: false }, legacyProjects: [{ id: projectId, audioReady: true }] });
+    expect(data).not.toHaveProperty('projects'); expect(data.legacyProjects[0]).not.toHaveProperty('sourceText');
+    expect(JSON.stringify(data)).not.toContain('qa-groq'); expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('chặn POST khác origin hoặc sec-fetch-site cross-site trước khi lưu', async () => {
-    expect((await post({ action: 'create' }, { origin: 'https://evil.invalid' })).status).toBe(403);
-    expect((await post({ action: 'create' }, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
-    expect(store.sql.prepare('SELECT COUNT(*) n FROM production_projects').get()?.n).toBe(0);
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it('trả trạng thái từng dịch vụ nhưng không trả khóa qua GET hoặc POST', async () => {
-    Object.assign(runtime.env, {
-      AZURE_SPEECH_KEY: 'azure-private-fixture', AZURE_SPEECH_REGION: 'southeastasia',
-      GOOGLE_TTS_API_KEY: 'google-private-fixture', GROQ_API_KEY: 'groq-private-fixture',
-    });
-    const listed = await handleApiRequest(request('admin/production'));
-    expect(listed.headers.get('cache-control')).toBe('private, no-store');
-    const listText = await listed.text(), list = JSON.parse(listText);
-    expect(list.voiceProviders).toEqual({ azure: true, google: true });
-    expect(list.translationProviders).toEqual({ groq: true, gemini: false });
-    expect(list.voiceConfigured).toBeUndefined();
-    const created = await create(), createText = await created.text(), body = JSON.parse(createText);
-    expect(created.status).toBe(200); expect(body.voiceProviders).toEqual({ azure: true, google: true });
-    expect(created.headers.get('cache-control')).toBe('private, no-store');
-    for (const secret of ['azure-private-fixture', 'google-private-fixture', 'groq-private-fixture']) {
-      expect(listText).not.toContain(secret); expect(createText).not.toContain(secret);
+  it('requires ADMIN for metadata, new actions and legacy audio', async () => {
+    for (const [role, status] of [['anonymous', 401], ['listener', 403]] as const) {
+      runtime.cookies.clear(); if (role === 'listener') signIn(store.sql, USER_B);
+      for (const path of ['admin/production', 'admin/production/' + projectId + '/audio']) expect((await call(request(path))).status).toBe(status);
+      for (const input of [translate, synthesize, { action: 'create' }, { action: 'preview_gemini' }]) expect((await post(input)).status).toBe(status);
     }
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('Azure có key nhưng region sai vẫn báo chưa sẵn sàng', async () => {
-    Object.assign(runtime.env, { AZURE_SPEECH_KEY: 'key', AZURE_SPEECH_REGION: 'evil.invalid/path', GOOGLE_TTS_API_KEY: 'key' });
-    const response = await handleApiRequest(request('admin/production'));
-    expect(await response.json()).toMatchObject({ voiceProviders: { azure: false, google: true } });
+  it('rejects missing/foreign Origin and cross-site POST before providers run', async () => {
+    const deniedHeaders: Record<string, string>[] = [{ origin: '' }, { origin: 'https://evil.invalid' }, { 'sec-fetch-site': 'cross-site' }];
+    for (const input of [translate, synthesize, { action: 'publish', projectId }]) {
+      for (const headers of deniedHeaders) expect((await post(input, headers)).status).toBe(403);
+    }
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('gọi trực tiếp API vẫn không dùng khóa Google để tạo giọng Azure', async () => {
-    runtime.env.GOOGLE_TTS_API_KEY = 'google-test-only';
-    const created = await create(), { project } = await created.json() as { project: ProductionProject };
-    const prepared = await post({ action: 'prepare_audio', projectId: project.id, translatedText: 'Bản dịch.', voice: 'azure:vi-VN-NamMinhNeural' });
-    expect(prepared.status).toBe(200);
-    const failed = await post({ action: 'voice_next', projectId: project.id });
-    expect(failed.status).toBe(409); expect(fetch).not.toHaveBeenCalled();
-    expect(storage.objects.size).toBe(0);
-    expect(store.sql.prepare('SELECT status,voice FROM production_projects WHERE id=?').get(project.id)).toMatchObject({ status: 'FAILED', voice: 'azure:vi-VN-NamMinhNeural' });
-    expect(store.sql.prepare('SELECT status FROM production_audio_parts WHERE project_id=?').get(project.id)?.status).toBe('PENDING');
+  it.each(['create', 'translate_next', 'prepare_audio', 'voice_next', 'publish'])('retires %s with 410 even for an existing ready project', async action => {
+    const response = await post({ action, projectId, novelId: NOVEL });
+    expect(response.status).toBe(410); expect(await response.text()).toContain('độc lập'); expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('từ chối giọng không thuộc danh sách dù bỏ qua UI', async () => {
-    const created = await create(), { project } = await created.json() as { project: ProductionProject };
-    const response = await post({ action: 'prepare_audio', projectId: project.id, translatedText: 'Bản dịch.', voice: 'google:en-US-Wavenet-A' });
-    expect(response.status).toBe(400); expect(fetch).not.toHaveBeenCalled();
-    expect(store.sql.prepare('SELECT COUNT(*) n FROM production_audio_parts WHERE project_id=?').get(project.id)?.n).toBe(0);
+  it.each(['groq', 'gemini'])('translates through selected %s without a novel or project', async provider => {
+    store.sql.exec('DELETE FROM novels');
+    Object.assign(runtime.env, { GROQ_API_KEY: 'qa-groq', GEMINI_API_KEY: 'qa-gemini' });
+    vi.mocked(fetch).mockResolvedValueOnce(translatedResponse());
+    const response = await post({ ...translate, provider });
+    expect(response.status).toBe(200); expect(await response.json()).toEqual({ text: 'Người lữ khách trở về.' });
+    expect(response.headers.get('cache-control')).toBe('private, no-store'); expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(String(url)).toContain(provider === 'groq' ? 'api.groq.com' : 'generativelanguage.googleapis.com');
+    expect(JSON.parse(String(init?.body)).messages[1].content).toBe('Ngôn ngữ nguồn: Tiếng Anh\n\nThe traveler returned.');
+  });
+
+  it.each(productionSourceLanguages)('accepts allowed source language %s', async sourceLanguage => {
+    runtime.env.GROQ_API_KEY = 'qa-groq'; vi.mocked(fetch).mockResolvedValueOnce(translatedResponse());
+    expect((await post({ ...translate, sourceLanguage })).status).toBe(200);
+  });
+
+  it.each([
+    { ...translate, text: '' }, { ...translate, text: '   ' }, { ...translate, text: 'x'.repeat(6001) },
+    { ...translate, provider: 'other' }, { ...translate, sourceLanguage: 'Tiếng Việt' },
+    { ...translate, sourceLanguage: 'unrestricted prompt' }, { ...translate, novelId: NOVEL },
+    { ...synthesize, text: 'x'.repeat(1001) }, { ...synthesize, text: '' },
+    { ...synthesize, voice: 'google:en-US-Wavenet-A' }, { ...synthesize, voice: 'old-voice' },
+    { ...synthesize, voice: '' }, { ...synthesize, projectId }, { action: 'unknown' },
+  ])('rejects invalid input before provider invocation %#', async input => {
+    expect((await post(input)).status).toBe(400); expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('accepts exact translation and TTS chunk boundaries without silently splitting requests', async () => {
+    Object.assign(runtime.env, { GROQ_API_KEY: 'qa-groq', GOOGLE_TTS_API_KEY: 'qa-google' });
+    const translationParts = splitProductionText('中'.repeat(6001), 6000);
+    const speechParts = splitProductionText('ế'.repeat(1001), 1000);
+    expect(translationParts.map(part => part.length)).toEqual([6000, 1]); expect(speechParts.map(part => part.length)).toEqual([1000, 1]);
+    for (const text of translationParts) { vi.mocked(fetch).mockResolvedValueOnce(translatedResponse()); expect((await post({ ...translate, text })).status).toBe(200); }
+    for (const text of speechParts) { vi.mocked(fetch).mockResolvedValueOnce(googleAudio()); expect((await post({ ...synthesize, text })).status).toBe(200); }
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it('returns raw mono 16-bit 24kHz PCM, not a persisted WAV or project', async () => {
+    runtime.env.GOOGLE_TTS_API_KEY = 'qa-google'; vi.mocked(fetch).mockResolvedValueOnce(googleAudio());
+    const response = await post(synthesize);
+    expect(response.status).toBe(200); expect(response.headers.get('content-type')).toBe('application/octet-stream');
+    expect(response.headers.get('cache-control')).toBe('private, no-store'); expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]));
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))).toMatchObject({ voice: { name: 'vi-VN-Wavenet-A' }, audioConfig: { sampleRateHertz: 24000 } });
+  });
+
+  it.each(['thanh-diep', 'lam', 'ngon', 'an-nhien'])('synthesizes selected Speechify %s with no automatic fallback', async name => {
+    runtime.env.SPEECHIFY_API_KEY = 'qa-speechify';
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ audio_data: Buffer.from(wave).toString('base64'), audio_format: 'wav', output_format: 'wav_24000' }));
+    const response = await post({ ...synthesize, voice: 'speechify:' + name });
+    expect(response.status).toBe(200); expect(new Uint8Array(await response.arrayBuffer())).toEqual(wave.subarray(44)); expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))).toMatchObject({ voice_id: name });
+  });
+
+  it('rejects missing selected provider configuration without using another configured service', async () => {
+    runtime.env.GEMINI_API_KEY = 'qa-other-provider';
+    expect((await post(translate)).status).toBe(409); expect((await post(synthesize)).status).toBe(409); expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([402, 429, 500])('returns synthesis provider failure %s without content/audit writes or retries', async status => {
+    runtime.env.GOOGLE_TTS_API_KEY = 'qa-google'; vi.mocked(fetch).mockResolvedValueOnce(new Response('private upstream detail', { status }));
+    const response = await post(synthesize);
+    expect(response.status).toBe(status === 500 ? 502 : status); expect(await response.text()).not.toContain('private upstream'); expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns translation failures without saving partial content', async () => {
+    runtime.env.GROQ_API_KEY = 'qa-groq';
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: { message: 'Provider unavailable' } }, { status: 500 }));
+    expect((await post(translate)).status).toBe(502);
+    vi.mocked(fetch).mockResolvedValueOnce(translatedResponse(' ')); expect((await post(translate)).status).toBe(502); expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects malformed audio rather than returning an unusable PCM buffer', async () => {
+    runtime.env.GOOGLE_TTS_API_KEY = 'qa-google'; vi.mocked(fetch).mockResolvedValueOnce(Response.json({ audioContent: Buffer.from('bad audio').toString('base64') }));
+    expect((await post(synthesize)).status).toBe(502); expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps fixed preview compatibility and legacy read/download read-only', async () => {
+    runtime.env.SPEECHIFY_API_KEY = 'qa-speechify';
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ audio_data: Buffer.from(wave).toString('base64'), audio_format: 'wav' }));
+    const preview = await post({ action: 'preview_speechify' });
+    expect(preview.headers.get('content-type')).toBe('audio/wav'); expect(new Uint8Array(await preview.arrayBuffer())).toEqual(wave);
+    const detail = await call(request('admin/production?id=' + projectId)); expect(await detail.json()).toMatchObject({ viewerId: USER_A, project: { id: projectId, sourceText: 'Old source' } });
+    const download = await call(request('admin/production/' + projectId + '/audio')); expect(new Uint8Array(await download.arrayBuffer())).toEqual(wave); expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

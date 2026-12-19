@@ -1,26 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readCatalog, readHomePage } from '../../features/catalog/server/read-model';
 import { readNovelDetail } from '../../features/novels/server/read-model';
-import { chapterDemoNovel } from '../../features/novels/server/chapter-demo';
 import { ensureCompactData } from '../../db/compact-data';
 import { createDatabase, createBucket, seedNovel, seedChapter, NOVEL, OTHER_NOVEL, CHAPTER, DRAFT, DRAFT_KEY } from '../support/storage';
 
 let store: ReturnType<typeof createDatabase>;
+const libraryId = '8f034d17-114d-48bd-a9fd-1bcaf0000150';
 beforeEach(() => { store = createDatabase(); seedNovel(store.sql); seedNovel(store.sql, OTHER_NOVEL, 0); seedChapter(store.sql); seedChapter(store.sql, DRAFT, NOVEL, 'DRAFT', DRAFT_KEY, 2); });
 afterEach(() => store.close());
 describe('public server-rendered content', () => {
   it('returns the same visible homepage catalog, paging and completed-listener ranking', async () => {
     await ensureCompactData(store.db);
-    seedNovel(store.sql, chapterDemoNovel.id, 1, 'Truyện mẫu cũ');
+    seedNovel(store.sql, libraryId, 1, 'Thư Viện Sau Nửa Đêm');
     store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) VALUES('reader',?,?)").run(CHAPTER, new Date().toISOString());
     const home = await readHomePage(store.db, createBucket().bucket);
-    expect(home.catalog.novels.map(n => n.id)).toEqual([chapterDemoNovel.id, NOVEL]);
-    expect(home.all.novels[0]).toMatchObject({ id: chapterDemoNovel.id, title: 'Thư Viện Sau Nửa Đêm', displayOnly: true });
+    expect(home.catalog.novels.map(n => n.id)).toEqual([libraryId, NOVEL]);
+    expect(home.all.novels.find(n => n.id === libraryId)).toMatchObject({ title: 'Thư Viện Sau Nửa Đêm' });
     expect(home.all.total).toBe(2); expect(home.all.pageSize).toBe(45);
     expect(home.rankings.items[0].listeners).toBe(1);
     expect(JSON.stringify(home)).not.toContain('password_hash');
     expect((await readCatalog(store.db, createBucket().bucket, 'DUONG')).novels.map(n => n.id)).toEqual([NOVEL]);
-    expect((await readCatalog(store.db, createBucket().bucket, 'thu vien sau nua dem')).novels.map(n => n.id)).toEqual([chapterDemoNovel.id]);
+    expect((await readCatalog(store.db, createBucket().bucket, 'thu vien sau nua dem')).novels.map(n => n.id)).toEqual([libraryId]);
     expect((await readCatalog(store.db, createBucket().bucket, 'missing')).novels).toEqual([]);
   });
   it('preserves explicit homepage settings and paging counts beyond the 200-item discovery cap', async () => {
@@ -28,7 +28,7 @@ describe('public server-rendered content', () => {
     store.sql.prepare("INSERT INTO site_settings(key,value,updated_at) VALUES('home_recent',?,'2026-10-14T00:00:00Z')").run(JSON.stringify({ mode: 'manual', ids: [NOVEL] }));
     const home = await readHomePage(store.db, createBucket().bucket);
     expect(home.catalog.novels).toHaveLength(200);
-    expect(home.all.total).toBe(205); expect(home.all.novels).toHaveLength(45);
+    expect(home.all.total).toBe(204); expect(home.all.novels).toHaveLength(45);
     expect(home.catalog.homeRecent).toEqual({ mode: 'manual', ids: [NOVEL] });
   });
   it('never exposes hidden novels, unpublished chapters or chapter records without audio', async () => {
@@ -44,7 +44,7 @@ describe('public server-rendered content', () => {
     fails = false;
     await Promise.all([ensureCompactData(db), ensureCompactData(db)]);
     await ensureCompactData(db);
-    expect(calls).toBe(3);
+    expect(calls).toBe(5);
   });
   it('does not reuse a pending initialization for a later request', async () => {
     const marker = { key: 'compact_database_v1' };
@@ -72,6 +72,6 @@ describe('public server-rendered content', () => {
     await Promise.all([first, second]);
     expect(queriesWhileFirstPending).toBe(2);
     await ensureCompactData(db);
-    expect(calls).toBe(2);
+    expect(calls).toBe(4);
   });
 });

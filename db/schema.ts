@@ -1,6 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { sqliteTable, text, integer, index, primaryKey, uniqueIndex, check, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
-export const novels = sqliteTable('novels', { id: text('id').primaryKey(), data: text('data').notNull(),visible:integer('visible').notNull().default(1),adminOverrides:text('admin_overrides').notNull().default('{}'),revision:integer('revision').notNull().default(0) });
+export const novels = sqliteTable('novels', { id: text('id').primaryKey(), data: text('data').notNull(),visible:integer('visible').notNull().default(1),adminOverrides:text('admin_overrides').notNull().default('{}'),revision:integer('revision').notNull().default(0),
+  ownerId: text('owner_id').references((): AnySQLiteColumn => users.id, { onDelete: 'set null' }),
+  deletedAt: text('deleted_at'),
+}, table => [index('novels_owner').on(table.ownerId).where(sql`${table.ownerId} IS NOT NULL`)]);
 export const chapters = sqliteTable('chapters', {
   id: text('id').primaryKey(), novelId: text('novel_id').notNull().references(() => novels.id, { onDelete: 'cascade' }),
   data: text('data').notNull(), audioKey: text('audio_key').notNull(),
@@ -24,6 +27,7 @@ export const siteSettings=sqliteTable('site_settings',{
 });
 export const adminAudit=sqliteTable('admin_audit',{
  id:text('id').primaryKey(),actor:text('actor').notNull(),action:text('action').notNull(),target:text('target').notNull(),details:text('details').notNull(),createdAt:text('created_at').notNull(),
+ actorName:text('actor_name'),ipAddress:text('ip_address'),
 },table=>[index('admin_audit_time').on(table.createdAt)]);
 
 
@@ -65,7 +69,8 @@ export const chapterReports = sqliteTable('chapter_reports', {
 ]);
 export const listeningCompletions = sqliteTable('listening_completions', {
  listener:text('listener').notNull(),chapterId:text('chapter_id').notNull().references(()=>chapters.id,{onDelete:'cascade'}),completedAt:text('completed_at').notNull(),
-},table=>[primaryKey({columns:[table.listener,table.chapterId]}),index('completions_chapter_time').on(table.chapterId,table.completedAt),index('completions_listener_time').on(table.listener,table.completedAt)]);
+  playbackId:text('playback_id').notNull().default(''),
+},table=>[primaryKey({columns:[table.listener,table.chapterId,table.playbackId]}),index('completions_chapter_time').on(table.chapterId,table.completedAt),index('completions_listener_time').on(table.listener,table.completedAt),uniqueIndex('completion_playback').on(table.playbackId).where(sql`${table.playbackId} <> ''`)]);
 
 export const productionProjects = sqliteTable('production_projects', {
  id:text('id').primaryKey(),novelId:text('novel_id').notNull().references(()=>novels.id,{onDelete:'cascade'}),chapterId:text('chapter_id').notNull().unique(),

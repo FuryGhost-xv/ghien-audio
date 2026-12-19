@@ -24,6 +24,13 @@ describe('I-RESET: actual SQLite transactions; delivery capture only',()=>{
     await preparePasswordReset(store.db,request('auth/forgot-password'),{email:'a@example.invalid'},config);
     await expect(preparePasswordReset(store.db,request('auth/forgot-password','GET',undefined,{'cf-connecting-ip':'192.0.2.2'}),{email:'a@example.invalid'},config)).rejects.toMatchObject({status:429});
   });
+  it('does not spend request limits while email delivery is unconfigured',async()=>{
+    const input={email:'a@example.invalid'},req=request('auth/forgot-password');
+    for(let i=0;i<4;i++)await expect(preparePasswordReset(store.db,req,input,null)).rejects.toMatchObject({status:503});
+    expect(store.sql.prepare("SELECT COUNT(*) n FROM auth_state WHERE kind='LIMIT'").get()?.n).toBe(0);
+    await expect(preparePasswordReset(store.db,req,input,config)).resolves.toBe(input.email);
+    await expect(preparePasswordReset(store.db,req,input,config)).rejects.toMatchObject({status:429});
+  });
   it('stores only hash, expires after 30 minutes and keeps token out of URL query',async()=>{
     const {link,token}=await deliver(),url=new URL(link),row=store.sql.prepare("SELECT *,key AS token_hash FROM auth_state WHERE kind='RESET'").get()!;
     expect(url.origin).toBe(config.siteOrigin);expect(url.pathname).toBe('/reset-password');expect(url.search).toBe('');

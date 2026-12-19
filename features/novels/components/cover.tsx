@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../../components/icons';
 import type { Novel } from '../types';
 
-export function Cover({ novel, className = '', eager = false, priority }: {
-  novel: Pick<Novel, 'title' | 'coverUrl' | 'sourceLanguage'>;
+export function Cover({ novel, image = 'cover', className = '', eager = false, priority }: {
+  novel: Pick<Novel, 'title' | 'coverUrl' | 'backgroundUrl' | 'sourceLanguage'>;
+  image?: 'cover' | 'background';
   className?: string;
   eager?: boolean;
   priority?: 'high' | 'low' | 'auto';
@@ -13,7 +14,7 @@ export function Cover({ novel, className = '', eager = false, priority }: {
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(eager);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const url = novel.coverUrl || '';
+  const url = (image === 'background' ? novel.backgroundUrl : novel.coverUrl) || '';
   const hasImage = Boolean(url && failedUrl !== url);
 
   useEffect(() => {
@@ -28,19 +29,19 @@ export function Cover({ novel, className = '', eager = false, priority }: {
     return () => observer.disconnect();
   }, [eager, visible]);
 
-  return <div ref={root} className={`cover ${className} ${hasImage ? 'cover-image' : ''}`}>
+  return <div ref={root} className={`cover ${image === 'background' ? 'cover-background' : ''} ${className} ${hasImage ? 'cover-image' : ''}`}>
     {hasImage ? (eager || visible) && <img
       src={url}
-      alt={`Bìa ${novel.title}`}
+      alt={`${image === 'background' ? 'Ảnh bìa' : 'Ảnh đại diện'} ${novel.title}`}
       decoding="async"
       loading={eager ? 'eager' : 'lazy'}
       fetchPriority={priority || (eager ? 'high' : 'auto')}
       onError={() => setFailedUrl(url)}
-    /> : <>
+    /> : image === 'cover' ? <>
       <span className="cover-label">GHIỀN AUDIO / {novel.sourceLanguage.toUpperCase()}</span>
       <span className="cover-title">{novel.title}</span>
       <span className="cover-line" />
       <span className="cover-footer"><Icon name="headphones" size={15} /> MỘT THẾ GIỚI ĐỂ LẮNG NGHE</span>
-    </>}
+    </> : null}
   </div>;
 }

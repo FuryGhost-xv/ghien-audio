@@ -42,8 +42,8 @@ describe('I-AUTH: SQLite transactions and real account logic', () => {
   it('rotates session on login and imports only guest completions/library/collections', async () => {
     seedUser(store.sql,USER_A,'LISTENER',await hashPassword('QA-password-2026')); seedUser(store.sql,USER_B);
     const previous=signIn(store.sql),guest='e'.repeat(64); runtime.cookies.set('ghien_listener',guest);
-    store.sql.prepare("INSERT INTO listening_completions VALUES(?,?,?)").run(guest,CHAPTER,'2026-02-01T00:00:00.000Z');
-    store.sql.prepare("INSERT INTO listening_completions VALUES(?,?,?)").run('account:'+USER_A,CHAPTER,'2026-03-01T00:00:00.000Z');
+    store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) VALUES(?,?,?)").run(guest,CHAPTER,'2026-02-01T00:00:00.000Z');
+    store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) VALUES(?,?,?)").run('account:'+USER_A,CHAPTER,'2026-03-01T00:00:00.000Z');
     store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run(guest,NOVEL,'follow');
     const list=await writeCollection(store.db,guest,{action:'create',name:'Nghe sau',novelId:NOVEL});
     await authAction(store.db,request('auth/login','POST'),'auth/login',{email:'a@example.invalid',password:'QA-password-2026',importGuest:true});

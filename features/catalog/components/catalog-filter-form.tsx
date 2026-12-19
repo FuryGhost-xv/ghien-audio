@@ -83,7 +83,7 @@ export function CatalogFilterForm({ initial, genres, onApply, compact = false, a
     </div>
     <div className="catalog-filter-actions">
       <button type="submit" className="button button-primary">{applyLabel}</button>
-      <button type="button" className="button button-secondary" onClick={() => setDraft(emptyFilters)}>Đặt lại</button>
+      <button type="button" className="button button-secondary" onClick={() => setDraft(emptyFilters)}>Xóa lựa chọn</button>
     </div>
   </form>;
 }

@@ -4,6 +4,12 @@ import type {Novel} from '../../features/novels/types';
 const base:Novel={id:'a',title:'Bình Minh',author:'Tác giả',description:'',sourceLanguage:'vi',genres:['Tiên hiệp','Phiêu lưu'],tags:[],status:'ONGOING',chapterCount:1000,audioChapterCount:1,totalDurationSeconds:1,listeningCount:0,followers:0};
 const stories=[{...base,id:'author',title:'Một truyện khác',author:'Bình Minh',listeningCount:99999},{...base,id:'partial',title:'Bình Minh Phương Xa',chapterCount:50,status:'COMPLETED'},base,{...base,id:'genre',title:'Truyện đơn thể loại',genres:['Tiên hiệp']},{...base,id:'upcoming',title:'Sắp ra mắt',audioChapterCount:0,audioReleaseStatus:'UPCOMING' as const}];
 describe('combined catalog filters',()=>{
+ it('keeps query bounds and empty URLs consistent for every search form',()=>{
+  expect(catalogFilterParams({...emptyFilters,query:'   '}).toString()).toBe('');
+  expect(catalogFilterParams({...emptyFilters,query:'  Bình Minh  '}).get('q')).toBe('Bình Minh');
+  expect(catalogFilterParams({...emptyFilters,query:'a'.repeat(301)}).get('q')).toHaveLength(300);
+  expect(parseCatalogFilters(new URLSearchParams('q='+'a'.repeat(301))).query).toHaveLength(300);
+ });
  it('ignores removed PAUSED filters in old URLs',()=>{const filters=parseCatalogFilters(new URLSearchParams('status=PAUSED&status=COMPLETED'));expect(filters.statuses).toEqual(['COMPLETED']);expect(catalogFilterParams(filters).getAll('status')).toEqual(['COMPLETED']);});
  it('normalizes Vietnamese and whitespace',()=>{expect(normalizeSearch('  ĐƯỜNG   SÁNG  ')).toBe('duong sang');});
  it('ranks exact title above prefix and author even with popular sorting',()=>{expect(filterCatalog(stories,{...emptyFilters,query:'binh minh',sort:'popular'}).map(n=>n.id)).toEqual(['a','partial','author']);});

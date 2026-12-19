@@ -1,4 +1,4 @@
-import type { Account } from '../types';
+import type { Account, AccountRole } from '../types';
 import { cookies } from 'next/headers';
 import { randomBytes, createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -10,6 +10,7 @@ import { hashPassword, verifyPassword } from './password-crypto';
 import {after} from 'next/server';
 import { mailConfiguration } from './mail-configuration';
 import { preparePasswordReset, deliverPasswordReset, resetPassword } from './password-reset';
+import { novelListeningCountSql } from '../../listening/server/listening-completions';
 export { AuthError } from './auth-error';
 export { hashPassword, verifyPassword } from './password-crypto';
 const email=z.string().trim().email('Email không hợp lệ.').max(254).transform(v=>v.toLowerCase());
@@ -26,7 +27,7 @@ export function requireSameOrigin(request:Request){
 export async function currentAccount(db:D1Database):Promise<Account|null>{
  const value=(await cookies()).get(SESSION)?.value;
  if(!value||!/^[a-f0-9]{64}$/.test(value))return null;
- const row=await db.prepare("SELECT u.id,u.email,u.name,u.created_at,u.role,u.member_badge,u.avatar_key,u.banner_key,u.bio FROM auth_state s JOIN users u ON u.id=s.user_id WHERE s.kind='SESSION' AND s.key=? AND s.expires_at>?").bind(digest(value),new Date().toISOString()).first<{id:string;email:string;name:string;created_at:string;role:'ADMIN'|'LISTENER';member_badge:string;avatar_key:string|null;banner_key:string|null;bio:string}>();
+ const row=await db.prepare("SELECT u.id,u.email,u.name,u.created_at,u.role,u.member_badge,u.avatar_key,u.banner_key,u.bio FROM auth_state s JOIN users u ON u.id=s.user_id WHERE s.kind='SESSION' AND s.key=? AND s.expires_at>?").bind(digest(value),new Date().toISOString()).first<{id:string;email:string;name:string;created_at:string;role:AccountRole;member_badge:string;avatar_key:string|null;banner_key:string|null;bio:string}>();
  return row?{id:row.id,email:row.email,name:row.name,createdAt:row.created_at,role:row.role,memberBadge:memberBadge(row.member_badge).id,avatarUrl:row.avatar_key?"/api/profile/media/"+row.avatar_key:null,bannerUrl:row.banner_key?"/api/profile/media/"+row.banner_key:null,bio:row.bio}:null;
 }
 export async function listenerIdentity(db:D1Database){
@@ -46,8 +47,10 @@ async function mergeGuest(db:D1Database,userId:string){
  const jar=await cookies(),guest=jar.get('ghien_listener')?.value;if(!guest||!/^[a-f0-9]{64}$/.test(guest))return;
  const actor='account:'+userId;
  await db.batch([
-  db.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) SELECT ?,chapter_id,completed_at FROM listening_completions WHERE listener=? ON CONFLICT(listener,chapter_id) DO UPDATE SET completed_at=MAX(listening_completions.completed_at,excluded.completed_at)").bind(actor,guest),
+   db.prepare("UPDATE listening_completions SET listener=? WHERE listener=? AND playback_id<>''").bind(actor,guest),
+   db.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) SELECT ?,chapter_id,completed_at FROM listening_completions WHERE listener=? AND playback_id='' ON CONFLICT(listener,chapter_id,playback_id) DO UPDATE SET completed_at=MAX(listening_completions.completed_at,excluded.completed_at)").bind(actor,guest),
   db.prepare('DELETE FROM listening_completions WHERE listener=?').bind(guest),
+   db.prepare(`UPDATE novels SET data=json_set(data,'$.listeningCount',${novelListeningCountSql})`),
   db.prepare("INSERT OR IGNORE INTO reader_items(id,listener,novel_id,kind) SELECT lower(hex(randomblob(16))),?,novel_id,kind FROM reader_items WHERE listener=? AND collection_id IS NULL").bind(actor,guest),
  ]);
  const lists=await db.prepare('SELECT id,name,name_key FROM collections WHERE listener=? ORDER BY created_at,id LIMIT 50').bind(guest).all<{id:string;name:string;name_key:string}>();
@@ -56,7 +59,6 @@ async function mergeGuest(db:D1Database,userId:string){
   if(!target){await db.prepare('INSERT OR IGNORE INTO collections(id,listener,name,name_key,created_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM collections WHERE listener=?)<50').bind(crypto.randomUUID(),actor,list.name,list.name_key,new Date().toISOString(),actor).run();target=await db.prepare('SELECT id FROM collections WHERE listener=? AND name_key=?').bind(actor,list.name_key).first<{id:string}>();}
   if(target)await db.prepare("INSERT OR IGNORE INTO reader_items(id,listener,novel_id,kind,collection_id) SELECT lower(hex(randomblob(16))),?,novel_id,'collection',? FROM reader_items WHERE collection_id=? AND novel_id NOT IN(SELECT novel_id FROM reader_items WHERE collection_id=?) LIMIT max(0,200-(SELECT COUNT(*) FROM reader_items WHERE collection_id=?))").bind(actor,target.id,list.id,target.id,target.id).run();
  }
- await db.prepare("UPDATE novels SET data=json_set(data,'$.listeningCount',(SELECT COUNT(DISTINCT p.listener) FROM listening_completions p JOIN chapters c ON c.id=p.chapter_id WHERE c.novel_id=novels.id AND json_extract(c.data,'$.status')='PUBLISHED'))").run();
  jar.set('ghien_listener',token(),{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:31536000});
 }
 export async function authAction(db:D1Database,request:Request,path:string,raw?:unknown){
@@ -92,7 +94,7 @@ export async function authAction(db:D1Database,request:Request,path:string,raw?:
   if(!result.meta.changes)throw new AuthError('Không thể tạo tài khoản với email này. Nếu đã đăng ký, hãy đăng nhập.',409);
   user={id:userId,email:input.email,name:'name' in input&&typeof input.name==='string'?input.name:'Người nghe',createdAt,role:'LISTENER'};
  }else{
-  const row=await db.prepare("SELECT id,email,name,password_hash,created_at,role FROM users WHERE email=?").bind(input.email).first<{id:string;email:string;name:string;password_hash:string;created_at:string;role:'ADMIN'|'LISTENER';avatar_key:string|null;banner_key:string|null;bio:string}>();
+  const row=await db.prepare("SELECT id,email,name,password_hash,created_at,role FROM users WHERE email=?").bind(input.email).first<{id:string;email:string;name:string;password_hash:string;created_at:string;role:AccountRole;avatar_key:string|null;banner_key:string|null;bio:string}>();
   // Equal KDF cost even for unknown emails avoids an account-existence timing shortcut.
   const dummy='scrypt$16384$8$5$00000000000000000000000000000000$'+ '00'.repeat(32);
   const valid=await verifyPassword(input.password,row?.password_hash||dummy);

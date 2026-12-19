@@ -4,6 +4,7 @@ const values = new Map<string, { data: unknown; expires: number }>();
 const pending = new Map<string, Promise<unknown>>();
 let generation = 0;
 export function isPublicResource(path: string) {
+  if (path === '/api/contact') return true;
   return /^\/api\/(catalog(?:\/all)?(?:\?|$)|rankings(?:\?|$)|novels\/[a-f0-9-]{36}(?:\?|$))/.test(path);
 }
 export function readPublicResource<T>(path: string): T | null {

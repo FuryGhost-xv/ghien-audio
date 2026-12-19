@@ -18,8 +18,8 @@ async function enforceLimits(db:D1Database,limits:Limit[]){
 }
 export async function preparePasswordReset(db:D1Database,request:Request,raw:unknown,config:MailConfiguration|null){
  const parsed=addressSchema.safeParse(raw);if(!parsed.success)throw new AuthError(parsed.error.issues[0]?.message||'Email không hợp lệ.');
- await enforceLimits(db,[bucket('request-ip',request.headers.get('cf-connecting-ip')||'unknown',900000,10),bucket('request-email',parsed.data.email,3600000,3),bucket('request-email-minute',parsed.data.email,60000,1)]);
  if(!config)throw new AuthError('Chức năng gửi email khôi phục đang được thiết lập. Vui lòng thử lại sau.',503);
+ await enforceLimits(db,[bucket('request-ip',request.headers.get('cf-connecting-ip')||'unknown',900000,10),bucket('request-email',parsed.data.email,3600000,3),bucket('request-email-minute',parsed.data.email,60000,1)]);
  return parsed.data.email;
 }
 export async function deliverPasswordReset(db:D1Database,address:string,config:MailConfiguration,send=sendPasswordResetEmail){

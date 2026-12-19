@@ -9,10 +9,12 @@ import { BrandMark, Icon, type IconName } from './icons';
 import { HeaderGenres } from '../features/catalog/components/header-genres';
 import { AccountMenu } from '../features/accounts/components/account-menu';
 import { SearchSuggestions } from '../features/catalog/components/search-suggestions';
+import { catalogFilterParams, emptyFilters } from '../features/catalog/domain/catalog-filters';
 import { GlobalPlayer } from '../features/listening/components/player';
 import { useResource } from '../shared/hooks/use-resource';
 import { FollowProvider } from '../features/library/components/follow-context';
 import { PlayerProvider } from '../features/listening/components/player-context';
+import { SiteFooter } from './site-footer';
 
 const nav: { href: string; label: string; icon: IconName }[] = [
   { href: '/', label: 'Trang chủ', icon: 'home' },
@@ -47,7 +49,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const isAdmin = pathname.startsWith('/admin');
   function search(event: FormEvent) {
     event.preventDefault();
-    router.push(`/search?q=${encodeURIComponent(query)}`);
+    const params = catalogFilterParams({ ...emptyFilters, query });
+    router.push('/search' + (params.size ? '?' + params : ''));
   }
   return (
     <PlayerProvider>
@@ -181,10 +184,7 @@ export function Shell({ children }: { children: ReactNode }) {
           >
             {children}
           </main>
-          <footer className="site-footer">
-            <span>ghiền audio.</span>
-            <p>Một câu chuyện hay. Một trải nghiệm nghe trọn vẹn.</p>
-          </footer>
+          <SiteFooter />
         </div>
       </div>
       <GlobalPlayer />

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { requireUser } from '../../accounts/server/require-user';
 import { AuthError } from '../../accounts/server/auth-error';
 import type { ReportPage } from '../types';
+import { auditChange } from '../../../server/admin-audit';
 
 const chapterId = z.string().uuid();
 const submission = z.object({
@@ -29,11 +30,17 @@ export async function submitChapterReport(db: D1Database, request: Request, raw?
 }
 
 /** Called only after admin authentication and same-origin validation. */
-export async function adminChapterReports(db: D1Database, request: Request, raw?: unknown): Promise<ReportPage | {message: string}> {
+export async function adminChapterReports(db: D1Database, request: Request, raw?: unknown, actor?: string): Promise<ReportPage | {message: string}> {
   if (request.method === 'POST') {
     const input = z.object({chapterId, slot: z.number().int().min(1).max(3), resolved: z.boolean()}).strict().parse(raw);
-    const result = await db.prepare('UPDATE chapter_reports SET resolved_at=? WHERE chapter_id=? AND slot=?')
-      .bind(input.resolved ? new Date().toISOString() : null, input.chapterId, input.slot).run();
+    const now = new Date().toISOString();
+    const update = db.prepare('UPDATE chapter_reports SET resolved_at=? WHERE chapter_id=? AND slot=?')
+      .bind(input.resolved ? now : null, input.chapterId, input.slot);
+    const result = actor ? (await db.batch([
+      update,
+      auditChange(db, actor, input.resolved ? 'report.resolve' : 'report.reopen', input.chapterId,
+        { after: { resolved: input.resolved, slot: input.slot } }, now, request),
+    ]))[0] : await update.run();
     if (!result.meta.changes) throw new AuthError('Không tìm thấy báo lỗi.', 404);
     return {message: input.resolved ? 'Đã đánh dấu xử lý.' : 'Đã mở lại báo lỗi.'};
   }

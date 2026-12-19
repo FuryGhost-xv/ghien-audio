@@ -1,5 +1,4 @@
 export type Novel = {
-  displayOnly?: boolean;
   isPreview?: boolean;
   audioReleaseStatus?: 'UPCOMING' | 'UPDATING';
   id: string;
@@ -9,6 +8,7 @@ export type Novel = {
   sourceLanguage: string;
   description: string;
   coverUrl?: string | null;
+  backgroundUrl?: string | null;
   genres: string[];
   tags: string[];
   status: string;
@@ -22,6 +22,8 @@ export type Novel = {
   updatedAt?: string;
   defaultVoiceId?: string | null;
 };
+export type ChapterVoice = { name: string; audioUrl: string; durationSeconds: number };
+
 export type Chapter = {
   id: string;
   novelId: string;
@@ -30,6 +32,8 @@ export type Chapter = {
   status: string;
   durationSeconds: number;
   audioUrl?: string | null;
+  voiceName?: string;
+  voices?: ChapterVoice[];
   publishedAt?: string | null;
 };
-export type NovelDetail = { novel: Novel; chapters: Chapter[]; displayOnly?: boolean };
+export type NovelDetail = { novel: Novel; chapters: Chapter[] };
