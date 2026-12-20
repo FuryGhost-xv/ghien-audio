@@ -6,13 +6,11 @@ import { Loading, Notice } from '../../../components/feedback';
 import { splitProductionText } from '../domain/text-chunks';
 import { AudioOutput } from './audio-output';
 import { readLocalDraft, saveLocalDraft, type LocalAudioDraft } from '../client/local-draft';
-import { defaultProductionVoice, productionSourceLanguages, productionVoices, speechProviderLabels } from '../types';
-import type { ProductionWorkspaceResponse, SpeechProvider, TranslationProvider } from '../types';
+import { defaultProductionVoice, productionSourceLanguages, productionVoices } from '../types';
+import type { ProductionWorkspaceResponse, TranslationProvider } from '../types';
 
 function emptyDraft(config: ProductionWorkspaceResponse): LocalAudioDraft {
-  const preferred = productionVoices.find(voice => voice.provider === 'speechify' && config.voiceProviders.speechify)
-    || productionVoices.find(voice => config.voiceProviders[voice.provider]) || defaultProductionVoice;
-  return { title: 'Audio của tôi', sourceLanguage: 'Tiếng Việt', sourceText: '', text: '', voice: preferred.id,
+  return { title: 'Audio của tôi', sourceLanguage: 'Tiếng Việt', sourceText: '', text: '', voice: defaultProductionVoice.id,
     provider: config.translationProviders.groq ? 'groq' : 'gemini' };
 }
 
@@ -40,6 +38,8 @@ function LocalStudio({ config }: { config: ProductionWorkspaceResponse }) {
   const [notice, setNotice] = useState<{ stage: 'translate' | 'audio' | 'local'; text: string; stopped?: boolean } | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const speech = draft?.speech;
+  const selectedVoice = productionVoices.find(voice => voice.id === draft?.voice) ?? defaultProductionVoice;
+  const speechifyReady = config.voiceProviders.speechify;
 
   useEffect(() => {
     let active = true;
@@ -74,8 +74,10 @@ function LocalStudio({ config }: { config: ProductionWorkspaceResponse }) {
         sourceText: draft.sourceText, sourceLanguage: draft.sourceLanguage, provider: draft.provider, parts: [],
       } };
     } else {
-      const resume = oldSpeech?.text === draft.text && oldSpeech.voice === draft.voice && oldSpeech.parts.length < parts.length;
-      next.speech = resume ? oldSpeech : { text: draft.text, voice: draft.voice, parts: [] };
+      const voice = selectedVoice.id;
+      const resume = oldSpeech?.text === draft.text && oldSpeech.voice === voice && oldSpeech.parts.length < parts.length;
+      next.voice = voice;
+      next.speech = resume ? oldSpeech : { text: draft.text, voice, parts: [] };
     }
     try {
       await persist(next);
@@ -84,7 +86,7 @@ function LocalStudio({ config }: { config: ProductionWorkspaceResponse }) {
         controller.signal.throwIfAborted();
         const response = await requestProduction(translating
           ? { action: 'translate', text: parts[index], sourceLanguage: draft.sourceLanguage, provider: draft.provider }
-          : { action: 'synthesize', text: parts[index], voice: draft.voice }, controller.signal);
+          : { action: 'synthesize', text: parts[index], voice: next.voice }, controller.signal);
         if (translating) {
           const result = await response.json() as { text: string };
           controller.signal.throwIfAborted();
@@ -118,8 +120,8 @@ function LocalStudio({ config }: { config: ProductionWorkspaceResponse }) {
 
   if (!draft) return notice ? <Notice>{notice.text} Hãy tải lại trang để thử lại.</Notice> : <Loading label="Đang đọc bản làm việc trên máy…" />;
   const directAudio = draft.sourceLanguage === 'Tiếng Việt';
-  const selectedVoice = productionVoices.find(voice => voice.id === draft.voice);
   const speechMatches = speech?.text === draft.text && speech.voice === draft.voice;
+  const currentSpeech = speechMatches && speech.voice === selectedVoice.id;
   const speechTotal = speech ? splitProductionText(speech.text, 1_000).length : 0;
   const audioComplete = Boolean(speechTotal && speech?.parts.length === speechTotal);
   const translationTotal = draft.translation ? splitProductionText(draft.translation.sourceText, 6_000).length : 0;
@@ -137,9 +139,7 @@ function LocalStudio({ config }: { config: ProductionWorkspaceResponse }) {
       <p>Không cần chọn truyện. Nhập văn bản, tạo audio rồi tải file MP3 về để đăng chương hoặc dùng ở nơi khác.</p>
       <p>Tiến độ và audio được lưu trên trình duyệt này khi bạn bấm Dịch hoặc Tạo audio. Dùng một tab để làm việc và tải file cần giữ về máy.</p>
       <details><summary>Dịch vụ và nơi lưu dữ liệu</summary>
-        <ul>{(['speechify', 'gemini', 'google', 'azure'] as const).map(service =>
-          <li key={service}>{speechProviderLabels[service]}: {config.voiceProviders[service] ? 'Đã có cấu hình' : 'Chưa cấu hình'}</li>)}</ul>
-        <p>Văn bản được gửi đến dịch vụ AI đã chọn để xử lý.</p>
+        <p>SpeechifyAI nhận văn bản để tạo giọng. Phần dịch gửi văn bản đến Qwen qua Groq hoặc Gemini theo lựa chọn.</p>
         <p>Bản làm việc thuộc tài khoản và trình duyệt hiện tại. Xóa dữ liệu trình duyệt hoặc đổi máy sẽ không mang theo bản này. Đóng tab sẽ dừng quá trình; mở lại để tiếp tục.</p>
         <a href="/licenses/lamejs/README.txt" target="_blank" rel="noreferrer">Giấy phép bộ mã hóa MP3</a>
       </details>
@@ -169,26 +169,21 @@ function LocalStudio({ config }: { config: ProductionWorkspaceResponse }) {
           placeholder="Nhập hoặc dán nội dung tiếng Việt để tạo audio…"
           onChange={event => setDraft({ ...draft, text: event.target.value, translation: undefined })} /></label>
         {translationIncomplete && !directAudio && <p className="cloud-admin-help">Mới dịch {draft.translation!.parts.length}/{translationTotal} đoạn. Tiếp tục dịch hoặc sửa nội dung trước khi tạo audio.</p>}
-        <div className="production-voice">
-          <label>Dịch vụ tạo giọng<select value={selectedVoice?.provider || ''} onChange={event => {
-            const service = event.target.value as SpeechProvider;
-            setDraft({ ...draft, voice: productionVoices.find(voice => voice.provider === service)!.id });
-          }}>{(['speechify', 'gemini', 'google', 'azure'] as const).map(service =>
-            <option key={service} value={service}>{speechProviderLabels[service]}{config.voiceProviders[service] ? '' : ' — chưa cấu hình'}</option>)}</select></label>
-          <label>Giọng tiếng Việt<select value={draft.voice} onChange={event => setDraft({ ...draft, voice: event.target.value })}>
-            {productionVoices.filter(voice => voice.provider === selectedVoice?.provider).map(voice => <option key={voice.id} value={voice.id}>{voice.label}</option>)}</select></label>
-        </div>
-        {selectedVoice && !config.voiceProviders[selectedVoice.provider] && <Notice kind="info">{speechProviderLabels[selectedVoice.provider]} chưa có cấu hình. Hãy chọn dịch vụ đã cấu hình.</Notice>}
+        <p className="cloud-admin-help">Tạo giọng bằng SpeechifyAI</p>
+        <label>Giọng tiếng Việt<select value={selectedVoice.id} onChange={event => setDraft({ ...draft, voice: event.target.value })}>
+          {productionVoices.map(voice => <option key={voice.id} value={voice.id}>{voice.label}</option>)}
+        </select></label>
+        {!speechifyReady && <Notice kind="info">SpeechifyAI chưa có cấu hình.</Notice>}
         {speech && !speechMatches && <p className="cloud-admin-help">Nội dung hoặc giọng đã đổi. Bấm Tạo audio để tạo bản mới.</p>}
-        <button className="button button-primary" disabled={!draft.text.trim() || !selectedVoice || !config.voiceProviders[selectedVoice.provider] || (!directAudio && translationIncomplete)} onClick={() => void run('audio')}>
+        <button className="button button-primary" disabled={!draft.text.trim() || !speechifyReady || (!directAudio && translationIncomplete)} onClick={() => void run('audio')}>
           {busy === 'audio' ? `Đang tạo audio ${speech?.parts.length || 0}/${speechTotal}…`
-            : speechMatches && !audioComplete && speech?.parts.length ? 'Tiếp tục tạo audio' : speechMatches && audioComplete ? 'Tạo lại audio' : 'Tạo audio'}</button>
+            : currentSpeech && !audioComplete && speech?.parts.length ? 'Tiếp tục tạo audio' : currentSpeech && audioComplete ? 'Tạo lại audio' : 'Tạo audio'}</button>
       </fieldset>
       {busy && <button className="button button-secondary" onClick={() => requestRef.current?.abort()}>Dừng xử lý</button>}
       {notice?.stage === 'audio' && <Notice kind={notice.stopped ? 'info' : undefined}>{notice.text}</Notice>}
       {notice?.stage === 'local' && <Notice>{notice.text}</Notice>}
       {!busy && Boolean(speech?.parts.length) && speechMatches && <div className="production-audio">
-        <strong>{audioComplete ? 'Audio hoàn tất' : `Audio chưa hoàn tất · ${speech!.parts.length}/${speechTotal} đoạn`} · {savedVoice?.label}</strong>
+        <strong>{audioComplete ? 'Audio hoàn tất' : `Audio chưa hoàn tất · ${speech!.parts.length}/${speechTotal} đoạn`} · {savedVoice?.label || 'Giọng cũ'}</strong>
         <AudioOutput parts={speech!.parts} fileName={fileName} complete={audioComplete} />
       </div>}
     </section>

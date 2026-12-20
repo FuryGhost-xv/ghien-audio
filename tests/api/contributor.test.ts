@@ -51,7 +51,7 @@ it('creates a novel with the signed-in owner and opens the independent studio', 
   const created = await send('admin/novels','POST',{title:'Tiêu đề',author:'',sourceLanguage:'vi'});
   expect(created.status).toBe(200);
   const { novel } = await created.json() as { novel:{id:string} };
-  expect(store.sql.prepare('SELECT owner_id,visible FROM novels WHERE id=?').get(novel.id)).toMatchObject({owner_id:USER_B,visible:0});
+  expect(store.sql.prepare('SELECT owner_id,status FROM novels WHERE id=?').get(novel.id)).toMatchObject({owner_id:USER_B,status:0});
   expect((await send('admin/novels/'+novel.id+'/chapters','POST',{id:crypto.randomUUID(),number:1,title:'Bản nháp',published:false,revision:0})).status).toBe(200);
 });
 
@@ -78,5 +78,5 @@ it('lets the admin edit other owners’ novels and restore a trashed novel as hi
   expect((await send('admin/novels/'+NOVEL+'/chapters')).status).toBe(404);
   expect(store.sql.prepare('SELECT id FROM chapters WHERE id=?').get(CHAPTER)?.id).toBe(CHAPTER);
   expect((await send(path,'POST',{revision:2,deleted:false})).status).toBe(200);
-  expect(store.sql.prepare('SELECT visible,deleted_at FROM novels WHERE id=?').get(NOVEL)).toMatchObject({visible:0,deleted_at:null});
+  expect(store.sql.prepare('SELECT status,deleted_at FROM novels WHERE id=?').get(NOVEL)).toMatchObject({status:0,deleted_at:null});
 });

@@ -139,7 +139,7 @@ export async function readAdminAudit(db: D1Database, request: Request): Promise<
   const page = Math.min(requestedPage, pages);
   if (!total) return { items: [], page, pages, total };
   const rows = await db.prepare(`SELECT a.id,${actor} AS actor,a.action,a.target,a.details,a.created_at AS time,a.ip_address AS ip,
-    CASE WHEN n.visible=1 THEN n.id END AS novelId,${title} AS novelTitle,${chapterTitle} AS chapterTitle,
+    CASE WHEN n.status=1 THEN n.id END AS novelId,${title} AS novelTitle,${chapterTitle} AS chapterTitle,
     json_extract(c.data,'$.number') AS chapterNumber, COALESCE(t.name,t.email) AS targetName
     ${from}${where} ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?`)
     .bind(...args, pageSize, (page - 1) * pageSize).all<Row>();

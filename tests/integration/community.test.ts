@@ -26,8 +26,8 @@ describe('I-PROFILE: authenticated changes and referenced media',()=>{
     await expect(memberBadgeAction(store.db,request('profile/badge','POST'),{badge:'invented'})).rejects.toThrow();
   });
   it('computes stats from actual storage and not supplied profile counts',async()=>{
-    store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run('account:'+USER_A,NOVEL,'follow');store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run('account:'+USER_A,NOVEL,'favorite');store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) VALUES(?,?,?)").run('account:'+USER_A,CHAPTER,new Date().toISOString());
-    await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,body:'Một bình luận'});
+    store.sql.prepare("INSERT INTO collection_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run('account:'+USER_A,NOVEL,'follow');store.sql.prepare("INSERT INTO collection_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run('account:'+USER_A,NOVEL,'favorite');store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) VALUES(?,?,?)").run('account:'+USER_A,CHAPTER,new Date().toISOString());
+    await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,comment:'Một bình luận'});
     expect((await profileAction(store.db,request('profile'))).stats).toEqual({following:1,saved:1,listened:1,comments:1});
   });
   it('uploads valid WebP, serves GET/HEAD, then blocks no-longer-referenced object',async()=>{
@@ -53,36 +53,36 @@ describe('I-PROFILE: authenticated changes and referenced media',()=>{
   });
 });
 describe('I-COMMENT: thread rules, ownership and optimistic editing',()=>{
-  it('creates a root, blocks immediate duplicate and validates visibility/body',async()=>{
-    await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,body:'  Nội dung  '});
-    expect(store.sql.prepare("SELECT body FROM comments").get()?.body).toBe('Nội dung');
-    await expect(commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,body:'quá sớm'})).rejects.toMatchObject({status:429});
-    await expect(commentsAction(store.db,request('comments','POST'),{action:'create',novelId:OTHER_NOVEL,body:'truyện ẩn'})).rejects.toMatchObject({status:404});
-    await expect(commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,body:' '})).rejects.toThrow();
-    expect((await commentsAction(store.db,request('comments?novelId='+NOVEL))).total).toBe(1);
+  it('creates a root, blocks immediate duplicate and validates visibility and comment text',async()=>{
+    await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,comment:'  Nội dung  '});
+    expect(store.sql.prepare("SELECT comment FROM comments").get()?.comment).toBe('Nội dung');
+    await expect(commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,comment:'quá sớm'})).rejects.toMatchObject({status:429});
+    await expect(commentsAction(store.db,request('comments','POST'),{action:'create',novelId:OTHER_NOVEL,comment:'truyện ẩn'})).rejects.toMatchObject({status:404});
+    await expect(commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,comment:' '})).rejects.toThrow();
+    expect(await commentsAction(store.db,request('comments?novelId='+NOVEL))).toMatchObject({total:1,items:[{comment:'Nội dung'}]});
   });
   it('allows one reply level, requires same story and leaves removed root placeholder',async()=>{
-    await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,body:'Gốc'});const root=String(store.sql.prepare("SELECT id FROM comments").get()?.id);
-    signIn(store.sql,USER_B);await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,parentId:root,body:'Trả lời'});
+    await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,comment:'Gốc'});const root=String(store.sql.prepare("SELECT id FROM comments").get()?.id);
+    signIn(store.sql,USER_B);await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,parentId:root,comment:'Trả lời'});
     const reply=String(store.sql.prepare("SELECT id FROM comments WHERE parent_id=?").get(root)?.id);
-    await expect(commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,parentId:reply,body:'Tầng hai'})).rejects.toMatchObject({status:404});
-    expect((await commentsAction(store.db,request(`comments?novelId=${NOVEL}&parentId=${root}`))).items).toHaveLength(1);
+    await expect(commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,parentId:reply,comment:'Tầng hai'})).rejects.toMatchObject({status:404});
+    expect((await commentsAction(store.db,request(`comments?novelId=${NOVEL}&parentId=${root}`))).items).toMatchObject([{comment:'Trả lời'}]);
     signIn(store.sql,USER_A);await commentsAction(store.db,request('comments','POST'),{action:'remove',id:root});
-    const read=await commentsAction(store.db,request('comments?novelId='+NOVEL));expect(read.items?.[0]).toMatchObject({deleted:true,body:'Bình luận đã được gỡ.',replyCount:1});
-    await expect(commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,parentId:root,body:'Gốc đã gỡ'})).rejects.toMatchObject({status:404});
+    const read=await commentsAction(store.db,request('comments?novelId='+NOVEL));expect(read.items?.[0]).toMatchObject({deleted:true,comment:'Bình luận đã được gỡ.',replyCount:1});
+    await expect(commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,parentId:root,comment:'Gốc đã gỡ'})).rejects.toMatchObject({status:404});
   });
   it('rejects another author, stale edit; author can undo own removal within five minutes',async()=>{
-    await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,body:'Ban đầu'});const row=store.sql.prepare("SELECT id,updated_at FROM comments").get()!,id=String(row.id);
-    signIn(store.sql,USER_B);await expect(commentsAction(store.db,request('comments','POST'),{action:'edit',id,body:'Khác',updatedAt:row.updated_at})).rejects.toMatchObject({status:404});
-    signIn(store.sql,USER_A);await expect(commentsAction(store.db,request('comments','POST'),{action:'edit',id,body:'Khác',updatedAt:'stale'})).rejects.toMatchObject({status:409});
-    await commentsAction(store.db,request('comments','POST'),{action:'edit',id,body:'Đã sửa',updatedAt:row.updated_at});expect(store.sql.prepare("SELECT body FROM comments").get()?.body).toBe('Đã sửa');
+    await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,comment:'Ban đầu'});const row=store.sql.prepare("SELECT id,updated_at FROM comments").get()!,id=String(row.id);
+    signIn(store.sql,USER_B);await expect(commentsAction(store.db,request('comments','POST'),{action:'edit',id,comment:'Khác',updatedAt:row.updated_at})).rejects.toMatchObject({status:404});
+    signIn(store.sql,USER_A);await expect(commentsAction(store.db,request('comments','POST'),{action:'edit',id,comment:'Khác',updatedAt:'stale'})).rejects.toMatchObject({status:409});
+    await commentsAction(store.db,request('comments','POST'),{action:'edit',id,comment:'Đã sửa',updatedAt:row.updated_at});expect(store.sql.prepare("SELECT comment FROM comments").get()?.comment).toBe('Đã sửa');
     expect((await commentsAction(store.db,request('comments','POST'),{action:'remove',id})).canUndo).toBe(true);
     await commentsAction(store.db,request('comments','POST'),{action:'restore',id});expect(store.sql.prepare("SELECT deleted_at FROM comments").get()?.deleted_at).toBeNull();
     await commentsAction(store.db,request('comments','POST'),{action:'remove',id});store.sql.prepare("UPDATE comments SET deleted_at=?").run(new Date(Date.now()-300001).toISOString());
     await expect(commentsAction(store.db,request('comments','POST'),{action:'restore',id})).rejects.toMatchObject({status:409});
   });
   it('admin moderation cannot be undone by author; mine list is account-private',async()=>{
-    await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,body:'Kiểm duyệt'});const id=String(store.sql.prepare("SELECT id FROM comments").get()?.id);
+    await commentsAction(store.db,request('comments','POST'),{action:'create',novelId:NOVEL,comment:'Kiểm duyệt'});const id=String(store.sql.prepare("SELECT id FROM comments").get()?.id);
     signIn(store.sql,USER_B);expect((await commentsAction(store.db,request('comments?mine=1'))).items).toEqual([]);
     store.sql.prepare("UPDATE users SET role='ADMIN' WHERE id=?").run(USER_B);await commentsAction(store.db,request('comments','POST'),{action:'remove',id});
     signIn(store.sql,USER_A);await expect(commentsAction(store.db,request('comments','POST'),{action:'restore',id})).rejects.toMatchObject({status:403});

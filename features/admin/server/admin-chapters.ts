@@ -108,7 +108,7 @@ export async function chapterManagement(db: D1Database, audio: R2Bucket, user: A
         before: old ? { ...old, audio: previous?.audio_key || null } : null,
         after: { ...data, audio: key || null },
       }, now, request),
-      db.prepare('SELECT data,visible,revision FROM novels WHERE id=?').bind(novelId),
+      db.prepare('SELECT data,status AS visible,revision FROM novels WHERE id=?').bind(novelId),
     ]);
   } catch (error) {
     if (/UNIQUE constraint|chapters_novel_number/i.test(String(error))) throw new AuthError('Số chương vừa được sử dụng. Hãy tải lại danh sách.', 409);

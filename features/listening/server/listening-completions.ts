@@ -11,7 +11,7 @@ export const novelListeningCountSql = `(SELECT COUNT(*) FROM listening_completio
 export async function recordListeningCompletion(db:D1Database,listener:string,raw:unknown) {
  const input=inputSchema.parse(raw),now=new Date().toISOString();
  const completedAt=input.completedAt&&input.completedAt<now?input.completedAt:now;
- const chapter=await db.prepare("SELECT c.id FROM chapters c JOIN novels n ON n.id=c.novel_id WHERE c.id=? AND c.novel_id=? AND n.visible=1 AND json_extract(c.data,'$.status')='PUBLISHED' AND c.audio_key<>''").bind(input.chapterId,input.novelId).first();
+ const chapter=await db.prepare("SELECT c.id FROM chapters c JOIN novels n ON n.id=c.novel_id WHERE c.id=? AND c.novel_id=? AND n.status=1 AND json_extract(c.data,'$.status')='PUBLISHED' AND c.audio_key<>''").bind(input.chapterId,input.novelId).first();
  if(!chapter)throw new AuthError('Chương không còn được xuất bản.',404);
  await db.batch([
   db.prepare(`INSERT INTO listening_completions(listener,chapter_id,completed_at,playback_id)

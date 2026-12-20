@@ -86,7 +86,7 @@ Tiến độ nghe dở lưu trong trình duyệt. Trình phát gửi lượt khi
 
 `coverUrl` là ảnh đại diện dọc (khuyến nghị 600 × 900, 2:3); `backgroundUrl` là ảnh bìa ngang (khuyến nghị 1600 × 900, 16:9). Thẻ truyện và poster dùng ảnh đại diện. Banner trang chủ và nền trang chi tiết dùng ảnh bìa; chưa có ảnh bìa thì dùng nền trung tính. Hai ô tải lên trong quản trị dùng chung `features/admin/components/novel-cover.tsx` và handler `features/admin/server/admin-covers.ts`, với endpoint `/api/admin/novels/:id/cover` hoặc `/background`. File JPG/PNG/WebP tối đa 8 MB được giữ nguyên; ảnh bìa mới phải có chiều rộng lớn hơn chiều cao.
 
-Khi sửa ảnh hoặc metadata, SQL `json_set` chỉ cập nhật các trường liên quan trên dữ liệu hiện tại trong D1. Không ghi lại toàn bộ JSON đã đọc trước đó. `revision` vẫn chặn hai lần chỉnh sửa truyện xung đột. Ghi lượt nghe không cần tăng revision. Các lượt theo dõi nằm riêng trong `reader_items`. Đồng bộ publisher chỉ cập nhật metadata được gửi, giữ trường riêng của web và các override của quản trị; tổng chương/thời lượng/lượt nghe được tính lại từ bảng nguồn trong cùng transaction khi đồng bộ chương.
+Khi sửa ảnh hoặc metadata, SQL `json_set` chỉ cập nhật các trường liên quan trên dữ liệu hiện tại trong D1. Không ghi lại toàn bộ JSON đã đọc trước đó. `revision` vẫn chặn hai lần chỉnh sửa truyện xung đột. Ghi lượt nghe không cần tăng revision. Các lượt theo dõi nằm riêng trong `collection_items`. Đồng bộ publisher chỉ cập nhật metadata được gửi, giữ trường riêng của web và các override của quản trị; tổng chương/thời lượng/lượt nghe được tính lại từ bảng nguồn trong cùng transaction khi đồng bộ chương.
 
 ## Hai luồng nội dung
 

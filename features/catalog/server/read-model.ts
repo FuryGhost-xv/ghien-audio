@@ -7,15 +7,15 @@ import type { CatalogData, HomeData } from '../types';
 import {filterCatalog,emptyFilters} from '../domain/catalog-filters';
 
 function publicNovelCount(db: D1Database) {
-  return db.prepare('SELECT COUNT(*) AS total FROM novels WHERE visible=1');
+  return db.prepare('SELECT COUNT(*) AS total FROM novels WHERE status=1');
 }
 
 function publicNovelPage(db: D1Database, limit: number, offset: number) {
-  return db.prepare("SELECT data FROM novels WHERE visible=1 ORDER BY json_extract(data,'$.updatedAt') DESC, id ASC LIMIT ? OFFSET ?").bind(limit, offset);
+  return db.prepare("SELECT data FROM novels WHERE status=1 ORDER BY json_extract(data,'$.updatedAt') DESC, id ASC LIMIT ? OFFSET ?").bind(limit, offset);
 }
 
 export function rankingStatement(db: D1Database, since: string) {
-  return db.prepare("SELECT n.data,COUNT(DISTINCT p.listener) AS listeners FROM novels n LEFT JOIN chapters c ON c.novel_id=n.id AND json_extract(c.data,'$.status')='PUBLISHED' LEFT JOIN listening_completions p ON p.chapter_id=c.id AND p.completed_at>=? WHERE n.visible=1 GROUP BY n.id ORDER BY listeners DESC,json_extract(n.data,'$.updatedAt') DESC,n.id ASC LIMIT 7").bind(since);
+  return db.prepare("SELECT n.data,COUNT(DISTINCT p.listener) AS listeners FROM novels n LEFT JOIN chapters c ON c.novel_id=n.id AND json_extract(c.data,'$.status')='PUBLISHED' LEFT JOIN listening_completions p ON p.chapter_id=c.id AND p.completed_at>=? WHERE n.status=1 GROUP BY n.id ORDER BY listeners DESC,json_extract(n.data,'$.updatedAt') DESC,n.id ASC LIMIT 7").bind(since);
 }
 
 export async function readCatalogPage(db: D1Database, requested: number) {
@@ -30,7 +30,7 @@ export function searchCatalog(catalog:CatalogData,query=''):CatalogData {
 }
 export async function readCatalog(db: D1Database, audio: R2Bucket, query = ''): Promise<CatalogData> {
   const [rows, home] = await Promise.all([
-    db.prepare('SELECT data FROM novels WHERE visible=1 ORDER BY rowid DESC').all<{ data: string }>(),
+    db.prepare('SELECT data FROM novels WHERE status=1 ORDER BY rowid DESC').all<{ data: string }>(),
     readHome(db, audio),
   ]);
   return searchCatalog({ homeRecent: home.config, novels: rows.results.map(novel) }, query);
@@ -43,7 +43,7 @@ export function readHomePage(db: D1Database, audio: R2Bucket): Promise<HomeData>
 async function readFreshHomePage(db: D1Database, audio: R2Bucket): Promise<HomeData> {
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const result = await db.batch([
-    db.prepare('SELECT data FROM novels WHERE visible=1 ORDER BY rowid DESC LIMIT 200'),
+    db.prepare('SELECT data FROM novels WHERE status=1 ORDER BY rowid DESC LIMIT 200'),
     publicNovelCount(db),
     publicNovelPage(db, CATALOG_PAGE_SIZE, 0),
     db.prepare("SELECT value FROM site_settings WHERE key='home_recent'"),

@@ -92,18 +92,18 @@ test('E-LIBRARY: follow, save, create list, choose stories, rename and delete th
 test('E-COMMENTS: create, reply, edit, remove and undo in the story and personal page', async ({ page, browser }, info) => {
   await register(page, info, 'comments');
   await page.goto(story);
-  const body = `Bình luận QA ${info.project.name}`;
-  await page.getByPlaceholder('Bạn nghĩ gì về câu chuyện này?').fill(body);
+  const commentText = `Bình luận QA ${info.project.name}`;
+  await page.getByPlaceholder('Bạn nghĩ gì về câu chuyện này?').fill(commentText);
   await page.getByRole('button', { name: 'Gửi bình luận', exact: true }).click();
   const item = page.locator('.comment-feed > .comment-item').first();
-  await expect(item.locator('.comment-body').first()).toHaveText(body);
+  await expect(item.locator('.comment-text').first()).toHaveText(commentText);
   await expect(item).toBeVisible();
   const replyContext = await browser.newContext({ baseURL: 'http://127.0.0.1:3011' });
   try {
     const replyPage = await replyContext.newPage();
     await register(replyPage, info, 'reply');
     await replyPage.goto(story);
-    const parent = replyPage.locator('.comment-item').filter({ has: replyPage.locator('.comment-body', { hasText: body }) }).first();
+    const parent = replyPage.locator('.comment-item').filter({ has: replyPage.locator('.comment-text', { hasText: commentText }) }).first();
     await parent.getByRole('button', { name: 'Trả lời', exact: true }).click();
     await parent.locator('form textarea').fill('Phản hồi QA');
     await parent.getByRole('button', { name: 'Gửi phản hồi', exact: true }).click();
@@ -115,15 +115,15 @@ test('E-COMMENTS: create, reply, edit, remove and undo in the story and personal
   await shot(page, info, 'comments');
   await item.locator('.comment-menu-trigger').first().click();
   await item.getByRole('menuitem', { name: 'Chỉnh sửa', exact: true }).click();
-  await item.getByLabel('Chỉnh sửa bình luận', { exact: true }).fill(body + ' đã sửa');
+  await item.getByLabel('Chỉnh sửa bình luận', { exact: true }).fill(commentText + ' đã sửa');
   await item.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
-  await expect(item.locator('.comment-body').first()).toHaveText(body + ' đã sửa');
+  await expect(item.locator('.comment-text').first()).toHaveText(commentText + ' đã sửa');
   await item.locator('.comment-menu-trigger').first().click();
   await item.getByRole('menuitem', { name: 'Gỡ bình luận', exact: true }).click();
   await page.getByRole('button', { name: 'Hoàn tác gỡ bình luận', exact: true }).click();
-  await expect(page.locator('.comment-body', { hasText: body + ' đã sửa' })).toBeVisible();
+  await expect(page.locator('.comment-text', { hasText: commentText + ' đã sửa' })).toBeVisible();
   await page.goto('/comments');
-  await expect(page.locator('.comment-body', { hasText: body + ' đã sửa' })).toBeVisible();
+  await expect(page.locator('.comment-text', { hasText: commentText + ' đã sửa' })).toBeVisible();
 });
 
 test('E-ADMIN: edit multi-genre metadata, upload MP3 and publish a chapter without local studio', async ({ page }, info) => {

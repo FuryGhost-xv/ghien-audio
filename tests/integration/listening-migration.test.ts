@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { AUDIO_KEY, CHAPTER, DRAFT, DRAFT_KEY, NOVEL, createDatabase, seedChapter, seedNovel } from '../support/storage';
+import { AUDIO_KEY, CHAPTER, DRAFT, DRAFT_KEY, NOVEL, createDatabase, novelData, seedChapter } from '../support/storage';
 
 it('preserves historical completions and counts published chapters individually after migration', () => {
   const { sql, close } = createDatabase(17);
   try {
-    seedNovel(sql);
+    sql.prepare('INSERT INTO novels(id,data) VALUES(?,?)').run(NOVEL, JSON.stringify(novelData()));
     seedChapter(sql);
     const second = crypto.randomUUID();
     seedChapter(sql, second, NOVEL, 'PUBLISHED', AUDIO_KEY, 2);

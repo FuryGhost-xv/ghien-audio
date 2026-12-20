@@ -56,13 +56,13 @@ export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,p
  if(path==='admin/dashboard'&&request.method==='GET'){
   if(!isAdmin){
    await ensureNovelOwners(db);
-   const rows=await db.prepare("SELECT data,visible,revision FROM novels WHERE owner_id=? AND deleted_at IS NULL ORDER BY json_extract(data,'$.updatedAt') DESC,id").bind(user.id).all<{data:string;visible:number;revision:number}>();
+   const rows=await db.prepare("SELECT data,status AS visible,revision FROM novels WHERE owner_id=? AND deleted_at IS NULL ORDER BY json_extract(data,'$.updatedAt') DESC,id").bind(user.id).all<{data:string;visible:number;revision:number}>();
    const novels=rows.results.map(r=>({...JSON.parse(r.data),visible:Boolean(r.visible),revision:r.revision}));
    return {user,novels,totals:{total:novels.length,visible:novels.filter(n=>n.visible).length},home:null,audit:[]};
   }
   const [rows,counts,audit]=await db.batch([
-   db.prepare("SELECT data,visible,revision,deleted_at FROM novels ORDER BY deleted_at IS NOT NULL,json_extract(data,'$.updatedAt') DESC,id"),
-   db.prepare('SELECT COUNT(*) AS total,SUM(visible) AS visible FROM novels WHERE deleted_at IS NULL'),
+   db.prepare("SELECT data,status AS visible,revision,deleted_at FROM novels ORDER BY deleted_at IS NOT NULL,json_extract(data,'$.updatedAt') DESC,id"),
+   db.prepare('SELECT COUNT(*) AS total,SUM(status) AS visible FROM novels WHERE deleted_at IS NULL'),
    db.prepare('SELECT action,target,created_at AS createdAt FROM admin_audit ORDER BY created_at DESC,id DESC LIMIT 20'),
   ]);
   const totals=(counts.results[0] as {total:number;visible:number|null}|undefined)??null;
@@ -75,7 +75,7 @@ export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,p
   const input=newNovel.parse(raw),id=crypto.randomUUID(),now=new Date().toISOString();
   const data={id,title:input.title,alternativeTitle:null,author:input.author,sourceLanguage:input.sourceLanguage,description:'',coverUrl:null,backgroundUrl:null,genres:[],tags:[],status:'ONGOING',audioReleaseStatus:'UPCOMING',chapterCount:0,audioChapterCount:0,totalDurationSeconds:0,listeningCount:0,followers:0,rightsStatus:'UNVERIFIED',voiceName:null,defaultVoiceId:null,updatedAt:now};
   await db.batch([
-   db.prepare('INSERT INTO novels(id,data,visible,revision,owner_id) VALUES(?,?,0,0,?)').bind(id,JSON.stringify(data),user.id),
+   db.prepare('INSERT INTO novels(id,data,status,revision,owner_id) VALUES(?,?,0,0,?)').bind(id,JSON.stringify(data),user.id),
    auditChange(db,user.id,'novel.create',id,{after:{...data,visible:false}},now,request)
   ]);
   return {novel:{...data,visible:false,revision:0},message:'Đã tạo truyện mới.'};
@@ -87,7 +87,7 @@ export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,p
   const input=z.object({revision:z.number().int().nonnegative(),deleted:z.boolean()}).strict().parse(raw);
   const now=new Date().toISOString();
   const [updated]=await db.batch([
-   db.prepare(`UPDATE novels SET visible=0,deleted_at=?,revision=revision+1 WHERE id=? AND revision=?
+   db.prepare(`UPDATE novels SET status=0,deleted_at=?,revision=revision+1 WHERE id=? AND revision=?
     AND (deleted_at IS NOT NULL)<>? AND EXISTS (SELECT 1 FROM users WHERE id=? AND role='ADMIN')`)
     .bind(input.deleted?now:null,novelId,input.revision,Number(input.deleted),user.id),
    auditChange(db,user.id,input.deleted?'novel.trash':'novel.restore',novelId,{before:{trashed:!input.deleted},after:{trashed:input.deleted,visible:false}},now,request),
@@ -125,9 +125,9 @@ export async function adminAction(db:D1Database,audio:R2Bucket,request:Request,p
    db.prepare(`UPDATE novels SET
     data=${entries.length ? `json_set(data,${setters})` : 'data'},
     admin_overrides=${entries.length ? `json_set(admin_overrides,${setters})` : 'admin_overrides'},
-    visible=?,revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL`).bind(...values,...values,input.visible?1:0,novelId,input.revision),
+    status=?,revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL`).bind(...values,...values,input.visible?1:0,novelId,input.revision),
    auditChange(db,user.id,'novel.save',novelId,{before:changedBefore,after:changedAfter},now,request),
-   db.prepare('SELECT data,visible,revision FROM novels WHERE id=?').bind(novelId),
+   db.prepare('SELECT data,status AS visible,revision FROM novels WHERE id=?').bind(novelId),
   ]);
   if(!saved[0].meta.changes)throw new AuthError('Truyện vừa được thay đổi. Hãy tải lại trước khi lưu.',409);
   const current=saved[2].results[0] as {data:string;visible:number;revision:number};

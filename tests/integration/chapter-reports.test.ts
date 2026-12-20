@@ -52,7 +52,7 @@ describe('Chapter reports: atomic bounded storage and moderation',()=>{
   store.sql.prepare("UPDATE chapters SET data=json_set(data,'$.status','DRAFT') WHERE id=?").run(CHAPTER);
   await expect(submitChapterReport(store.db,post(),input)).rejects.toMatchObject({status:404});
   store.sql.prepare("UPDATE chapters SET data=json_set(data,'$.status','UPCOMING') WHERE id=?").run(CHAPTER);
-  store.sql.exec('UPDATE novels SET visible=0');await expect(submitChapterReport(store.db,post(),input)).rejects.toMatchObject({status:404});
+  store.sql.exec('UPDATE novels SET status=0');await expect(submitChapterReport(store.db,post(),input)).rejects.toMatchObject({status:404});
   await expect(submitChapterReport(store.db,post(),{...input,chapterId:OTHER_NOVEL})).rejects.toMatchObject({status:404});expect(count()).toBe(0);
  });
  it('protects admin reads/updates and allows resolution with reopening',async()=>{

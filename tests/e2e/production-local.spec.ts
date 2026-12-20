@@ -7,7 +7,7 @@ import type { ProductionWorkspaceResponse } from '../../features/production/type
 let cookies: Awaited<ReturnType<BrowserContext['cookies']>>;
 const viewerId = '30000000-0000-4000-8000-000000000001';
 const config: ProductionWorkspaceResponse = {
-  viewerId, voiceProviders: { speechify: true, gemini: false, google: false, azure: false },
+  viewerId, voiceProviders: { speechify: true },
   translationProviders: { groq: true, gemini: false }, legacyProjects: [],
 };
 type Command = { action: string; text: string; voice?: string; provider?: string; sourceLanguage?: string };
@@ -234,7 +234,7 @@ test('E-LOCAL-CONFIG: missing keys disable processing while legacy audio remains
     sourceLanguage: 'Tiếng Việt', voice: 'cosyvoice', status: 'AUDIO_READY' as const, audioReady: true, durationSeconds: 1,
     translatedChunks: 0, totalChunks: 0, voicedParts: 1, totalParts: 1, lastError: '', createdAt: '', updatedAt: '' };
   const commands = await mockProduction(page, async (_input, route) => { await route.abort(); }, () => ({
-    ...config, voiceProviders: { speechify: false, gemini: false, google: false, azure: false },
+    ...config, voiceProviders: { speechify: false },
     translationProviders: { groq: false, gemini: false }, legacyProjects: [legacy],
   }));
   const wave = Buffer.from(createWaveFile([pcm(7)]));
@@ -245,8 +245,8 @@ test('E-LOCAL-CONFIG: missing keys disable processing while legacy audio remains
   });
   await openStudio(page);
   await page.getByRole('textbox', { name: 'Nội dung tiếng Việt', exact: true }).fill('Văn bản đã có tiếng Việt.');
-  await page.getByRole('combobox', { name: 'Dịch vụ tạo giọng', exact: true }).selectOption('speechify');
-  await expect(page.getByText('SpeechifyAI chưa có cấu hình. Hãy chọn dịch vụ đã cấu hình.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Dịch vụ tạo giọng', exact: true })).toHaveCount(0);
+  await expect(page.getByText('SpeechifyAI chưa có cấu hình.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tạo audio', exact: true })).toBeDisabled();
   await page.getByRole('radio', { name: 'Cần dịch sang tiếng Việt', exact: true }).check();
   await page.getByRole('textbox', { name: 'Văn bản nguồn', exact: true }).fill('Hello.');
@@ -418,4 +418,41 @@ test('E-LOCAL-MP3-RECOVERY: failed worker hides downloads and reload encodes sav
   await page.getByRole('tab', { name: 'Dịch & lồng giọng', exact: true }).click();
   await expectMp3(page, (await downloadAudio(page)).bytes, [2]);
   expect(commands).toHaveLength(1);
+});
+
+test('E-LOCAL-OLD-VOICE: a saved draft keeps its MP3 and starts new synthesis with SpeechifyAI', async ({ page }) => {
+  const commands = await mockProduction(page, async (_input, route) => {
+    await route.fulfill({ contentType: 'audio/pcm', body: Buffer.from(pcm(2)) });
+  });
+  await openStudio(page);
+  await page.evaluate(async ({ owner, bytes }) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('ghien-audio-local-studio', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('drafts', 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      tx.objectStore('drafts').put({
+        title: 'Bản cũ', sourceLanguage: 'Tiếng Việt', sourceText: '', text: 'Lời kể cũ.',
+        provider: 'groq', voice: 'gemini:Charon',
+        speech: { voice: 'gemini:Charon', text: 'Lời kể cũ.', parts: [new Blob([new Uint8Array(bytes)])] },
+      } satisfies LocalAudioDraft, owner);
+    });
+    db.close();
+  }, { owner: viewerId, bytes: Array.from(pcm(1)) });
+  await openStudio(page);
+  const voices = page.getByRole('combobox', { name: 'Giọng tiếng Việt', exact: true });
+  await expect(voices).toHaveValue('speechify:thanh-diep');
+  await expect(voices.locator('option')).toHaveCount(4);
+  await expect(page.getByRole('link', { name: 'Tải audio (.mp3)', exact: true })).toBeVisible();
+  expect((await readDraft(page))?.speech?.voice).toBe('gemini:Charon');
+  expect(commands).toEqual([]);
+
+  await page.getByRole('button', { name: 'Tạo audio', exact: true }).click();
+  await expect(page.getByText('Audio hoàn tất · Thanh Diệp · Nữ', { exact: true })).toBeVisible();
+  expect(commands).toEqual([{ action: 'synthesize', text: 'Lời kể cũ.', voice: 'speechify:thanh-diep' }]);
+  expect((await readDraft(page))?.speech?.voice).toBe('speechify:thanh-diep');
 });

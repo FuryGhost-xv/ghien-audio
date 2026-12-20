@@ -71,7 +71,7 @@ describe('I-ADMIN: role, revisions and audit atomicity',()=>{
     const batch = store.db.batch.bind(store.db);
     vi.spyOn(store.db, 'batch').mockImplementationOnce(async statements => {
       await recordListeningCompletion(store.db, 'account:' + USER_B, { novelId: NOVEL, chapterId: CHAPTER });
-      store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES(?,?,?,'follow')")
+      store.sql.prepare("INSERT INTO collection_items(id,listener,novel_id,kind) VALUES(?,?,?,'follow')")
         .run(crypto.randomUUID(), 'account:' + USER_B, NOVEL);
       return batch(statements);
     });
@@ -123,7 +123,7 @@ describe('I-ADMIN: role, revisions and audit atomicity',()=>{
     const created=await adminAction(store.db,storage.bucket,request('admin/novels','POST'),'admin/novels',{title:' Truyện mới ',author:'Tác giả mới',sourceLanguage:'Tiếng Trung'});
     if(!('novel' in created))throw new Error('Expected created novel response');
     expect(created.novel).toMatchObject({title:'Truyện mới',visible:false,revision:0,chapterCount:0});
-    expect(store.sql.prepare('SELECT visible FROM novels WHERE id=?').get(created.novel.id)?.visible).toBe(0);
+    expect(store.sql.prepare('SELECT status FROM novels WHERE id=?').get(created.novel.id)?.status).toBe(0);
     expect(store.sql.prepare('SELECT action FROM admin_audit WHERE target=?').get(created.novel.id)?.action).toBe('novel.create');
     const user=await requireAdmin(store.db),chapterId=crypto.randomUUID();
     const saved=await chapterManagement(store.db,storage.bucket,user,created.novel.id,'POST',{id:chapterId,revision:0,number:1,title:'Chương đầu',published:false});

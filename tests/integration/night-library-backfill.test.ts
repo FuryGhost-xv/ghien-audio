@@ -48,7 +48,7 @@ describe('night library one-time database backfill', () => {
 
   it('preserves later admin changes, visibility and removed chapters without recreating them', async () => {
     await backfillNightLibrary(store.db);
-    store.sql.prepare("UPDATE novels SET data=json_set(data,'$.title','Tên đã sửa','$.backgroundUrl','/new-background.webp'),visible=0,revision=2 WHERE id=?").run(libraryId);
+    store.sql.prepare("UPDATE novels SET data=json_set(data,'$.title','Tên đã sửa','$.backgroundUrl','/new-background.webp'),status=0,revision=2 WHERE id=?").run(libraryId);
     store.sql.prepare('DELETE FROM chapters WHERE id=?').run(chapterId(150));
     const changed = store.sql.prepare('SELECT * FROM novels WHERE id=?').get(libraryId);
     await backfillNightLibrary(store.db);
@@ -56,7 +56,7 @@ describe('night library one-time database backfill', () => {
     expect(store.sql.prepare('SELECT COUNT(*) AS n FROM chapters').get()?.n).toBe(149);
     await expect(readNovelDetail(store.db, libraryId)).rejects.toMatchObject({ status: 404 });
     expect((await readCatalogPage(store.db, 1)).total).toBe(0);
-    store.sql.prepare('UPDATE novels SET visible=1 WHERE id=?').run(libraryId);
+    store.sql.prepare('UPDATE novels SET status=1 WHERE id=?').run(libraryId);
     expect((await readNovelDetail(store.db, libraryId)).novel.title).toBe('Tên đã sửa');
   });
 

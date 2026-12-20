@@ -51,13 +51,13 @@ async function mergeGuest(db:D1Database,userId:string){
    db.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) SELECT ?,chapter_id,completed_at FROM listening_completions WHERE listener=? AND playback_id='' ON CONFLICT(listener,chapter_id,playback_id) DO UPDATE SET completed_at=MAX(listening_completions.completed_at,excluded.completed_at)").bind(actor,guest),
   db.prepare('DELETE FROM listening_completions WHERE listener=?').bind(guest),
    db.prepare(`UPDATE novels SET data=json_set(data,'$.listeningCount',${novelListeningCountSql})`),
-  db.prepare("INSERT OR IGNORE INTO reader_items(id,listener,novel_id,kind) SELECT lower(hex(randomblob(16))),?,novel_id,kind FROM reader_items WHERE listener=? AND collection_id IS NULL").bind(actor,guest),
+  db.prepare("INSERT OR IGNORE INTO collection_items(id,listener,novel_id,kind) SELECT lower(hex(randomblob(16))),?,novel_id,kind FROM collection_items WHERE listener=? AND collection_id IS NULL").bind(actor,guest),
  ]);
  const lists=await db.prepare('SELECT id,name,name_key FROM collections WHERE listener=? ORDER BY created_at,id LIMIT 50').bind(guest).all<{id:string;name:string;name_key:string}>();
  for(const list of lists.results){
   let target=await db.prepare('SELECT id FROM collections WHERE listener=? AND name_key=?').bind(actor,list.name_key).first<{id:string}>();
   if(!target){await db.prepare('INSERT OR IGNORE INTO collections(id,listener,name,name_key,created_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM collections WHERE listener=?)<50').bind(crypto.randomUUID(),actor,list.name,list.name_key,new Date().toISOString(),actor).run();target=await db.prepare('SELECT id FROM collections WHERE listener=? AND name_key=?').bind(actor,list.name_key).first<{id:string}>();}
-  if(target)await db.prepare("INSERT OR IGNORE INTO reader_items(id,listener,novel_id,kind,collection_id) SELECT lower(hex(randomblob(16))),?,novel_id,'collection',? FROM reader_items WHERE collection_id=? AND novel_id NOT IN(SELECT novel_id FROM reader_items WHERE collection_id=?) LIMIT max(0,200-(SELECT COUNT(*) FROM reader_items WHERE collection_id=?))").bind(actor,target.id,list.id,target.id,target.id).run();
+  if(target)await db.prepare("INSERT OR IGNORE INTO collection_items(id,listener,novel_id,kind,collection_id) SELECT lower(hex(randomblob(16))),?,novel_id,'collection',? FROM collection_items WHERE collection_id=? AND novel_id NOT IN(SELECT novel_id FROM collection_items WHERE collection_id=?) LIMIT max(0,200-(SELECT COUNT(*) FROM collection_items WHERE collection_id=?))").bind(actor,target.id,list.id,target.id,target.id).run();
  }
  jar.set('ghien_listener',token(),{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:31536000});
 }

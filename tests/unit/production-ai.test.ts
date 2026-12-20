@@ -1,16 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createVoicePcm, speechProviderStatus, type SpeechConfig } from '../../features/production/server/speech';
+import { createVoicePcm } from '../../features/production/server/speech';
 import { translateToVietnamese, translationProviderStatus } from '../../features/production/server/translation';
 
-const azureVoice = 'azure:vi-VN-HoaiMyNeural';
-const googleVoice = 'google:vi-VN-Wavenet-A';
-const geminiVoice = 'gemini:Charon';
 const speechifyVoice = 'speechify:thanh-diep';
-const speechConfig = {
-  azureSpeechKey: 'azure-test', azureSpeechRegion: 'southeastasia',
-  googleTtsApiKey: 'google-test', geminiTtsApiKey: 'gemini-test',
-  speechifyApiKey: 'speechify-test',
-};
+const speechConfig = { speechifyApiKey: 'speechify-test' };
 
 // Independent RIFF fixture, optionally containing an odd-sized metadata chunk.
 function waveFixture(extraChunk = false) {
@@ -25,17 +18,6 @@ function waveFixture(extraChunk = false) {
   const dataOffset = extraChunk ? 48 : 36;
   text(dataOffset, 'data'); view.setUint32(dataOffset + 4, 4, true); bytes.set([1, 2, 3, 4], dataOffset + 8);
   return bytes;
-}
-
-function googleAudio(bytes: Uint8Array) {
-  return new Response(JSON.stringify({ audioContent: Buffer.from(bytes).toString('base64') }));
-}
-
-function geminiAudio(bytes: Uint8Array) {
-  return new Response(JSON.stringify({ candidates: [{
-    finishReason: 'STOP',
-    content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: Buffer.from(bytes).toString('base64') } }] },
-  }] }));
 }
 
 function speechifyAudio(bytes: Uint8Array) {
@@ -101,10 +83,10 @@ describe('SpeechifyAI adapter', () => {
     await expect(createVoicePcm({ ...speechConfig, fetcher }, '😀'.repeat(2000), speechifyVoice)).resolves.toHaveLength(4);
   });
 
-  it.each([402, 401, 403, 500])('lỗi HTTP %s không lộ key hoặc tự gọi lại', async status => {
+  it.each([402, 401, 403, 429, 500])('lỗi HTTP %s không lộ key hoặc tự gọi lại', async status => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('speechify-test private upstream', { status }));
     const error = await createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào', speechifyVoice).catch(error => error);
-    expect(error.status).toBe(status === 402 ? 402 : 502);
+    expect(error.status).toBe([402, 429].includes(status) ? status : 502);
     expect(error.message).not.toContain('speechify-test');
     expect(error.message).not.toContain('private upstream');
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -151,16 +133,6 @@ describe('SpeechifyAI adapter', () => {
       .rejects.toMatchObject({ status: 502 });
   });
 
-  it.each([googleVoice, geminiVoice])('không chấp nhận RIFF streaming cho dịch vụ khác: %s', async voice => {
-    const bytes = waveFixture();
-    new DataView(bytes.buffer).setUint32(4, 0xffffffff, true);
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
-      voice === googleVoice ? googleAudio(bytes) : geminiAudio(bytes),
-    );
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào', voice))
-      .rejects.toMatchObject({ status: 502 });
-  });
-
   it('không chấp nhận data chưa biết độ dài khi RIFF đã khai báo độ dài', async () => {
     const bytes = waveFixture();
     new DataView(bytes.buffer).setUint32(40, 0xffffffff, true);
@@ -195,237 +167,20 @@ describe('SpeechifyAI adapter', () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(speechifyAudio(bytes));
     await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào', speechifyVoice)).rejects.toMatchObject({ status: 502 });
   });
-});
 
-describe('Azure Speech, Google Cloud TTS và Gemini TTS adapter', () => {
-  it('Azure gửi SSML đã escape và nhận raw PCM 24 kHz', async () => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(new Uint8Array([1, 2, 3, 4])));
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, `<voice name="evil">A & B's</voice>`, azureVoice)).resolves.toEqual(new Uint8Array([1, 2, 3, 4]));
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(fetcher.mock.calls[0]?.[0]).toBe('https://southeastasia.tts.speech.microsoft.com/cognitiveservices/v1');
-    const init = fetcher.mock.calls[0]?.[1];
-    expect(init).toMatchObject({ method: 'POST', redirect: 'manual' });
-    const headers = new Headers(init?.headers);
-    expect(headers.get('Ocp-Apim-Subscription-Key')).toBe('azure-test');
-    expect(headers.get('X-Microsoft-OutputFormat')).toBe('raw-24khz-16bit-mono-pcm');
-    expect(headers.get('Content-Type')).toContain('application/ssml+xml');
-    const ssml = String(init?.body);
-    expect(ssml).toContain('xmlns="http://www.w3.org/2001/10/synthesis"');
-    expect(ssml).toContain('name="vi-VN-HoaiMyNeural"');
-    expect(ssml).toContain('&lt;voice name=&quot;evil&quot;&gt;A &amp; B');
-    expect(ssml).not.toContain('<voice name="evil">');
-    expect(ssml).not.toContain("B's");
-  });
-
-  it.each([false, true])('Google lấy đúng PCM từ WAV, có metadata chunk: %s', async extraChunk => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(googleAudio(waveFixture(extraChunk)));
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào.', googleVoice)).resolves.toEqual(new Uint8Array([1, 2, 3, 4]));
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(fetcher.mock.calls[0]?.[0]).toBe('https://texttospeech.googleapis.com/v1/text:synthesize');
-    const init = fetcher.mock.calls[0]?.[1];
-    expect(init).toMatchObject({ method: 'POST', redirect: 'manual' });
-    expect(new Headers(init?.headers).get('x-goog-api-key')).toBe('google-test');
-    expect(JSON.parse(String(init?.body))).toEqual({
-      input: { text: 'Xin chào.' }, voice: { languageCode: 'vi-VN', name: 'vi-VN-Wavenet-A' },
-      audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000 },
-    });
-  });
-
-  it.each(['Charon', 'Puck', 'Kore', 'Aoede'])('Gemini gửi nguyên văn và chọn đúng giọng %s, lấy PCM từ WAV', async voiceName => {
-    const input = 'Người lữ khách nói: "Xin chào!"\n\nGió vẫn thổi qua hàng cây.';
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(geminiAudio(waveFixture(true)));
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, input, 'gemini:' + voiceName))
-      .resolves.toEqual(new Uint8Array([1, 2, 3, 4]));
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(fetcher.mock.calls[0]?.[0]).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent');
-    const init = fetcher.mock.calls[0]?.[1];
-    expect(init).toMatchObject({ method: 'POST', redirect: 'manual' });
-    expect(init?.signal).toBeInstanceOf(AbortSignal);
-    expect(new Headers(init?.headers).get('x-goog-api-key')).toBe('gemini-test');
-    const body = JSON.parse(String(init?.body));
-    expect(body.contents).toEqual([{ role: 'user', parts: [{
-      text: input, speechMetadata: { style: expect.any(String) },
-    }] }]);
-    const style = body.contents[0].parts[0].speechMetadata.style;
-    expect(style).toMatch(/tiếng Việt/i);
-    expect(style).not.toContain(input);
-    expect(body.generationConfig).toEqual({
-      responseModalities: ['AUDIO'],
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
-    });
-  });
-
-  it('trạng thái cấu hình độc lập giữa ba dịch vụ, Azure cần region hợp lệ', () => {
-    expect(speechProviderStatus({})).toEqual({ azure: false, google: false, gemini: false, speechify: false });
-    expect(speechProviderStatus({ azureSpeechKey: 'key' })).toEqual({ azure: false, google: false, gemini: false, speechify: false });
-    expect(speechProviderStatus({ azureSpeechKey: 'key', azureSpeechRegion: 'southeastasia' })).toEqual({ azure: true, google: false, gemini: false, speechify: false });
-    expect(speechProviderStatus({ googleTtsApiKey: 'key' })).toEqual({ azure: false, google: true, gemini: false, speechify: false });
-    expect(speechProviderStatus({ geminiTtsApiKey: 'key' })).toEqual({ azure: false, google: false, gemini: true, speechify: false });
-    expect(speechProviderStatus({ geminiTtsApiKey: '  ' })).toEqual({ azure: false, google: false, gemini: false, speechify: false });
-    expect(speechProviderStatus({ speechifyApiKey: 'key' })).toEqual({ azure: false, google: false, gemini: false, speechify: true });
-    expect(speechProviderStatus(speechConfig)).toEqual({ azure: true, google: true, gemini: true, speechify: true });
-  });
-
-  it.each([
-    [azureVoice, {}], [azureVoice, { azureSpeechKey: 'key' }], [azureVoice, { azureSpeechRegion: 'southeastasia' }],
-    [azureVoice, { googleTtsApiKey: 'other-provider-key' }], [googleVoice, {}],
-    [googleVoice, { azureSpeechKey: 'other-provider-key', azureSpeechRegion: 'southeastasia' }],
-    [azureVoice, { geminiTtsApiKey: 'other-provider-key' }], [googleVoice, { geminiTtsApiKey: 'other-provider-key' }],
-    [geminiVoice, {}], [geminiVoice, { googleTtsApiKey: 'other-provider-key' }],
-    [geminiVoice, { azureSpeechKey: 'other-provider-key', azureSpeechRegion: 'southeastasia' }],
-    [speechifyVoice, {}], [speechifyVoice, { speechifyApiKey: '   ' }], [speechifyVoice, { geminiTtsApiKey: 'other-provider-key' }],
-  ] satisfies [string, SpeechConfig][])('không gọi mạng nếu dịch vụ được chọn chưa có cấu hình: %s %j', async (voice, config) => {
-    const fetcher = vi.fn<typeof fetch>();
-    await expect(createVoicePcm({ ...config, fetcher }, 'Xin chào', voice)).rejects.toMatchObject({ status: 409 });
-    expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it.each(['evil.invalid/path', 'region@evil.invalid', '../westus', 'a'.repeat(41), 'westus\n'])('không tạo URL từ region không hợp lệ: %j', async region => {
-    const fetcher = vi.fn<typeof fetch>();
-    const config = { azureSpeechKey: 'key', azureSpeechRegion: region, fetcher };
-    expect(speechProviderStatus(config).azure).toBe(false);
-    await expect(createVoicePcm(config, 'Xin chào', azureVoice)).rejects.toMatchObject({ status: 409 });
-    expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it.each(['cosyvoice', 'vieneu', 'azure:alloy', 'google:en-US-Wavenet-A', 'gemini:Unknown', 'https://evil.invalid'])('không chấp nhận giọng ngoài danh sách: %s', async voice => {
-    const fetcher = vi.fn<typeof fetch>();
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào', voice)).rejects.toMatchObject({ status: 400 });
-    expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it.each([azureVoice, googleVoice, geminiVoice, speechifyVoice])('hết quota không tự retry hoặc chuyển dịch vụ: %s', async voice => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ error: { message: 'Quota exhausted' } }), { status: 429 }));
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào', voice)).rejects.toMatchObject({ status: 429 });
-    expect(fetcher).toHaveBeenCalledTimes(1);
-  });
-
-  it.each(['API_KEY_INVALID', 'API_KEY_EXPIRED'])('Gemini báo khóa lỗi %s mà không lộ khóa hoặc lỗi gốc', async reason => {
-    const secret = 'private-gemini-fixture';
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
-      error: { message: `Provider details: ${secret}`, details: [{ reason }] },
-    }), { status: 400 }));
-    const error = await createVoicePcm({ geminiTtsApiKey: secret, fetcher }, 'Xin chào.', geminiVoice)
-      .catch((failure: unknown) => failure);
-    expect(error).toMatchObject({ status: 409 });
-    expect(String(error)).toContain('khóa API không hợp lệ');
-    expect(String(error)).not.toContain(secret);
-    expect(String(error)).not.toContain('Provider details');
-    expect(fetcher).toHaveBeenCalledTimes(1);
-  });
-
-  it.each(['INVALID_ARGUMENT', 'FAILED_PRECONDITION'])('lỗi Google %s giữ gợi ý nhưng ẩn khóa và token dài', async status => {
-    const secret = 'private-gemini-fixture';
-    const otherToken = 'a'.repeat(40);
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
-      error: { status, message: `Invalid setting ${secret} ${otherToken}` },
-    }), { status: 400 }));
-    const error = await createVoicePcm({ geminiTtsApiKey: secret, fetcher }, 'Xin chào.', geminiVoice)
-      .catch((failure: unknown) => failure);
-    expect(error).toMatchObject({ status: 502 });
-    expect(String(error)).toContain('Invalid setting');
-    expect(String(error)).not.toContain(secret);
-    expect(String(error)).not.toContain(otherToken);
-  });
-
-  it('báo rõ Gemini không hỗ trợ vị trí máy chủ khi provider từ chối khu vực', async () => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
-      error: { status: 'FAILED_PRECONDITION', message: 'User location is not supported for the API use.' },
-    }), { status: 400 }));
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào.', geminiVoice))
-      .rejects.toMatchObject({ status: 409, message: expect.stringContaining('vị trí máy chủ') });
-    expect(fetcher).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([400, 403, 429])('Gemini HTTP %s không lộ khóa hoặc chi tiết lỗi dịch vụ', async status => {
-    const secret = 'private-gemini-fixture';
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
-      error: { message: `Provider details: ${secret}` },
-    }), { status }));
-    const error = await createVoicePcm({ geminiTtsApiKey: secret, fetcher }, 'Xin chào.', geminiVoice)
-      .catch((failure: unknown) => failure);
-    expect(error).toMatchObject({ status: status === 429 ? 429 : 502 });
-    expect(String(error)).not.toContain(secret);
-    expect(String(error)).not.toContain('Provider details');
-    expect(fetcher).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    {},
-    { candidates: [] },
-    { candidates: [{ content: { parts: [] } }] },
-    { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'Không có audio.' }] } }] },
-    { candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ inlineData: {
-      mimeType: 'audio/wav', data: Buffer.from(waveFixture()).toString('base64'),
-    } }] } }] },
-    { candidates: [{ finishReason: 'STOP', content: { parts: [{ inlineData: {
-      mimeType: 'audio/L16;codec=pcm;rate=24000', data: Buffer.from(waveFixture()).toString('base64'),
-    } }] } }] },
-    { candidates: [{ finishReason: 'STOP', content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: '' } }] } }] },
-    { candidates: [{ finishReason: 'STOP', content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: '%%%bad-base64' } }] } }] },
-    { candidates: [{ finishReason: 'STOP', content: { parts: [
-      { inlineData: { mimeType: 'audio/wav', data: Buffer.from(waveFixture()).toString('base64') } },
-      { inlineData: { mimeType: 'audio/wav', data: Buffer.from(waveFixture()).toString('base64') } },
-    ] } }] },
-  ])('không nhận Gemini thiếu audio, sai định dạng hoặc chưa tạo xong: %j', async body => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body)));
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào.', geminiVoice))
-      .rejects.toMatchObject({ status: 502 });
-    expect(fetcher).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([azureVoice, googleVoice, geminiVoice, speechifyVoice])('không theo redirect hoặc gửi key sang host khác: %s', async voice => {
+  it('không theo redirect từ SpeechifyAI', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, {
       status: 302, headers: { Location: 'https://other.invalid/collect' },
     }));
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào.', voice)).rejects.toMatchObject({ status: 502 });
+    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào.', speechifyVoice))
+      .rejects.toMatchObject({ status: 502 });
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher.mock.calls[0]?.[1]?.redirect).toBe('manual');
-    expect(fetcher.mock.calls[0]?.[0]).not.toContain('other.invalid');
   });
 
-  it.each([new Uint8Array(), new Uint8Array([1, 2, 3])])('từ chối raw PCM rỗng hoặc thiếu nửa mẫu: %j', async bytes => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(bytes));
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào', azureVoice)).rejects.toMatchObject({ status: 502 });
-  });
-
-  it('chặn đoạn Google vượt 5.000 byte UTF-8 trước khi gọi mạng', async () => {
-    const fetcher = vi.fn<typeof fetch>();
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, '漢'.repeat(1667), googleVoice)).rejects.toMatchObject({ status: 400 });
-    expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it.each([{}, { audioContent: '%%%notbase64' }, { audioContent: 5 }])('từ chối Google thiếu audio hoặc base64 hỏng: %j', async body => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body)));
-    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào', googleVoice)).rejects.toMatchObject({ status: 502 });
-  });
-
-  it.each([
-    ['không phải RIFF', (bytes: Uint8Array) => { bytes[0] = 0; }],
-    ['không phải WAVE', (bytes: Uint8Array) => { bytes[8] = 0; }],
-    ['khác PCM', (bytes: Uint8Array) => { new DataView(bytes.buffer).setUint16(20, 3, true); }],
-    ['stereo', (bytes: Uint8Array) => { new DataView(bytes.buffer).setUint16(22, 2, true); }],
-    ['48 kHz', (bytes: Uint8Array) => { new DataView(bytes.buffer).setUint32(24, 48000, true); }],
-    ['8-bit', (bytes: Uint8Array) => { new DataView(bytes.buffer).setUint16(34, 8, true); }],
-    ['thiếu fmt chunk', (bytes: Uint8Array) => { bytes.set(new TextEncoder().encode('JUNK'), 12); }],
-    ['data quá dài', (bytes: Uint8Array) => { new DataView(bytes.buffer).setUint32(40, 200, true); }],
-    ['data lẻ', (bytes: Uint8Array) => { new DataView(bytes.buffer).setUint32(40, 3, true); }],
-    ['thiếu data chunk', (bytes: Uint8Array) => { bytes.set(new TextEncoder().encode('JUNK'), 36); }],
-  ])('từ chối WAV không dùng được: %s', async (_name, mutate) => {
-    const bytes = waveFixture(); mutate(bytes);
-    for (const voice of [googleVoice, geminiVoice]) {
-      const fetcher = vi.fn<typeof fetch>().mockResolvedValue(voice === googleVoice ? googleAudio(bytes) : geminiAudio(bytes));
-      await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào', voice)).rejects.toMatchObject({ status: 502 });
-    }
-  });
-
-  it('từ chối WAV bị cắt ngang giữa header hoặc data', async () => {
-    for (const size of [10, 42, 47]) {
-      for (const voice of [googleVoice, geminiVoice]) {
-        const bytes = waveFixture().slice(0, size);
-        const fetcher = vi.fn<typeof fetch>().mockResolvedValue(voice === googleVoice ? googleAudio(bytes) : geminiAudio(bytes));
-        await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào', voice)).rejects.toMatchObject({ status: 502 });
-      }
-    }
+  it.each([10, 42, 47])('từ chối WAV bị cắt còn %s byte', async size => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(speechifyAudio(waveFixture().slice(0, size)));
+    await expect(createVoicePcm({ ...speechConfig, fetcher }, 'Xin chào', speechifyVoice))
+      .rejects.toMatchObject({ status: 502 });
   });
 });

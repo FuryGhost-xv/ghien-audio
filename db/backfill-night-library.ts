@@ -26,8 +26,8 @@ export async function backfillNightLibrary(db: D1Database): Promise<void> {
   // D1 batches are atomic. Guard every insert so concurrent initialization is also a no-op.
   // An unexpected ID/number collision rolls back the batch instead of overwriting data.
   await db.batch([
-    db.prepare(`INSERT INTO novels(id,data,visible,revision)
-      SELECT ?,?,1,1 WHERE NOT EXISTS(SELECT 1 FROM site_settings WHERE key=?)`)
+    db.prepare(`INSERT INTO novels(id,data,revision)
+      SELECT ?,?,1 WHERE NOT EXISTS(SELECT 1 FROM site_settings WHERE key=?)`)
       .bind(novelId, JSON.stringify(novel), marker),
     db.prepare(`WITH RECURSIVE numbers(n) AS (
         VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<150

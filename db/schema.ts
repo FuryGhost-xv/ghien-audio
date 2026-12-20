@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { sqliteTable, text, integer, index, primaryKey, uniqueIndex, check, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
-export const novels = sqliteTable('novels', { id: text('id').primaryKey(), data: text('data').notNull(),visible:integer('visible').notNull().default(1),adminOverrides:text('admin_overrides').notNull().default('{}'),revision:integer('revision').notNull().default(0),
+export const novels = sqliteTable('novels', { id: text('id').primaryKey(), data: text('data').notNull(), name: text('name').generatedAlwaysAs(() => sql`json_extract(data, '$.title')`, { mode: 'virtual' }),status:integer('status').notNull().default(1),adminOverrides:text('admin_overrides').notNull().default('{}'),revision:integer('revision').notNull().default(0),
   ownerId: text('owner_id').references((): AnySQLiteColumn => users.id, { onDelete: 'set null' }),
   deletedAt: text('deleted_at'),
 }, table => [index('novels_owner').on(table.ownerId).where(sql`${table.ownerId} IS NOT NULL`)]);
@@ -22,6 +22,16 @@ export const users = sqliteTable('users', {
  avatarKey:text('avatar_key'),bannerKey:text('banner_key'),bio:text('bio').notNull().default(''),
  memberBadge:text('member_badge').notNull().default('newbie'),role:text('role').notNull().default('LISTENER'),passwordHash: text('password_hash').notNull(), createdAt: text('created_at').notNull(),
 }, table => [uniqueIndex('users_email').on(table.email)]);
+export const novelRatings = sqliteTable('novel_ratings', {
+  novelId: text('novel_id').notNull().references(() => novels.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  score: integer('score').notNull(),
+}, table => [
+  primaryKey({ columns: [table.novelId, table.userId] }),
+  check('novel_ratings_score', sql`typeof(${table.score}) = 'integer' AND ${table.score} BETWEEN 1 AND 5`),
+  index('novel_ratings_user').on(table.userId),
+]);
+
 export const siteSettings=sqliteTable('site_settings',{
  key:text('key').primaryKey(),value:text('value').notNull(),revision:integer('revision').notNull().default(1),updatedAt:text('updated_at').notNull(),
 });
@@ -34,7 +44,7 @@ export const adminAudit=sqliteTable('admin_audit',{
 export const comments=sqliteTable('comments',{
  id:text('id').primaryKey(),novelId:text('novel_id').references(()=>novels.id,{onDelete:'cascade'}),userId:text('user_id').references(()=>users.id,{onDelete:'cascade'}),
  parentId:text('parent_id').references(():AnySQLiteColumn=>comments.id,{onDelete:'cascade'}),
- body:text('body').notNull(),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),deletedAt:text('deleted_at'),deletedBy:text('deleted_by'),
+ comment:text('comment').notNull(),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),deletedAt:text('deleted_at'),deletedBy:text('deleted_by'),
 },table=>[index('comments_novel_time').on(table.novelId,table.createdAt),index('comments_user_time').on(table.userId,table.createdAt),index('comments_parent_time').on(table.parentId,table.createdAt)]);
 
 // Compact storage: typed authentication state, library items and completed chapters.
@@ -45,7 +55,7 @@ export const authState = sqliteTable('auth_state', {
  primaryKey({columns:[table.kind,table.key]}),index('auth_state_expiry').on(table.expiresAt),index('auth_state_user').on(table.kind,table.userId),
  check('auth_state_shape',sql`(${table.kind} IN ('SESSION','RESET') AND ${table.userId} IS NOT NULL AND ${table.count} IS NULL) OR (${table.kind}='LIMIT' AND ${table.userId} IS NULL AND ${table.count}>=1)`),
 ]);
-export const readerItems = sqliteTable('reader_items', {
+export const collectionItems = sqliteTable('collection_items', {
  id:text('id').primaryKey(),listener:text('listener').notNull(),novelId:text('novel_id').notNull().references(()=>novels.id,{onDelete:'cascade'}),
  kind:text('kind').notNull(),collectionId:text('collection_id').references(()=>collections.id,{onDelete:'cascade'}),
 },table=>[

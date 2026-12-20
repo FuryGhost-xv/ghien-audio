@@ -36,4 +36,11 @@ export type Chapter = {
   voices?: ChapterVoice[];
   publishedAt?: string | null;
 };
+export type NovelRating = {
+  average: number | null;
+  count: number;
+  myScore: number | null;
+  authenticated: boolean;
+};
+
 export type NovelDetail = { novel: Novel; chapters: Chapter[] };

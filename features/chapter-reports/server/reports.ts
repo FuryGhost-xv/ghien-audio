@@ -15,7 +15,7 @@ export async function submitChapterReport(db: D1Database, request: Request, raw?
   if (request.method !== 'POST') throw new AuthError('Phương thức không được hỗ trợ.', 405);
   const user = await requireUser(db, request);
   const input = submission.parse(raw);
-  const visible = await db.prepare("SELECT c.id FROM chapters c JOIN novels n ON n.id=c.novel_id WHERE c.id=? AND n.visible=1 AND ((json_extract(c.data,'$.status')='PUBLISHED' AND c.audio_key<>'') OR json_extract(c.data,'$.status')='UPCOMING')").bind(input.chapterId).first();
+  const visible = await db.prepare("SELECT c.id FROM chapters c JOIN novels n ON n.id=c.novel_id WHERE c.id=? AND n.status=1 AND ((json_extract(c.data,'$.status')='PUBLISHED' AND c.audio_key<>'') OR json_extract(c.data,'$.status')='UPCOMING')").bind(input.chapterId).first();
   if (!visible) throw new AuthError('Không tìm thấy chương này.', 404);
   // One atomic statement chooses a free slot. The PK + CHECK enforce the limit,
   // including parallel submissions. Resolved reports keep their slots forever.

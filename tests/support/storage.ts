@@ -40,7 +40,7 @@ export function createDatabase(throughMigration = Infinity) {
   return { sql, db, close: () => sql.close() };
 }
 export function seedNovel(sql: DatabaseSync, id = NOVEL, visible = 1, title?: string) {
-  sql.prepare("INSERT INTO novels(id,data,visible,revision) VALUES(?,?,?,1)").run(id, JSON.stringify(novelData(id, title)), visible);
+  sql.prepare("INSERT INTO novels(id,data,status,revision) VALUES(?,?,?,1)").run(id, JSON.stringify(novelData(id, title)), visible);
 }
 export function seedChapter(sql: DatabaseSync, chapterId = CHAPTER, novelId = NOVEL, status = 'PUBLISHED', key = AUDIO_KEY, number = 1) {
   sql.prepare("INSERT INTO chapters(id,novel_id,data,audio_key) VALUES(?,?,?,?)").run(chapterId, novelId, JSON.stringify({ id: chapterId, novelId, number, title: 'Chương kiểm thử ' + number, status, durationSeconds: 120, publishedAt: status === 'PUBLISHED' ? '2026-01-01T00:00:00.000Z' : null }), key);

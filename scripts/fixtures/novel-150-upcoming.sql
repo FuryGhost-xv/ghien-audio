@@ -1,5 +1,5 @@
 -- Dữ liệu kiểm thử, chạy riêng với D1 cục bộ đã có schema.
-INSERT OR IGNORE INTO novels (id, data, visible, revision)
+INSERT OR IGNORE INTO novels (id, data, status, revision)
 VALUES (
   '8f034d17-114d-48bd-a9fd-1bcaf0000150',
   json_object(

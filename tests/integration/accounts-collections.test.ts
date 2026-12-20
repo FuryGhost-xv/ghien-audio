@@ -44,7 +44,7 @@ describe('I-AUTH: SQLite transactions and real account logic', () => {
     const previous=signIn(store.sql),guest='e'.repeat(64); runtime.cookies.set('ghien_listener',guest);
     store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) VALUES(?,?,?)").run(guest,CHAPTER,'2026-02-01T00:00:00.000Z');
     store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) VALUES(?,?,?)").run('account:'+USER_A,CHAPTER,'2026-03-01T00:00:00.000Z');
-    store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run(guest,NOVEL,'follow');
+    store.sql.prepare("INSERT INTO collection_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)").run(guest,NOVEL,'follow');
     const list=await writeCollection(store.db,guest,{action:'create',name:'Nghe sau',novelId:NOVEL});
     await authAction(store.db,request('auth/login','POST'),'auth/login',{email:'a@example.invalid',password:'QA-password-2026',importGuest:true});
     expect(runtime.cookies.get('ghien_session')).not.toBe(previous); expect(runtime.cookies.get('ghien_listener')).not.toBe(guest);
@@ -77,7 +77,7 @@ describe('I-LIST: ownership, normalization and atomic memberships', () => {
     expect(prepare).toHaveBeenCalledTimes(4);
     expect(batch).toHaveBeenCalledTimes(1);
     expect(batch.mock.calls[0][0]).toHaveLength(2);
-    const saved = store.sql.prepare('SELECT id,novel_id FROM reader_items WHERE collection_id=?').all(list.id);
+    const saved = store.sql.prepare('SELECT id,novel_id FROM collection_items WHERE collection_id=?').all(list.id);
     expect(new Set(saved.map(row => row.novel_id))).toEqual(new Set(ids));
     expect(saved.every(row => /^[a-f0-9-]{36}$/.test(String(row.id)))).toBe(true);
 
@@ -91,9 +91,9 @@ describe('I-LIST: ownership, normalization and atomic memberships', () => {
     expect((await readCollections(store.db, 'account:a')).collections[0].novels).toEqual([]);
   });
   it('rolls back replacement if inserting a new membership fails', async () => {
-    store.sql.prepare('UPDATE novels SET visible=1 WHERE id=?').run(OTHER_NOVEL);
+    store.sql.prepare('UPDATE novels SET status=1 WHERE id=?').run(OTHER_NOVEL);
     const list = await writeCollection(store.db, 'account:a', { action: 'create', name: 'Giữ nội dung', novelId: NOVEL });
-    store.sql.exec(`CREATE TRIGGER reject_membership BEFORE INSERT ON reader_items
+    store.sql.exec(`CREATE TRIGGER reject_membership BEFORE INSERT ON collection_items
       WHEN NEW.novel_id='${OTHER_NOVEL}' BEGIN SELECT RAISE(ABORT, 'forced failure'); END`);
 
     await expect(writeCollection(store.db, 'account:a', {

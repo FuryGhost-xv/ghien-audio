@@ -26,12 +26,12 @@ export async function libraryRoutes(context: ApiContext): Promise<Response | und
   if(method==='POST'){
    const input=z.object({novelId:id,kind:z.enum(['favorite','follow']).default('follow'),active:z.boolean()}).parse(await body(request));
    const actor = input.kind === 'follow' ? 'account:' + (await requireUser(db, request)).id : await listenerIdentity(db);
-   if(!(await db.prepare("SELECT id FROM novels WHERE id=? AND visible=1").bind(input.novelId).first()))throw new HttpError('Không tìm thấy truyện.',404);
-   await(input.active?db.prepare("INSERT OR IGNORE INTO reader_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)"):db.prepare("DELETE FROM reader_items WHERE listener=? AND novel_id=? AND kind=? AND collection_id IS NULL")).bind(actor,input.novelId,input.kind).run();
+   if(!(await db.prepare("SELECT id FROM novels WHERE id=? AND status=1").bind(input.novelId).first()))throw new HttpError('Không tìm thấy truyện.',404);
+   await(input.active?db.prepare("INSERT OR IGNORE INTO collection_items(id,listener,novel_id,kind) VALUES(lower(hex(randomblob(16))),?,?,?)"):db.prepare("DELETE FROM collection_items WHERE listener=? AND novel_id=? AND kind=? AND collection_id IS NULL")).bind(actor,input.novelId,input.kind).run();
    const state = input.kind === 'follow' ? (await readFollows(db, actor, input.novelId))[0] : {};
    return Response.json({ok:true,...state},{headers:{'Cache-Control':'private, no-store'}});
   }
   const actor=await listenerIdentity(db);
-  const rows=await db.prepare("SELECT n.data,l.kind FROM reader_items l JOIN novels n ON n.id=l.novel_id WHERE l.listener=? AND l.collection_id IS NULL AND n.visible=1").bind(actor).all<{data:string;kind:string}>();return Response.json({following:rows.results.filter(r=>r.kind==='follow').map(novel),favorites:rows.results.filter(r=>r.kind==='favorite').map(novel)},{headers:{'Cache-Control':'private, no-store'}});
+  const rows=await db.prepare("SELECT n.data,l.kind FROM collection_items l JOIN novels n ON n.id=l.novel_id WHERE l.listener=? AND l.collection_id IS NULL AND n.status=1").bind(actor).all<{data:string;kind:string}>();return Response.json({following:rows.results.filter(r=>r.kind==='follow').map(novel),favorites:rows.results.filter(r=>r.kind==='favorite').map(novel)},{headers:{'Cache-Control':'private, no-store'}});
  }
 }

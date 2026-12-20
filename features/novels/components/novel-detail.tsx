@@ -14,6 +14,7 @@ import { Icon } from '../../../components/icons';
 import { useListening } from '../../listening/components/listening';
 import { usePlayer } from '../../listening/components/player-context';
 import { Cover } from './cover';
+import { NovelRating } from './novel-rating';
 import { EmptyState, Loading, Notice } from '../../../components/feedback';
 import { chapterGroups, selectChapters } from '../domain/chapter-groups';
 import { hasNovelAudio, novelStatusLabel } from '../domain/novel-status';
@@ -99,6 +100,7 @@ export function NovelDetailView({ novelId, initialData }: { novelId: string; ini
             <div><dt>Lượt nghe</dt><dd>{novel.listeningCount.toLocaleString('vi-VN')}</dd></div>
             <div><dt>Theo dõi</dt><dd>{(follow?.followers ?? novel.followers).toLocaleString('vi-VN')}</dd></div>
           </dl>
+          <NovelRating novelId={novelId} />
         </div>
       </aside>
       <div className="story-main">

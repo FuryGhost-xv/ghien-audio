@@ -43,17 +43,18 @@ async function call(input: Request) {
 }
 const post = (data: unknown, headers: Record<string, string> = {}) => call(request('admin/production', 'POST', data, headers));
 const translate = { action: 'translate', text: 'The traveler returned.', sourceLanguage: 'Tiếng Anh', provider: 'groq' };
-const synthesize = { action: 'synthesize', text: 'Người lữ khách trở về.', voice: 'google:vi-VN-Wavenet-A' };
+const synthesize = { action: 'synthesize', text: 'Người lữ khách trở về.', voice: 'speechify:thanh-diep' };
 const translatedResponse = (text = 'Người lữ khách trở về.') => Response.json({ choices: [{ message: { content: text } }] });
-const googleAudio = () => Response.json({ audioContent: Buffer.from(wave).toString('base64') });
+const speechifyAudio = () => Response.json({ audio_data: Buffer.from(wave).toString('base64'), audio_format: 'wav' });
 
 describe('A-PRODUCTION: independent generation never persists production content', () => {
   it('returns viewer, provider availability and only downloadable legacy summaries', async () => {
-    Object.assign(runtime.env, { GROQ_API_KEY: 'qa-groq', GEMINI_API_KEY: 'qa-gemini', AZURE_SPEECH_KEY: 'qa-azure', AZURE_SPEECH_REGION: 'invalid/region' });
+    Object.assign(runtime.env, { GROQ_API_KEY: 'qa-groq', GEMINI_API_KEY: 'qa-gemini' });
     const response = await call(request('admin/production'));
     expect(response.status).toBe(200);
-    const data = await response.json() as { legacyProjects: unknown[] };
-    expect(data).toMatchObject({ viewerId: USER_A, translationProviders: { groq: true, gemini: true }, voiceProviders: { azure: false, google: false, gemini: true, speechify: false }, legacyProjects: [{ id: projectId, audioReady: true }] });
+    const data = await response.json() as { legacyProjects: unknown[]; voiceProviders: unknown };
+    expect(data.voiceProviders).toEqual({ speechify: false });
+    expect(data).toMatchObject({ viewerId: USER_A, translationProviders: { groq: true, gemini: true }, legacyProjects: [{ id: projectId, audioReady: true }] });
     expect(data).not.toHaveProperty('projects'); expect(data.legacyProjects[0]).not.toHaveProperty('sourceText');
     expect(JSON.stringify(data)).not.toContain('qa-groq'); expect(fetch).not.toHaveBeenCalled();
   });
@@ -62,7 +63,7 @@ describe('A-PRODUCTION: independent generation never persists production content
     for (const [role, status] of [['anonymous', 401], ['listener', 403]] as const) {
       runtime.cookies.clear(); if (role === 'listener') signIn(store.sql, USER_B);
       for (const path of ['admin/production', 'admin/production/' + projectId + '/audio']) expect((await call(request(path))).status).toBe(status);
-      for (const input of [translate, synthesize, { action: 'create' }, { action: 'preview_gemini' }]) expect((await post(input)).status).toBe(status);
+      for (const input of [translate, synthesize, { action: 'create' }, { action: 'preview_speechify' }]) expect((await post(input)).status).toBe(status);
     }
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -102,29 +103,31 @@ describe('A-PRODUCTION: independent generation never persists production content
     { ...translate, provider: 'other' }, { ...translate, sourceLanguage: 'Tiếng Việt' },
     { ...translate, sourceLanguage: 'unrestricted prompt' }, { ...translate, novelId: NOVEL },
     { ...synthesize, text: 'x'.repeat(1001) }, { ...synthesize, text: '' },
-    { ...synthesize, voice: 'google:en-US-Wavenet-A' }, { ...synthesize, voice: 'old-voice' },
+    { ...synthesize, voice: 'google:vi-VN-Wavenet-A' }, { ...synthesize, voice: 'azure:vi-VN-HoaiMyNeural' },
+    { ...synthesize, voice: 'gemini:Charon' }, { ...synthesize, voice: 'old-voice' },
+    { action: 'preview_gemini' }, { action: 'preview_speechify', voice: 'gemini:Charon' },
     { ...synthesize, voice: '' }, { ...synthesize, projectId }, { action: 'unknown' },
   ])('rejects invalid input before provider invocation %#', async input => {
     expect((await post(input)).status).toBe(400); expect(fetch).not.toHaveBeenCalled();
   });
 
   it('accepts exact translation and TTS chunk boundaries without silently splitting requests', async () => {
-    Object.assign(runtime.env, { GROQ_API_KEY: 'qa-groq', GOOGLE_TTS_API_KEY: 'qa-google' });
+    Object.assign(runtime.env, { GROQ_API_KEY: 'qa-groq', SPEECHIFY_API_KEY: 'qa-speechify' });
     const translationParts = splitProductionText('中'.repeat(6001), 6000);
     const speechParts = splitProductionText('ế'.repeat(1001), 1000);
     expect(translationParts.map(part => part.length)).toEqual([6000, 1]); expect(speechParts.map(part => part.length)).toEqual([1000, 1]);
     for (const text of translationParts) { vi.mocked(fetch).mockResolvedValueOnce(translatedResponse()); expect((await post({ ...translate, text })).status).toBe(200); }
-    for (const text of speechParts) { vi.mocked(fetch).mockResolvedValueOnce(googleAudio()); expect((await post({ ...synthesize, text })).status).toBe(200); }
+    for (const text of speechParts) { vi.mocked(fetch).mockResolvedValueOnce(speechifyAudio()); expect((await post({ ...synthesize, text })).status).toBe(200); }
     expect(fetch).toHaveBeenCalledTimes(4);
   });
 
   it('returns raw mono 16-bit 24kHz PCM, not a persisted WAV or project', async () => {
-    runtime.env.GOOGLE_TTS_API_KEY = 'qa-google'; vi.mocked(fetch).mockResolvedValueOnce(googleAudio());
+    runtime.env.SPEECHIFY_API_KEY = 'qa-speechify'; vi.mocked(fetch).mockResolvedValueOnce(speechifyAudio());
     const response = await post(synthesize);
     expect(response.status).toBe(200); expect(response.headers.get('content-type')).toBe('application/octet-stream');
     expect(response.headers.get('cache-control')).toBe('private, no-store'); expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]));
-    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))).toMatchObject({ voice: { name: 'vi-VN-Wavenet-A' }, audioConfig: { sampleRateHertz: 24000 } });
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))).toMatchObject({ voice_id: 'thanh-diep', output_format: 'wav_24000' });
   });
 
   it.each(['thanh-diep', 'lam', 'ngon', 'an-nhien'])('synthesizes selected Speechify %s with no automatic fallback', async name => {
@@ -141,7 +144,7 @@ describe('A-PRODUCTION: independent generation never persists production content
   });
 
   it.each([402, 429, 500])('returns synthesis provider failure %s without content/audit writes or retries', async status => {
-    runtime.env.GOOGLE_TTS_API_KEY = 'qa-google'; vi.mocked(fetch).mockResolvedValueOnce(new Response('private upstream detail', { status }));
+    runtime.env.SPEECHIFY_API_KEY = 'qa-speechify'; vi.mocked(fetch).mockResolvedValueOnce(new Response('private upstream detail', { status }));
     const response = await post(synthesize);
     expect(response.status).toBe(status === 500 ? 502 : status); expect(await response.text()).not.toContain('private upstream'); expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -154,7 +157,7 @@ describe('A-PRODUCTION: independent generation never persists production content
   });
 
   it('rejects malformed audio rather than returning an unusable PCM buffer', async () => {
-    runtime.env.GOOGLE_TTS_API_KEY = 'qa-google'; vi.mocked(fetch).mockResolvedValueOnce(Response.json({ audioContent: Buffer.from('bad audio').toString('base64') }));
+    runtime.env.SPEECHIFY_API_KEY = 'qa-speechify'; vi.mocked(fetch).mockResolvedValueOnce(Response.json({ audio_data: Buffer.from('bad audio').toString('base64'), audio_format: 'wav' }));
     expect((await post(synthesize)).status).toBe(502); expect(fetch).toHaveBeenCalledTimes(1);
   });
 

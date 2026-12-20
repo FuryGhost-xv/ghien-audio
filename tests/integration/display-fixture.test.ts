@@ -16,8 +16,8 @@ describe('Persisted empty chapters and follower baseline',()=>{
  it('adds real unique follows to the stored baseline without inventing accounts',async()=>{
   store.sql.prepare("UPDATE novels SET data=json_set(data,'$.testFollowerOffset',400000) WHERE id=?").run(NOVEL);
   expect((await readFollows(store.db,null,NOVEL))[0].followers).toBe(400000);
-  store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES('real',?,?,'follow')").run('account:'+USER_A,NOVEL);
+  store.sql.prepare("INSERT INTO collection_items(id,listener,novel_id,kind) VALUES('real',?,?,'follow')").run('account:'+USER_A,NOVEL);
   expect((await readFollows(store.db,'account:'+USER_A,NOVEL))[0]).toMatchObject({followers:400001,following:true});
-  store.sql.prepare("DELETE FROM reader_items WHERE id='real'").run();expect((await readFollows(store.db,null,NOVEL))[0].followers).toBe(400000);
+  store.sql.prepare("DELETE FROM collection_items WHERE id='real'").run();expect((await readFollows(store.db,null,NOVEL))[0].followers).toBe(400000);
  });
 });

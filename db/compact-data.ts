@@ -18,6 +18,7 @@ async function initializeCompactData(db:D1Database) {
  if(!await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='user_sessions'").first()){
   await db.prepare('INSERT OR IGNORE INTO site_settings(key,value,revision,updated_at) VALUES(?,?,1,?)').bind(marker,JSON.stringify({version:1,progressStorage:'device',completionStorage:'cloud'}),new Date().toISOString()).run();return;
  }
+ // This branch runs on the legacy schema where collection_items is the original membership table.
  const sources = [
   {name:'sessions',copy:"INSERT OR IGNORE INTO auth_state(kind,key,user_id,expires_at) SELECT 'SESSION',token_hash,user_id,expires_at FROM user_sessions s WHERE NOT EXISTS(SELECT 1 FROM auth_state a WHERE a.kind='SESSION' AND a.key=s.token_hash) LIMIT 500",pending:"SELECT COUNT(*) AS n FROM user_sessions s WHERE NOT EXISTS(SELECT 1 FROM auth_state a WHERE a.kind='SESSION' AND a.key=s.token_hash)"},
   {name:'resets',copy:"INSERT OR IGNORE INTO auth_state(kind,key,user_id,created_at,expires_at) SELECT 'RESET',token_hash,user_id,created_at,expires_at FROM password_reset_tokens s WHERE NOT EXISTS(SELECT 1 FROM auth_state a WHERE a.kind='RESET' AND a.key=s.token_hash) LIMIT 500",pending:"SELECT COUNT(*) AS n FROM password_reset_tokens s WHERE NOT EXISTS(SELECT 1 FROM auth_state a WHERE a.kind='RESET' AND a.key=s.token_hash)"},
@@ -44,7 +45,7 @@ export async function compactStorageSummary(db:D1Database) {
  const [rows, state, counts] = await db.batch([
   db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%migration%' AND name NOT LIKE '_cf_%' ORDER BY name"),
   db.prepare('SELECT key FROM site_settings WHERE key=?').bind(marker),
-  db.prepare("SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(*) FROM novels) novels,(SELECT COUNT(*) FROM chapters) chapters,(SELECT COUNT(*) FROM collections) collections,(SELECT COUNT(*) FROM reader_items WHERE kind='collection') listItems,(SELECT COUNT(*) FROM reader_items WHERE kind='favorite') favorites,(SELECT COUNT(*) FROM reader_items WHERE kind='follow') following,(SELECT COUNT(*) FROM listening_completions) completedChapters,(SELECT COUNT(*) FROM comments) comments"),
+  db.prepare("SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(*) FROM novels) novels,(SELECT COUNT(*) FROM chapters) chapters,(SELECT COUNT(*) FROM collections) collections,(SELECT COUNT(*) FROM collection_items WHERE kind='collection') listItems,(SELECT COUNT(*) FROM collection_items WHERE kind='favorite') favorites,(SELECT COUNT(*) FROM collection_items WHERE kind='follow') following,(SELECT COUNT(*) FROM listening_completions) completedChapters,(SELECT COUNT(*) FROM comments) comments"),
  ]);
  const tables = (rows.results as { name: string }[]).map(row => row.name);
  return {ready:state.results.length>0,tableCount:tables.length,tables,progressStorage:'device',completionStorage:'cloud',totals:counts.results[0]??null};

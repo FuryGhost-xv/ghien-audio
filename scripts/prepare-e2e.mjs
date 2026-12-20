@@ -26,7 +26,7 @@ novels.push({...novels[0],id:'10000000-0000-4000-8000-000000000007',title:'Câu 
 // Eighth story exercises overflow and wrapping of the seven-column desktop rail.
 novels.push({...novels[0],id:'10000000-0000-4000-8000-000000000008',title:'Truyện kiểm thử băng chuyền'});
 let sql = readdirSync('drizzle').filter(file => file.endsWith('.sql') && !file.includes('_seed_')).sort().map(file => readFileSync(path.join('drizzle', file), 'utf8')).join('\n');
-sql += '\n' + novels.map(novel => `INSERT INTO novels(id,data,visible,revision) VALUES(${quote(novel.id)},${quote(JSON.stringify(novel))},1,1);`).join('\n');
+sql += '\n' + novels.map(novel => `INSERT INTO novels(id,data,status,revision) VALUES(${quote(novel.id)},${quote(JSON.stringify(novel))},1,1);`).join('\n');
 sql += `\nINSERT INTO chapters(id,novel_id,data,audio_key) VALUES(${quote(chapterId)},${quote(audioNovelId)},${quote(JSON.stringify({id:chapterId,novelId:audioNovelId,number:1,title:'MP3 im lặng',status:'PUBLISHED',durationSeconds:20,publishedAt:new Date().toISOString()}))},${quote(audioKey)});`;
 const qaAdminHash=await hashPassword('QA-Local-Only-2026!');
 sql += `\nINSERT INTO users(id,email,name,password_hash,created_at,role) VALUES('30000000-0000-4000-8000-000000000001','qa-admin@example.invalid','QA Quản trị',${quote(qaAdminHash)},${quote(new Date().toISOString())},'ADMIN');`;

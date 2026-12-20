@@ -28,7 +28,7 @@ function upload(bytes = png, type = 'image/png', revision: string | null = '1', 
     body: new Blob([bytes as BlobPart]),
   });
 }
-const row = (id = NOVEL) => store.sql.prepare('SELECT data,admin_overrides,visible,revision FROM novels WHERE id=?').get(id)!;
+const row = (id = NOVEL) => store.sql.prepare('SELECT data,admin_overrides,status,revision FROM novels WHERE id=?').get(id)!;
 
 describe('admin cover uploads with real SQLite and R2 adapters', () => {
   it.each(['cover', 'background'] as const)('updates only %s while listeners complete and follow during upload', async kind => {
@@ -54,7 +54,7 @@ describe('admin cover uploads with real SQLite and R2 adapters', () => {
     expect(novel.listeningCount).toBe(2);
     expect(novel.followers).toBe(77);
     expect(JSON.parse(String(row().admin_overrides))).toEqual({ author: 'Tên riêng', [field]: novel[field] });
-    expect(store.sql.prepare("SELECT COUNT(*) n FROM reader_items WHERE kind='follow'").get()?.n).toBe(1);
+    expect(store.sql.prepare("SELECT COUNT(*) n FROM collection_items WHERE kind='follow'").get()?.n).toBe(1);
     expect(store.sql.prepare('SELECT COUNT(*) n FROM listening_completions').get()?.n).toBe(2);
     expect((await GET(new Request(ORIGIN + novel[field]))).status).toBe(200);
   });

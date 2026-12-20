@@ -32,7 +32,7 @@ describe('A-FOLLOWS: account followers on story cards', () => {
 
   it('returns only public counts for guests without leaking account identities', async () => {
     await follow();
-    store.sql.prepare("INSERT INTO reader_items(id,listener,novel_id,kind) VALUES('guest','anonymous',?,'follow'),('saved',?,?, 'favorite'),('orphan','account:removed',?,'follow')")
+    store.sql.prepare("INSERT INTO collection_items(id,listener,novel_id,kind) VALUES('guest','anonymous',?,'follow'),('saved',?,?, 'favorite'),('orphan','account:removed',?,'follow')")
       .run(NOVEL, 'account:' + USER_B, NOVEL, NOVEL);
     runtime.cookies.clear();
     const response = await GET(request('library/follows'));
@@ -46,7 +46,7 @@ describe('A-FOLLOWS: account followers on story cards', () => {
     runtime.cookies.clear();
     expect((await follow()).status).toBe(401);
     expect((await follow(false)).status).toBe(401);
-    expect(store.sql.prepare("SELECT COUNT(*) n FROM reader_items WHERE kind='follow'").get()?.n).toBe(0);
+    expect(store.sql.prepare("SELECT COUNT(*) n FROM collection_items WHERE kind='follow'").get()?.n).toBe(0);
     expect((await POST(request('library', 'POST', { novelId: NOVEL, kind: 'favorite', active: true }))).status).toBe(200);
   });
 

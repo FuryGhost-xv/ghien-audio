@@ -45,7 +45,7 @@ describe('A-CATALOG: real route with SQLite/R2 adapters',()=>{
     const range=await GET(request('media/'+AUDIO_KEY,'GET',undefined,{range:'bytes=1-3'}));expect(range.status).toBe(206);expect(range.headers.get('content-range')).toBe('bytes 1-3/8');expect(new Uint8Array(await range.arrayBuffer())).toEqual(new Uint8Array([2,3,4]));
     const head=await HEAD(request('media/'+AUDIO_KEY,'HEAD'));expect(head.status).toBe(200);expect(head.headers.get('content-length')).toBe('8');expect(await head.text()).toBe('');
     expect((await GET(request('media/'+DRAFT_KEY))).status).toBe(404);expect((await GET(request('media/orphan'))).status).toBe(404);
-    store.sql.prepare("UPDATE novels SET visible=0 WHERE id=?").run(NOVEL);expect((await GET(request('media/'+AUDIO_KEY))).status).toBe(404);
+    store.sql.prepare("UPDATE novels SET status=0 WHERE id=?").run(NOVEL);expect((await GET(request('media/'+AUDIO_KEY))).status).toBe(404);
   });
   it('serves cover only when visible novel references that key',async()=>{
     const cover=`covers/${NOVEL}/${'c'.repeat(64)}.webp`;await storage.bucket.put(cover,new Uint8Array([1,2]));
@@ -99,8 +99,8 @@ describe('A-PRIVATE: CSRF, account isolation, progress and library',()=>{
     expect((await POST(request('library','POST',data,{origin:'https://evil.invalid'}))).status).toBe(403);
     expect((await POST(request('library','POST',data,{'sec-fetch-site':'cross-site'}))).status).toBe(403);
     expect((await POST(request('library','POST',data))).status).toBe(200);
-    expect(store.sql.prepare("SELECT listener FROM reader_items").get()?.listener).toBe('account:'+USER_A);
-    expect((await POST(request('library','POST',data))).status).toBe(200);expect(store.sql.prepare("SELECT COUNT(*) n FROM reader_items").get()?.n).toBe(1);
+    expect(store.sql.prepare("SELECT listener FROM collection_items").get()?.listener).toBe('account:'+USER_A);
+    expect((await POST(request('library','POST',data))).status).toBe(200);expect(store.sql.prepare("SELECT COUNT(*) n FROM collection_items").get()?.n).toBe(1);
     signIn(store.sql,USER_B);expect((await(await GET(request('library'))).json()).favorites).toEqual([]);
     expect((await POST(request('library','POST',{novelId:OTHER_NOVEL,active:true}))).status).toBe(404);
   });
@@ -150,7 +150,7 @@ describe('A-PUBLISHER: token boundary and sync consistency',()=>{
     expect(response.status).toBe(200);
     const saved=JSON.parse(String(store.sql.prepare('SELECT data FROM novels WHERE id=?').get(NOVEL)?.data));
     expect(saved).toMatchObject({title:'Tên quản trị',author:'Tác giả từ nguồn',alternativeTitle:null,genres:['Huyền huyễn'],tags:[],coverUrl:before.coverUrl,backgroundUrl:before.backgroundUrl,rightsStatus:'VERIFIED',audioReleaseStatus:'UPDATING',followers:7,listeningCount:2,chapterCount:1,audioChapterCount:1,totalDurationSeconds:60,updatedAt:before.updatedAt});
-    expect(store.sql.prepare("SELECT COUNT(*) n FROM reader_items WHERE novel_id=? AND kind='follow'").get(NOVEL)?.n).toBe(1);
+    expect(store.sql.prepare("SELECT COUNT(*) n FROM collection_items WHERE novel_id=? AND kind='follow'").get(NOVEL)?.n).toBe(1);
     expect(store.sql.prepare('SELECT COUNT(*) n FROM listening_completions').get()?.n).toBe(2);
   });
   it('keeps incoming null and arrays as JSON values and retains the newest update time',async()=>{

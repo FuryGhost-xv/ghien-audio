@@ -4,7 +4,7 @@ import type { NovelDetail } from '../types';
 export async function readNovelDetail(db: D1Database, novelId: string): Promise<NovelDetail> {
   id.parse(novelId);
   const [details, chapters] = await db.batch([
-    db.prepare('SELECT data FROM novels WHERE id=? AND visible=1').bind(novelId),
+    db.prepare('SELECT data FROM novels WHERE id=? AND status=1').bind(novelId),
     db.prepare("SELECT data,audio_key FROM chapters WHERE novel_id=? AND ((json_extract(data,'$.status')='PUBLISHED' AND audio_key<>'') OR json_extract(data,'$.status')='UPCOMING')").bind(novelId),
   ]);
   const row = details.results[0] as { data: string } | undefined;

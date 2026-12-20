@@ -31,7 +31,7 @@ export async function requireStaff(db: D1Database, adminOnly = false): Promise<A
 export async function requireNovelEditor(db: D1Database, user: Account, novelId: string) {
   z.string().uuid().parse(novelId);
   if (user.role === 'CONTRIBUTOR') await ensureNovelOwners(db);
-  const novel = await db.prepare(`SELECT data,visible,revision FROM novels
+  const novel = await db.prepare(`SELECT data,status AS visible,revision FROM novels
     WHERE id=? AND deleted_at IS NULL AND (?='ADMIN' OR owner_id=?)`)
     .bind(novelId, user.role, user.id).first<{ data: string; visible: number; revision: number }>();
   if (!novel) throw new AuthError('Không tìm thấy truyện có quyền chỉnh sửa.', 404);

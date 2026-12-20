@@ -17,9 +17,9 @@ export async function profileAction(db:D1Database,request:Request,raw?:unknown) 
   const user = await requireUser(db,request);
   if (request.method === 'GET') {
     const actor = 'account:'+user.id;
-    const library = await db.prepare("SELECT SUM(CASE WHEN l.kind='follow' THEN 1 ELSE 0 END) AS following,SUM(CASE WHEN l.kind='favorite' THEN 1 ELSE 0 END) AS saved FROM reader_items l JOIN novels n ON n.id=l.novel_id WHERE l.listener=? AND l.collection_id IS NULL AND n.visible=1").bind(actor).first<{following:number;saved:number}>();
-    const comments = await db.prepare("SELECT COUNT(*) AS total FROM comments c JOIN novels n ON n.id=c.novel_id WHERE c.user_id=? AND c.deleted_at IS NULL AND n.visible=1").bind(user.id).first<{total:number}>();
-    const history = await db.prepare("SELECT COUNT(DISTINCT c.novel_id) AS total FROM listening_completions p JOIN chapters c ON c.id=p.chapter_id JOIN novels n ON n.id=c.novel_id WHERE p.listener=? AND n.visible=1").bind(actor).first<{total:number}>();
+    const library = await db.prepare("SELECT SUM(CASE WHEN l.kind='follow' THEN 1 ELSE 0 END) AS following,SUM(CASE WHEN l.kind='favorite' THEN 1 ELSE 0 END) AS saved FROM collection_items l JOIN novels n ON n.id=l.novel_id WHERE l.listener=? AND l.collection_id IS NULL AND n.status=1").bind(actor).first<{following:number;saved:number}>();
+    const comments = await db.prepare("SELECT COUNT(*) AS total FROM comments c JOIN novels n ON n.id=c.novel_id WHERE c.user_id=? AND c.deleted_at IS NULL AND n.status=1").bind(user.id).first<{total:number}>();
+    const history = await db.prepare("SELECT COUNT(DISTINCT c.novel_id) AS total FROM listening_completions p JOIN chapters c ON c.id=p.chapter_id JOIN novels n ON n.id=c.novel_id WHERE p.listener=? AND n.status=1").bind(actor).first<{total:number}>();
     return {user,stats:{following:library?.following||0,saved:library?.saved||0,comments:comments?.total||0,listened:history?.total||0}};
   }
   if (request.method !== 'POST') throw new AuthError('Phương thức không được hỗ trợ.',405);

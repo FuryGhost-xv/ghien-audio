@@ -106,7 +106,7 @@ export async function uploadNovelImage(db: D1Database, bucket: R2Bucket, request
   requireSameOrigin(request);
   uuid.parse(novelId);
   const revision = revisionHeader.parse(request.headers.get('x-novel-revision'));
-  const row = await db.prepare('SELECT data,visible,revision FROM novels WHERE id=?').bind(novelId).first<NovelRow>();
+  const row = await db.prepare('SELECT data,status AS visible,revision FROM novels WHERE id=?').bind(novelId).first<NovelRow>();
   if (!row) throw new AuthError('Không tìm thấy truyện.', 404);
   if (row.revision !== revision) throw new AuthError('Truyện vừa được thay đổi. Hãy tải lại trước khi đổi ảnh.', 409);
   const type = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
@@ -120,7 +120,7 @@ export async function uploadNovelImage(db: D1Database, bucket: R2Bucket, request
   const saved = await db.batch([
     db.prepare('UPDATE novels SET data=json_set(data,?,?),admin_overrides=json_set(admin_overrides,?,?),revision=revision+1 WHERE id=? AND revision=?').bind('$.' + field, imageUrl, '$.' + field, imageUrl, novelId, revision),
     auditChange(db, user.id, 'novel.' + kind, novelId, { before: before[field] ?? null, after: imageUrl }, new Date().toISOString(), request),
-    db.prepare('SELECT data,visible,revision FROM novels WHERE id=?').bind(novelId),
+    db.prepare('SELECT data,status AS visible,revision FROM novels WHERE id=?').bind(novelId),
   ]);
   if (!saved[0].meta.changes) {
     await bucket.delete(key).catch(() => {});
