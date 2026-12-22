@@ -9,15 +9,17 @@ const libraryId = '8f034d17-114d-48bd-a9fd-1bcaf0000150';
 beforeEach(() => { store = createDatabase(); seedNovel(store.sql); seedNovel(store.sql, OTHER_NOVEL, 0); seedChapter(store.sql); seedChapter(store.sql, DRAFT, NOVEL, 'DRAFT', DRAFT_KEY, 2); });
 afterEach(() => store.close());
 describe('public server-rendered content', () => {
-  it('returns the same visible homepage catalog, paging and completed-listener ranking', async () => {
+  it('returns the same visible homepage catalog, paging and ranking by plays', async () => {
     await ensureCompactData(store.db);
     seedNovel(store.sql, libraryId, 1, 'Thư Viện Sau Nửa Đêm');
-    store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) VALUES('reader',?,?)").run(CHAPTER, new Date().toISOString());
+    const insert = store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at,playback_id) VALUES('reader',?,?,?)");
+    insert.run(CHAPTER, new Date().toISOString(), crypto.randomUUID());
+    insert.run(CHAPTER, new Date().toISOString(), crypto.randomUUID());
     const home = await readHomePage(store.db, createBucket().bucket);
     expect(home.catalog.novels.map(n => n.id)).toEqual([libraryId, NOVEL]);
     expect(home.all.novels.find(n => n.id === libraryId)).toMatchObject({ title: 'Thư Viện Sau Nửa Đêm' });
     expect(home.all.total).toBe(2); expect(home.all.pageSize).toBe(45);
-    expect(home.rankings.items[0].listeners).toBe(1);
+    expect(home.rankings.items[0]).toMatchObject({ listens: 2, listeners: 1 });
     expect(JSON.stringify(home)).not.toContain('password_hash');
     expect((await readCatalog(store.db, createBucket().bucket, 'DUONG')).novels.map(n => n.id)).toEqual([NOVEL]);
     expect((await readCatalog(store.db, createBucket().bucket, 'thu vien sau nua dem')).novels.map(n => n.id)).toEqual([libraryId]);

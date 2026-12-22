@@ -5,7 +5,7 @@ import type { Progress } from '../../features/listening/types';
 import { runtime, request, ORIGIN } from '../support/runtime';
 import { createDatabase, createBucket, seedNovel, seedChapter, seedUser, signIn, novelData, NOVEL, OTHER_NOVEL, CHAPTER, DRAFT, USER_A, USER_B, AUDIO_KEY, DRAFT_KEY } from '../support/storage';
 let store:ReturnType<typeof createDatabase>,storage:ReturnType<typeof createBucket>;
-type CheckedBody = { novels: Novel[]; chapters: Chapter[]; items: { positionSeconds: number; listeners: number }[]; favorites: Novel[]; collections: { id: string }[]; id: string; page: number; pages: number; total: number; days: number; preservedCloudChapters: number };
+type CheckedBody = { novels: Novel[]; chapters: Chapter[]; items: { positionSeconds: number; listeners: number; listens: number }[]; favorites: Novel[]; collections: { id: string }[]; id: string; page: number; pages: number; total: number; days: number; preservedCloudChapters: number };
 type CheckedResponse = Omit<Response, 'json'> & { json(): Promise<CheckedBody> };
 // Test assertions validate the endpoint-specific fields; this annotation only
 // narrows Cloudflare's unknown JSON return type for TypeScript consumers.
@@ -132,17 +132,19 @@ describe('A-PRIVATE: CSRF, account isolation, progress and library',()=>{
       return id;
     })];
     const firstPlayback = crypto.randomUUID();
-    const record = (chapterId: string, playbackId: string) =>
-      POST(request('listening/completed', 'POST', { novelId: NOVEL, chapterId, playbackId }));
+    const record = (chapterId: string, playbackId: string, completedAt?: string) =>
+      POST(request('listening/completed', 'POST', { novelId: NOVEL, chapterId, playbackId, completedAt }));
     const total = () => store.sql.prepare("SELECT json_extract(data,'$.listeningCount') AS count FROM novels WHERE id=?").get(NOVEL)?.count;
 
+    const originalTime = new Date(Date.now() - 2 * 86400000).toISOString();
     const results = await Promise.all(chapters.map((chapterId, index) =>
-      record(chapterId, index ? crypto.randomUUID() : firstPlayback)));
+      record(chapterId, index ? crypto.randomUUID() : firstPlayback, index ? undefined : originalTime)));
     expect(results.every(response => response.ok)).toBe(true);
     expect(total()).toBe(10);
 
     await Promise.all([record(CHAPTER, firstPlayback), record(CHAPTER, firstPlayback)]);
     expect(total()).toBe(10);
+    expect(store.sql.prepare('SELECT completed_at FROM listening_completions WHERE playback_id=?').get(firstPlayback)?.completed_at).toBe(originalTime);
     expect((await record(CHAPTER, crypto.randomUUID())).ok).toBe(true);
     expect(total()).toBe(11);
 
@@ -240,10 +242,24 @@ describe('A-STATUS: readiness, ranking and normalized failures',()=>{
     expect((await GET(request('health'))).status).toBe(200);expect(await(await HEAD(request('health','HEAD'))).text()).toBe('');
     delete runtime.env.DB;expect((await GET(request('health'))).status).toBe(503);expect((await POST(request('health','POST',{}))).status).toBe(405);
   });
-  it('counts distinct completed listeners and ignores hidden/draft/old completions',async()=>{
-    const insert=store.sql.prepare("INSERT INTO listening_completions(listener,chapter_id,completed_at) VALUES(?,?,?)");
-    insert.run('account:'+USER_A,CHAPTER,new Date().toISOString());insert.run('draft-listener',DRAFT,new Date().toISOString());insert.run('old-listener',CHAPTER,new Date(0).toISOString());
-    const response=await GET(request('rankings?period=week')),data=await response.json();expect(data.days).toBe(7);expect(data.items[0].listeners).toBe(1);expect(data.items).toHaveLength(1);
+  it('ranks by qualifying plays within each period and keeps the distinct listener count', async () => {
+    const now = new Date().toISOString();
+    const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString();
+    const tenDaysAgo = new Date(Date.now() - 10 * 86400000).toISOString();
+    const secondChapter = crypto.randomUUID();
+    const hiddenChapter = crypto.randomUUID();
+    seedChapter(store.sql, secondChapter, NOVEL, 'PUBLISHED', AUDIO_KEY, 3);
+    seedChapter(store.sql, hiddenChapter, OTHER_NOVEL);
+    const insert = store.sql.prepare('INSERT INTO listening_completions(listener,chapter_id,completed_at,playback_id) VALUES(?,?,?,?)');
+    for (const [chapterId, time] of [[CHAPTER, now], [CHAPTER, now], [secondChapter, twoDaysAgo], [CHAPTER, tenDaysAgo], [CHAPTER, new Date(0).toISOString()], [DRAFT, now], [hiddenChapter, now]]) {
+      insert.run('account:' + USER_A, chapterId, time, crypto.randomUUID());
+    }
+
+    for (const [period, days, listens] of [['day', 1, 2], ['week', 7, 3], ['month', 30, 4]] as const) {
+      const response = await GET(request('rankings?period=' + period));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ days, items: [{ listeners: 1, listens }] });
+    }
     expect((await GET(request('rankings?period=year'))).status).toBe(400);
   });
   it('does not expose storage exception or cache errors',async()=>{

@@ -16,7 +16,9 @@ export async function recordListeningCompletion(db:D1Database,listener:string,ra
  await db.batch([
   db.prepare(`INSERT INTO listening_completions(listener,chapter_id,completed_at,playback_id)
     SELECT ?,id,?,? FROM chapters WHERE id=? AND novel_id=? AND json_extract(data,'$.status')='PUBLISHED' AND audio_key<>''
-    ON CONFLICT(listener,chapter_id,playback_id) DO UPDATE SET completed_at=MAX(listening_completions.completed_at,excluded.completed_at)
+    ON CONFLICT(listener,chapter_id,playback_id) DO UPDATE
+      SET completed_at=MAX(listening_completions.completed_at,excluded.completed_at)
+      WHERE excluded.playback_id=''
     ON CONFLICT DO NOTHING`).bind(listener,completedAt,input.playbackId??'',input.chapterId,input.novelId),
   db.prepare(`UPDATE novels SET data=json_set(data,'$.listeningCount',${novelListeningCountSql}) WHERE id=?`).bind(input.novelId),
  ]);

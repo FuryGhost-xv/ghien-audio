@@ -14,8 +14,23 @@ function publicNovelPage(db: D1Database, limit: number, offset: number) {
   return db.prepare("SELECT data FROM novels WHERE status=1 ORDER BY json_extract(data,'$.updatedAt') DESC, id ASC LIMIT ? OFFSET ?").bind(limit, offset);
 }
 
+export type RankingRow = { data: string; listens: number; listeners: number };
+
+export function rankingItem({ data, listens, listeners }: RankingRow) {
+  return { novel: novel({ data }), listens, listeners };
+}
+
 export function rankingStatement(db: D1Database, since: string) {
-  return db.prepare("SELECT n.data,COUNT(DISTINCT p.listener) AS listeners FROM novels n LEFT JOIN chapters c ON c.novel_id=n.id AND json_extract(c.data,'$.status')='PUBLISHED' LEFT JOIN listening_completions p ON p.chapter_id=c.id AND p.completed_at>=? WHERE n.status=1 GROUP BY n.id ORDER BY listeners DESC,json_extract(n.data,'$.updatedAt') DESC,n.id ASC LIMIT 7").bind(since);
+  return db.prepare(`
+    SELECT n.data, COUNT(p.chapter_id) AS listens, COUNT(DISTINCT p.listener) AS listeners
+    FROM novels n
+    LEFT JOIN chapters c ON c.novel_id = n.id AND json_extract(c.data, '$.status') = 'PUBLISHED'
+    LEFT JOIN listening_completions p ON p.chapter_id = c.id AND p.completed_at >= ?
+    WHERE n.status = 1
+    GROUP BY n.id
+    ORDER BY listens DESC, json_extract(n.data, '$.updatedAt') DESC, n.id ASC
+    LIMIT 7
+  `).bind(since);
 }
 
 export async function readCatalogPage(db: D1Database, requested: number) {
@@ -55,6 +70,6 @@ async function readFreshHomePage(db: D1Database, audio: R2Bucket): Promise<HomeD
   return {
     catalog: { homeRecent: config, novels: (result[0].results as { data: string }[]).map(novel) },
     all: { ...catalogPage(total, 1), novels: (result[2].results as { data: string }[]).map(novel) },
-    rankings: { period: 'month', days: 30, items: (result[4].results as { data: string; listeners: number }[]).map(row => ({ novel: novel(row), listeners: row.listeners })) },
+    rankings: { period: 'month', days: 30, items: (result[4].results as RankingRow[]).map(rankingItem) },
   };
 }

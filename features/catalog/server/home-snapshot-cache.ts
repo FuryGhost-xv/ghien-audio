@@ -3,7 +3,7 @@ import type { HomeData } from '../types';
 
 // This contains only published catalog/ranking data, never HTML, sessions or user data.
 // Five seconds caps staleness across PoPs; successful writes purge the current PoP.
-const key = new Request(`https://ghien-audio-moi.fuzzygrape17.chatgpt.site/_internal/public-home-v1/${hosting.project_id}`);
+const key = new Request(`https://ghien-audio-moi.fuzzygrape17.chatgpt.site/_internal/public-home-v2/${hosting.project_id}`);
 let generation = 0;
 function edgeCache(): Cache | undefined {
   return (globalThis.caches as CacheStorage & { default?: Cache } | undefined)?.default;
