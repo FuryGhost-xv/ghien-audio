@@ -11,9 +11,10 @@ import {
 } from 'react';
 import { errorMessage } from '../../../shared/api/client';
 import { type Chapter, type Novel } from '../../novels/types';
-import { PROGRESS_HISTORY_LIMIT, PROGRESS_KEY, type ListeningRun, type Progress } from '../types';
+import { PROGRESS_KEY, type ListeningRun, type Progress } from '../types';
 import { scopedDeviceKey } from '../../accounts/client/device-identity';
 import { flushCompletions, recordDeviceCompletion } from '../client/completion-sync';
+import { readLocalProgress, refreshAccountProgress, removeAccountProgress, syncProgress, writeLocalProgress } from '../client/progress-sync';
 export { scopedDeviceKey } from '../../accounts/client/device-identity';
 
 type Track = { novel: Novel; chapter: Chapter; queue: Chapter[] };
@@ -32,7 +33,8 @@ type PlayerContextType = {
   syncNote: string;
   expanded: boolean;
   play: (novel: Novel, chapter: Chapter, queue: Chapter[], position?: number, voiceUrl?: string) => void;
-  removeProgress: (chapterId: string) => void;
+  removeProgress: (chapterId: string) => Promise<void>;
+  refreshProgress: () => Promise<void>;
   toggle: () => void;
   seek: (seconds: number) => void;
   skip: (offset: number) => void;
@@ -47,30 +49,7 @@ const STORAGE_KEY = 'ghien-audio:player:v1';
 const LISTEN_SECONDS = 120;
 const PLAYBACK_TOLERANCE = 0.25;
 
-export function readLocalProgress(): Progress[] {
-  try {
-    const key = scopedDeviceKey(PROGRESS_KEY);
-    const parsed: unknown = JSON.parse(localStorage.getItem(key) || '[]');
-    if (!Array.isArray(parsed)) return [];
-    const items = parsed.filter((value): value is Progress =>
-      Boolean(
-        value?.novel?.id &&
-        value?.chapter?.id &&
-        typeof value.updatedAt === 'string' &&
-        Number.isFinite(value.positionSeconds) &&
-        Number.isFinite(value.durationSeconds),
-      ),
-    );
-    if (items.length <= PROGRESS_HISTORY_LIMIT) return items;
-    const recent = items.slice(0, PROGRESS_HISTORY_LIMIT);
-    try { localStorage.setItem(key, JSON.stringify(recent)); } catch { /* Show recent entries even if storage cannot be updated. */ }
-    return recent;
-  } catch {
-    return [];
-  }
-}
-
-export function PlayerProvider({ children }: { children: ReactNode }) {
+export function PlayerProvider({ children, accountId }: { children: ReactNode; accountId?: string }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -87,6 +66,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   const pendingSeek = useRef(0);
   const pendingHistoryChapter = useRef<string | null>(null);
+  const progressChanged = useRef(false);
+  const account = useRef(accountId);
+  const progressScope = useRef<string | null>(null);
+  account.current = accountId;
   const shouldPlay = useRef(false);
   const listeningRun = useRef<ListeningRun | null>(null);
   const playbackSample = useRef<number | null>(null);
@@ -98,7 +81,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const finishListen = useCallback(() => {
     const { track } = current.current;
     const run = listeningRun.current;
-    if (!track || !run || run.sent) return;
+    if (!track || !run || run.sent || scopedDeviceKey(PROGRESS_KEY) !== progressScope.current) return;
     run.sent = true;
     void recordDeviceCompletion(track.novel.id, track.chapter.id, run.id)
       .catch(() => setSyncNote('Chưa cập nhật được lượt nghe.'));
@@ -119,9 +102,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (run.seconds >= LISTEN_SECONDS) finishListen();
   }, [finishListen]);
 
-  const save = useCallback(() => {
+  const save = useCallback((upload = true) => {
     const value = current.current;
-    if (!value.track) return;
+    const key = scopedDeviceKey(PROGRESS_KEY);
+    if (!value.track || key !== progressScope.current) return;
+    const owner = account.current ?? (key === PROGRESS_KEY ? undefined : key.slice(PROGRESS_KEY.length + 1));
     if (audio.current) sampleListening(audio.current);
     const entry: Progress = {
       novel: value.track.novel,
@@ -144,38 +129,57 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           autoNext: value.autoNext,
         }),
       );
+      if (owner && !progressChanged.current) return;
       const history = readLocalProgress();
       const otherChapters = history.filter(item => item.chapter.id !== entry.chapter.id);
       // A saved player can outlive its history entry. Add a missing entry only after playback starts.
-      if (otherChapters.length === history.length && pendingHistoryChapter.current !== entry.chapter.id) return;
-      localStorage.setItem(
-        scopedDeviceKey(PROGRESS_KEY),
-        JSON.stringify([entry, ...otherChapters].slice(0, PROGRESS_HISTORY_LIMIT)),
-      );
-      if (pendingHistoryChapter.current === entry.chapter.id) pendingHistoryChapter.current = null;
-      window.dispatchEvent(new Event('ghien:progress'));
+      const started = pendingHistoryChapter.current === entry.chapter.id;
+      const isNew = otherChapters.length === history.length;
+      if (isNew && !started) return;
+      writeLocalProgress([entry, ...otherChapters]);
+      if (!upload && owner) return;
+      progressChanged.current = false;
+      if (started) pendingHistoryChapter.current = null;
+      if (owner && key === `${PROGRESS_KEY}:${owner}`) {
+        void syncProgress(owner, entry, started).catch(() => setSyncNote('Lịch sử nghe sẽ đồng bộ lại khi có kết nối.'));
+      }
     } catch {
       setSyncNote('Trình duyệt không cho lưu tiến độ trên thiết bị này.');
     }
   }, [sampleListening]);
 
-  function removeProgress(chapterId: string) {
-    const history = readLocalProgress().filter(item => item.chapter.id !== chapterId);
-    localStorage.setItem(scopedDeviceKey(PROGRESS_KEY), JSON.stringify(history));
+  async function removeProgress(chapterId: string) {
     if (pendingHistoryChapter.current === chapterId) pendingHistoryChapter.current = null;
-    window.dispatchEvent(new Event('ghien:progress'));
+    if (accountId) await removeAccountProgress(accountId, chapterId);
+    else writeLocalProgress(readLocalProgress().filter(item => item.chapter.id !== chapterId));
   }
 
+  const refreshProgress = useCallback(async () => {
+    if (accountId) await refreshAccountProgress(accountId).catch(() => {});
+  }, [accountId]);
+
   useEffect(() => {
+    if (!accountId) return;
+    const refresh = () => { void refreshProgress(); };
+    refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('online', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('online', refresh);
+    };
+  }, [accountId, refreshProgress]);
+
+  useEffect(() => {
+    progressScope.current = scopedDeviceKey(PROGRESS_KEY);
     try {
       const raw = localStorage.getItem(scopedDeviceKey(STORAGE_KEY));
       if (raw) {
         const saved = JSON.parse(raw) as SavedPlayer;
         if (saved.chapter?.audioUrl && saved.novel && Array.isArray(saved.queue)) {
-          pendingSeek.current = Math.max(0, saved.position || 0);
           const progress = readLocalProgress().find(item =>
-            item.chapter.id === saved.chapter.id && item.chapter.audioUrl === saved.chapter.audioUrl
-            && item.positionSeconds === pendingSeek.current);
+            item.chapter.id === saved.chapter.id && item.chapter.audioUrl === saved.chapter.audioUrl);
+          pendingSeek.current = Math.max(0, progress?.positionSeconds ?? (saved.position || 0));
           listeningRun.current = progress?.listeningRun ?? null;
           setPosition(pendingSeek.current);
           setSpeedState(saved.speed || 1);
@@ -188,7 +192,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setSyncNote('Chưa thể khôi phục phiên nghe trước.');
     }
     const interval = window.setInterval(() => {
-      if (audio.current && !audio.current.paused) save();
+      if (progressChanged.current || (audio.current && !audio.current.paused)) save();
     }, 10000);
     const flush = () => save();
     const saveWhenHidden = () => { if (document.visibilityState === 'hidden') save(); };
@@ -249,21 +253,33 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setHasStartedListening(true);
     const sameChapter = track?.chapter.id === chapter.id;
     const stored = start === undefined ? readLocalProgress().find(item => item.chapter.id === chapter.id) : undefined;
-    const preferredUrl = voiceUrl ?? (sameChapter ? track.chapter.audioUrl : stored?.chapter.audioUrl);
+    const preferredUrl = voiceUrl ?? (sameChapter && playing ? track.chapter.audioUrl : stored?.chapter.audioUrl ?? (sameChapter ? track.chapter.audioUrl : undefined));
     const voice = chapter.voices?.find(item => item.audioUrl === preferredUrl);
     const selected = voice ? { ...chapter, audioUrl: voice.audioUrl, durationSeconds: voice.durationSeconds, voiceName: voice.name } : chapter;
+    const resume = stored && stored.chapter.audioUrl === selected.audioUrl
+      && stored.positionSeconds < stored.durationSeconds - 0.5 ? stored : undefined;
     if (sameChapter && track.chapter.audioUrl === selected.audioUrl) {
-      if (start !== undefined && audio.current) audio.current.currentTime = start;
-      void audio.current?.play().catch((cause: unknown) => setError(errorMessage(cause)));
+      const element = audio.current;
+      if (!element) return;
+      if (element.ended && start === undefined && !resume) {
+        listeningRun.current = null;
+        playbackSample.current = null;
+        element.currentTime = 0;
+      } else if (start !== undefined) element.currentTime = start;
+      else if (accountId && element.paused && resume && !progressChanged.current) {
+        listeningRun.current = resume.listeningRun ?? null;
+        if (element.readyState) element.currentTime = resume.positionSeconds;
+        else pendingSeek.current = resume.positionSeconds;
+      }
+      void element.play().catch((cause: unknown) => setError(errorMessage(cause)));
       return;
     }
     save();
     setError('');
     setPlaying(false);
+    progressChanged.current = false;
     playbackSample.current = null;
-    const resume = stored && stored.chapter.audioUrl === selected.audioUrl
-      && stored.positionSeconds < stored.durationSeconds - 0.5 ? stored : undefined;
-    if (!sameChapter) listeningRun.current = resume?.listeningRun ?? null;
+    if (!sameChapter || resume) listeningRun.current = resume?.listeningRun ?? null;
     else if (listeningRun.current) listeningRun.current.playedThrough = 0;
     pendingSeek.current = start ?? resume?.positionSeconds ?? 0;
     shouldPlay.current = true;
@@ -281,11 +297,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audio.current || !track) return;
     setHasStartedListening(true);
     setError('');
-    if (audio.current.paused)
-      void audio.current.play().catch((cause: unknown) => setError(errorMessage(cause)));
-    else {
+    if (audio.current.paused) {
+      if (accountId) play(track.novel, track.chapter, track.queue);
+      else void audio.current.play().catch((cause: unknown) => setError(errorMessage(cause)));
+    } else {
       audio.current.pause();
-      save();
+      if (progressScope.current === PROGRESS_KEY) save();
     }
   };
   const seek = (seconds: number) => {
@@ -293,7 +310,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const next = Math.max(0, Math.min(seconds, duration || seconds));
     audio.current.currentTime = next;
     setPosition(next);
-    save();
+    progressChanged.current = true;
+    save(false);
   };
   const startListeningSample = (element: HTMLAudioElement) => {
     if (element.paused || element.seeking || element.readyState < element.HAVE_FUTURE_DATA) return;
@@ -325,6 +343,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         expanded,
         play,
         removeProgress,
+        refreshProgress,
         toggle,
         seek,
         skip,
@@ -354,6 +373,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }}
         onTimeUpdate={(event) => {
           setPosition(event.currentTarget.currentTime);
+          if (!event.currentTarget.paused) progressChanged.current = true;
           sampleListening(event.currentTarget);
         }}
         onPlay={() => {
@@ -368,9 +388,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             listeningRun.current = { id: crypto.randomUUID(), seconds: 0, playedThrough: 0, sent: false };
           }
           startListeningSample(element);
+          if (progressScope.current !== PROGRESS_KEY && pendingHistoryChapter.current) {
+            progressChanged.current = true;
+            save();
+          }
         }}
         onSeeking={() => { playbackSample.current = null; }}
-        onSeeked={(event) => startListeningSample(event.currentTarget)}
+        onSeeked={(event) => {
+          if (hasStartedListening) progressChanged.current = true;
+          startListeningSample(event.currentTarget);
+        }}
         onWaiting={(event) => {
           sampleListening(event.currentTarget);
           playbackSample.current = null;
@@ -379,6 +406,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           sampleListening(event.currentTarget);
           playbackSample.current = null;
           setPlaying(false);
+          if (progressScope.current !== PROGRESS_KEY) save();
         }}
         onEnded={(event) => {
           const element = event.currentTarget;
@@ -390,6 +418,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           }
           listeningRun.current = null;
           playbackSample.current = null;
+          progressChanged.current = true;
           save();
           setPlaying(false);
           if (autoNext) skip(1);

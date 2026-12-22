@@ -12,10 +12,10 @@ export function HistoryView() {
   const { removeProgress } = usePlayer();
   const [error, setError] = useState('');
 
-  function remove(chapterId: string) {
+  async function remove(chapterId: string) {
     setError('');
     try {
-      removeProgress(chapterId);
+      await removeProgress(chapterId);
     } catch {
       setError('Chưa thể xóa chương khỏi lịch sử nghe. Vui lòng thử lại.');
     }

@@ -48,5 +48,5 @@ export async function compactStorageSummary(db:D1Database) {
   db.prepare("SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(*) FROM novels) novels,(SELECT COUNT(*) FROM chapters) chapters,(SELECT COUNT(*) FROM collections) collections,(SELECT COUNT(*) FROM collection_items WHERE kind='collection') listItems,(SELECT COUNT(*) FROM collection_items WHERE kind='favorite') favorites,(SELECT COUNT(*) FROM collection_items WHERE kind='follow') following,(SELECT COUNT(*) FROM listening_completions) completedChapters,(SELECT COUNT(*) FROM comments) comments"),
  ]);
  const tables = (rows.results as { name: string }[]).map(row => row.name);
- return {ready:state.results.length>0,tableCount:tables.length,tables,progressStorage:'device',completionStorage:'cloud',totals:counts.results[0]??null};
+ return {ready:state.results.length>0,tableCount:tables.length,tables,progressStorage:'account-and-device',completionStorage:'cloud',totals:counts.results[0]??null};
 }

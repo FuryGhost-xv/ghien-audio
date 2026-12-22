@@ -8,22 +8,25 @@ import { clock } from '../../../shared/format';
 import { type NovelDetail } from '../../novels/types';
 import { type Progress } from '../types';
 import { Icon } from '../../../components/icons';
-import { readLocalProgress, usePlayer } from './player-context';
+import { usePlayer } from './player-context';
+import { readLocalProgress } from '../client/progress-sync';
 import { Cover } from '../../novels/components/cover';
 
 export function useListening() {
+  const { refreshProgress } = usePlayer();
   const [items, setItems] = useState<Progress[]>([]);
   const reload = useCallback(() => {
     setItems(readLocalProgress());
   }, []);
   useEffect(() => {
     void reload();
+    void refreshProgress();
     const focus = () => void reload();
     window.addEventListener('focus', focus);
     window.addEventListener('storage', focus);
     window.addEventListener('ghien:progress', focus);
     return () => { window.removeEventListener('focus', focus); window.removeEventListener('storage', focus); window.removeEventListener('ghien:progress', focus); };
-  }, [reload]);
+  }, [reload, refreshProgress]);
   return { items };
 }
 
@@ -35,7 +38,10 @@ export function ProgressRow({ item, onRemove }: { item: Progress; onRemove?: (ch
     setBusy(true);
     setError('');
     try {
-      const detail = await api<NovelDetail>(`/api/novels/${item.novel.id}`);
+      const [detail] = await Promise.all([
+        api<NovelDetail>(`/api/novels/${item.novel.id}`),
+        player.refreshProgress(),
+      ]);
       const chapter = detail.chapters.find((entry) => entry.id === item.chapter.id);
       if (!chapter?.audioUrl) throw new Error('Audio này hiện chưa sẵn sàng để phát.');
       player.play(detail.novel, chapter, detail.chapters);

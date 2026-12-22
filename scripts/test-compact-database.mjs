@@ -49,7 +49,7 @@ assert.deepEqual(sql.prepare('SELECT * FROM collection_items ORDER BY id').all()
 assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('progress','library','reader_items','password_reset_tokens','user_sessions','auth_attempts')").get().n,0);
 const summary=await compactStorageSummary(db);
 assert.equal(summary.ready,true);
-assert.equal(summary.tableCount,15);
+assert.equal(summary.tableCount,16);
 assert.equal((await readCollections(db,'account:'+user)).collections.length,2);
 assert.equal((await readCollections(db,'account:'+user)).collections.find(c=>c.id===list).novels.length,1);
 assert.equal((await readCollections(db,'account:'+other)).collections.length,0);
@@ -64,5 +64,5 @@ assert.equal(JSON.parse(sql.prepare('SELECT data FROM novels WHERE id=?').get(no
 sql.prepare("DELETE FROM auth_state WHERE kind='SESSION'").run();await ensureCompactData(db);assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM auth_state WHERE kind='SESSION'").get().n,0);
 sql.prepare('DELETE FROM collections WHERE id=?').run(list);assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM collection_items WHERE kind='collection'").get().n,0);assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM collection_items WHERE kind='favorite'").get().n,1);
 assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(),[]);
-console.log('PASS compact database: all account/profile/chapter/comment data preserved; typed session/reset/limit isolation; favorites/follows/list membership and empty/hidden lists; only completed legacy progress migrates; no partial positions in new cloud table; completion validation/idempotence/counts; revoked sessions stay revoked; foreign keys/cascade; final 15 tables.');
+console.log('PASS compact database: all account/profile/chapter/comment data preserved; typed session/reset/limit isolation; favorites/follows/list membership and empty/hidden lists; only completed legacy progress migrates; completion validation/idempotence/counts; revoked sessions stay revoked; foreign keys/cascade; final 16 tables.');
 sql.close();

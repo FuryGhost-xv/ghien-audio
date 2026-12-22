@@ -53,7 +53,7 @@ export function Shell({ children }: { children: ReactNode }) {
     router.push('/search' + (params.size ? '?' + params : ''));
   }
   return (
-    <PlayerProvider>
+    <PlayerProvider accountId={session?.user?.id}>
     <FollowProvider>
       <a className="skip-link" href="#main-content">
         Bỏ qua điều hướng

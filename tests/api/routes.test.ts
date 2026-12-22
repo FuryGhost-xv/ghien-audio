@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as routes from '../../app/api/[...path]/route';
 import type { Novel, Chapter } from '../../features/novels/types';
+import type { Progress } from '../../features/listening/types';
 import { runtime, request, ORIGIN } from '../support/runtime';
 import { createDatabase, createBucket, seedNovel, seedChapter, seedUser, signIn, novelData, NOVEL, OTHER_NOVEL, CHAPTER, DRAFT, USER_A, USER_B, AUDIO_KEY, DRAFT_KEY } from '../support/storage';
 let store:ReturnType<typeof createDatabase>,storage:ReturnType<typeof createBucket>;
@@ -55,7 +56,7 @@ describe('A-CATALOG: real route with SQLite/R2 adapters',()=>{
   });
 });
 describe('A-PRIVATE: CSRF, account isolation, progress and library',()=>{
-  it('stores only completion, rejects partial progress, drafts, mismatches and duplicates',async()=>{
+  it('rejects writes to the legacy progress endpoint and validates completions',async()=>{
     expect((await POST(request('progress','POST',{chapterId:CHAPTER,novelId:NOVEL,positionSeconds:30}))).status).toBe(410);
     expect((await(await GET(request('progress'))).json()).items).toEqual([]);
     expect((await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL}))).status).toBe(200);
@@ -66,6 +67,63 @@ describe('A-PRIVATE: CSRF, account isolation, progress and library',()=>{
     expect((await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL,positionSeconds:30}))).status).toBe(400);
     expect((await POST(request('listening/completed','POST',{chapterId:CHAPTER,novelId:NOVEL},{origin:'https://evil.invalid'}))).status).toBe(403);
     signIn(store.sql,USER_B);const response=await GET(request('progress'));expect((await response.json()).items).toEqual([]);expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+  it('shares account progress across sessions and keeps one completion for a resumed playback', async () => {
+    const runId = crypto.randomUUID();
+    const entry = {
+      chapterId: CHAPTER, audioKey: AUDIO_KEY, positionSeconds: 89, durationSeconds: 120,
+      updatedAt: new Date().toISOString(), allowCreate: true,
+      listeningRun: { id: runId, seconds: 89, playedThrough: 89, sent: false },
+    };
+    const change = (data: unknown) => POST(request('listening/progress', 'POST', data));
+    const read = () => routes.GET(request('listening/progress'));
+    expect((await change({ accountId: USER_B, action: 'save', entries: [entry] })).status).toBe(403);
+    expect((await change({ accountId: USER_A, action: 'save', entries: [entry] })).status).toBe(200);
+    expect((await change({ accountId: USER_A, action: 'save', entries: [
+      { ...entry, positionSeconds: 20, updatedAt: '2026-01-01T00:00:00.000Z' },
+    ] })).status).toBe(200);
+    runtime.cookies.delete('ghien_session');
+    expect((await read()).status).toBe(401);
+    signIn(store.sql, USER_B);
+    expect(await (await read()).json()).toEqual({ accountId: USER_B, items: [] });
+    signIn(store.sql, USER_A);
+    const response = await read();
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const initial = await response.json() as { items: Progress[] };
+    expect(initial.items[0]).toMatchObject({ positionSeconds: 89, listeningRun: entry.listeningRun });
+    expect(store.sql.prepare('SELECT COUNT(*) n FROM listening_completions').get()?.n).toBe(0);
+
+    const record = () => POST(request('listening/completed', 'POST', {
+      novelId: NOVEL, chapterId: CHAPTER, playbackId: runId,
+    }));
+    expect((await Promise.all([record(), record()])).every(result => result.ok)).toBe(true);
+    const data = await (await read()).json() as { items: Progress[] };
+    expect(data.items[0].listeningRun).toMatchObject({ id: runId, sent: true });
+    expect((await change({ accountId: USER_A, action: 'remove', chapterId: CHAPTER })).status).toBe(200);
+    expect((await change({ accountId: USER_A, action: 'save', entries: [
+      { ...entry, updatedAt: new Date().toISOString(), allowCreate: false },
+    ] })).status).toBe(200);
+    const removed = await (await read()).json() as { items: Progress[] };
+    expect(removed.items).toEqual([]);
+    expect(store.sql.prepare('SELECT COUNT(*) n FROM listening_completions').get()?.n).toBe(1);
+  });
+  it('keeps the 20 latest playable chapters per account with bounded writes', async () => {
+    const entries = Array.from({ length: 21 }, (_, index) => {
+      const chapterId = crypto.randomUUID();
+      const audioKey = `${NOVEL}/${chapterId}/${'a'.repeat(64)}.mp3`;
+      seedChapter(store.sql, chapterId, NOVEL, 'PUBLISHED', audioKey, index + 3);
+      return {
+        chapterId, audioKey, positionSeconds: 10, durationSeconds: 120, allowCreate: true,
+        updatedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
+      };
+    });
+    const save = (values: typeof entries) => POST(request('listening/progress', 'POST', { accountId: USER_A, action: 'save', entries: values }));
+    expect((await save(entries)).status).toBe(400);
+    expect((await save(entries.slice(0, 20))).ok).toBe(true);
+    expect((await save([entries[20], { ...entries[0], chapterId: DRAFT, audioKey: DRAFT_KEY }])).ok).toBe(true);
+    const { items } = await (await routes.GET(request('listening/progress'))).json() as { items: Progress[] };
+    expect(items.map(item => item.chapter.id)).toEqual(entries.slice(1).reverse().map(item => item.chapterId));
+    expect(store.sql.prepare('SELECT COUNT(*) n FROM listening_progress').get()?.n).toBe(20);
   });
   it('adds each qualifying chapter and replay, with one row per playback even on concurrent retries', async () => {
     const chapters = [CHAPTER, ...Array.from({ length: 9 }, (_, index) => {

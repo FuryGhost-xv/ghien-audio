@@ -7,9 +7,9 @@ export async function healthResponse(store: () => HealthStore, head = false): Pr
   try {
     const { db, audio } = store();
     const probes = Promise.all([
-      db.prepare("SELECT COUNT(*) AS ready FROM sqlite_master WHERE type='table' AND name IN ('novels','chapters','users','auth_state','collection_items','listening_completions')").first<{ ready: number }>(),
+      db.prepare("SELECT COUNT(*) AS ready FROM sqlite_master WHERE type='table' AND name IN ('novels','chapters','users','auth_state','collection_items','listening_completions','listening_progress')").first<{ ready: number }>(),
       audio.head('__ghien_audio_health_probe__'),
-    ]).then(([schema]) => schema?.ready === 6);
+    ]).then(([schema]) => schema?.ready === 7);
     ready = await Promise.race([
       probes,
       new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), 2500); }),

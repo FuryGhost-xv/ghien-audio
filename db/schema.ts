@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { sqliteTable, text, integer, index, primaryKey, uniqueIndex, check, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, index, primaryKey, uniqueIndex, check, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 export const novels = sqliteTable('novels', { id: text('id').primaryKey(), data: text('data').notNull(), name: text('name').generatedAlwaysAs(() => sql`json_extract(data, '$.title')`, { mode: 'virtual' }),status:integer('status').notNull().default(1),adminOverrides:text('admin_overrides').notNull().default('{}'),revision:integer('revision').notNull().default(0),
   ownerId: text('owner_id').references((): AnySQLiteColumn => users.id, { onDelete: 'set null' }),
   deletedAt: text('deleted_at'),
@@ -81,6 +81,20 @@ export const listeningCompletions = sqliteTable('listening_completions', {
  listener:text('listener').notNull(),chapterId:text('chapter_id').notNull().references(()=>chapters.id,{onDelete:'cascade'}),completedAt:text('completed_at').notNull(),
   playbackId:text('playback_id').notNull().default(''),
 },table=>[primaryKey({columns:[table.listener,table.chapterId,table.playbackId]}),index('completions_chapter_time').on(table.chapterId,table.completedAt),index('completions_listener_time').on(table.listener,table.completedAt),uniqueIndex('completion_playback').on(table.playbackId).where(sql`${table.playbackId} <> ''`)]);
+
+export const listeningProgress = sqliteTable('listening_progress', {
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  chapterId: text('chapter_id').notNull().references(() => chapters.id, { onDelete: 'cascade' }),
+  audioKey: text('audio_key').notNull(),
+  positionSeconds: real('position_seconds').notNull(),
+  durationSeconds: real('duration_seconds').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  listeningRun: text('listening_run'),
+}, table => [
+  primaryKey({ columns: [table.userId, table.chapterId] }),
+  index('listening_progress_recent').on(table.userId, sql`${table.updatedAt} DESC`, table.chapterId),
+  index('listening_progress_chapter').on(table.chapterId),
+]);
 
 export const productionProjects = sqliteTable('production_projects', {
  id:text('id').primaryKey(),novelId:text('novel_id').notNull().references(()=>novels.id,{onDelete:'cascade'}),chapterId:text('chapter_id').notNull().unique(),

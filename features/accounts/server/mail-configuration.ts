@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { validGatewayUrl } from './reset-mail';
 
-// Secrets remain server-side and are configured through Sites environment settings.
+// Wrangler local và Worker đã triển khai cung cấp cùng bộ binding mail.
 export function mailConfiguration():import('./reset-mail').MailConfiguration|null{
  const settings=env as Cloudflare.Env & {MAIL_PROVIDER?:string;MAIL_GATEWAY_URL?:string;MAIL_GATEWAY_SECRET?:string;SMTP2GO_API_KEY?:string;MAIL_FROM?:string;PUBLIC_SITE_URL?:string};
  const origin=settings.PUBLIC_SITE_URL?.trim();if(!origin)return null;

@@ -20,7 +20,7 @@ features/
   accounts/                  Đăng nhập, hồ sơ, nhãn thành viên, quên mật khẩu
   catalog/                   Trang chủ, tìm kiếm, mới cập nhật, xếp hạng
   novels/                    Chi tiết, bìa/thẻ truyện, kiểu Novel/Chapter, media
-  listening/                 Player, tiếp tục nghe local, ghi nhận lượt nghe
+  listening/                 Trình phát, lịch sử nghe, đồng bộ tiến độ và lượt nghe
   chapter-reports/           Báo lỗi chương, giới hạn 3 bản ghi/chương và hộp thư admin
   comments/                  Bình luận, trả lời và kiểm tra quyền thao tác
   library/                   Theo dõi, lưu truyện, bộ sưu tập
@@ -57,7 +57,7 @@ Mở thư mục `ghien-audio-fresh-20261022` trong VS Code. Dùng **Ctrl+P** r�
 | Bảng xếp hạng | [Giao diện xếp hạng](../features/catalog/components/story-ranking.tsx) | [Truy vấn xếp hạng](../features/catalog/server/read-model.ts), [API xếp hạng](../features/catalog/server/routes.ts) |
 | Chi tiết truyện, bìa và danh sách chương | [Chi tiết truyện](../features/novels/components/novel-detail.tsx), [thẻ truyện](../features/novels/components/novel-card.tsx), [bìa](../features/novels/components/cover.tsx) | [Đọc chi tiết và danh sách chương](../features/novels/server/read-model.ts), [phục vụ ảnh và audio](../features/novels/server/media.ts) |
 | Phát audio, giọng đọc, tốc độ, hẹn giờ | [Nút điều khiển](../features/listening/components/player.tsx), [trạng thái phát](../features/listening/components/player-context.tsx) | [Audio được xuất bản](../features/novels/server/media.ts) |
-| Lịch sử nghe, nghe tiếp, xóa mục | [Trang lịch sử](../app/history/page.tsx), [danh sách](../features/listening/components/history.tsx), [nút Tiếp tục nghe](../features/listening/components/listening.tsx), [lưu tiến độ](../features/listening/components/player-context.tsx) | [API chi tiết truyện và chương](../features/novels/server/routes.ts) cấp lại thông tin chapter và audio khi bấm nghe tiếp. Tiến độ lưu trong trình duyệt. |
+| Lịch sử nghe, nghe tiếp, xóa mục | [Trang lịch sử](../app/history/page.tsx), [danh sách](../features/listening/components/history.tsx), [nút Tiếp tục nghe](../features/listening/components/listening.tsx), [lưu tiến độ](../features/listening/components/player-context.tsx) | [API chi tiết truyện và chương](../features/novels/server/routes.ts) cấp lại thông tin chương và audio khi nghe tiếp. [Đồng bộ trên trình duyệt](../features/listening/client/progress-sync.ts), [API và D1](../features/listening/server/progress.ts) lưu tiến độ của tài khoản. |
 | Tính lượt nghe và chống cộng trùng | [Đo thời lượng và khôi phục lần nghe](../features/listening/components/player-context.tsx), [hàng đợi gửi lượt](../features/listening/client/completion-sync.ts) | [API lượt nghe](../features/listening/server/routes.ts), [ghi lượt và tính lại tổng](../features/listening/server/listening-completions.ts), [khóa duy nhất](../drizzle/0018_listening_playbacks.sql) |
 | Đăng ký, đăng nhập, đăng xuất, hồ sơ, quên mật khẩu | [Tài khoản](../features/accounts/components/account.tsx), [menu tài khoản](../features/accounts/components/account-menu.tsx), [hồ sơ](../features/accounts/components/profile.tsx), [khôi phục mật khẩu](../features/accounts/components/password-recovery.tsx) | [Phiên đăng nhập](../features/accounts/server/auth.ts), [hồ sơ](../features/accounts/server/profile.ts), [đặt lại mật khẩu](../features/accounts/server/password-reset.ts), [gửi email](../features/accounts/server/reset-mail.ts) |
 | Thư viện, theo dõi và bộ sưu tập | [Danh sách thư viện](../features/library/components/reading-lists.tsx), [theo dõi](../features/library/components/follow-context.tsx), [bộ sưu tập](../features/library/components/collection.tsx) | [API thư viện](../features/library/server/routes.ts), [theo dõi](../features/library/server/follows.ts), [bộ sưu tập](../features/library/server/collections.ts) |
@@ -80,7 +80,7 @@ Trình duyệt gọi API → `app/api/[...path]/route.ts` → `server/api.ts` �
 
 Điểm vào giữ các HTTP method GET/HEAD/POST/PUT/DELETE hiện có. Điều phối giữ ưu tiên publisher/admin trước chính sách method và Origin chung. Token publisher, session, kiểm tra admin, giới hạn tải lên, quyền chủ sở hữu và bộ lọc truyện/chương công khai tiếp tục được kiểm tra ở server.
 
-Tiến độ nghe dở lưu trong trình duyệt. Trình phát gửi lượt khi đã phát đủ 120 giây nội dung hoặc nghe trọn chương. Khi nghe tiếp, trình phát khôi phục thời lượng tích lũy và mã lần nghe từ lịch sử. API ghi một bản ghi cho mỗi mã rồi tính lại tổng lượt của truyện. `chapter_reports` lưu chung báo lỗi và trạng thái xử lý của admin, không tạo bảng thông báo riêng.
+Khách lưu lịch sử nghe trong trình duyệt. Tài khoản đồng bộ tối đa 20 chương qua `listening_progress` trong D1. Trình phát gửi lượt khi đã phát đủ 120 giây nội dung hoặc nghe trọn chương từ đầu. Khi nghe tiếp, trình phát khôi phục thời lượng tích lũy và mã lần nghe. API ghi một bản ghi cho mỗi mã rồi tính lại tổng lượt của truyện. `chapter_reports` lưu báo lỗi và trạng thái xử lý của quản trị viên.
 
 ## Cập nhật truyện và hai loại ảnh
 

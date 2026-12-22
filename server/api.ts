@@ -49,7 +49,7 @@ export async function handleApiRequest(request: Request): Promise<Response> {
     for (const handler of [accountsRoutes, chapterReportRoutes, commentsRoutes, mediaRoutes, catalogRoutes, novelsRoutes, listeningRoutes, libraryRoutes]) {
       const response = await handler(context);
       if (response) {
-        if (!['GET', 'HEAD'].includes(method) && response.ok && path !== 'chapter-reports' && path !== 'admin/chapter-reports') await invalidateHomeSnapshot();
+        if (method === 'POST' && response.ok && path !== 'chapter-reports' && path !== 'listening/progress') await invalidateHomeSnapshot();
         return response;
       }
     }

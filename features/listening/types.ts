@@ -13,3 +13,9 @@ export type Progress = {
   updatedAt: string;
   listeningRun?: ListeningRun;
 };
+
+export type ProgressUpdate = Pick<Progress, 'positionSeconds' | 'durationSeconds' | 'updatedAt' | 'listeningRun'> & {
+  chapterId: string;
+  audioKey: string;
+  allowCreate: boolean;
+};

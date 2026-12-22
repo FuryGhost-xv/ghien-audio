@@ -1,0 +1,41 @@
+{
+  "name": "ghien-audio",
+  "main": "./dist/server/index.js",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "no_bundle": true,
+  "workers_dev": false,
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": [
+        "**/*.js",
+        "**/*.mjs"
+      ]
+    }
+  ],
+  "assets": {
+    "directory": "./dist/client"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ghien-audio-db",
+      "database_id": "f50a7038-fbe0-49bf-bee4-0ed13e42ddb8",
+      "migrations_dir": "./drizzle"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "ghien-audio-media"
+    }
+  ],
+  "keep_vars": true,
+  "vars": {
+    "MAIL_PROVIDER": "apps-script",
+    "PUBLIC_SITE_URL": "https://ghienaudio.com"
+  }
+}

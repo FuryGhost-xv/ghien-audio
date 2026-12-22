@@ -18,7 +18,7 @@ describe('database summary reads', () => {
 
     expect(batch).toHaveBeenCalledTimes(1);
     expect(batch.mock.calls[0][0]).toHaveLength(3);
-    expect(summary).toMatchObject({ ready: true, progressStorage: 'device', completionStorage: 'cloud',
+    expect(summary).toMatchObject({ ready: true, progressStorage: 'account-and-device', completionStorage: 'cloud',
       totals: { users: 1, novels: 1, chapters: 1, collections: 0, listItems: 0, favorites: 0,
         following: 0, completedChapters: 0, comments: 0 } });
     expect(summary.tables).toContain('novels');
